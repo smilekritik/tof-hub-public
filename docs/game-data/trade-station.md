@@ -31,6 +31,27 @@ processor run reports the table path and row ID if required data is missing or
 malformed. If the catalog is already generated and the raw PNGs are available,
 the exporter can run its `media` step against that output directory.
 
+## Fresh extraction check — 2026-12-11
+
+A Global Live pipeline run passed all 1,222 checks. Schema and raw fragment
+checks also passed for 22 runtime catalogs across 11 locales. Each Gacha
+catalog contains 12,861 items, including 288 fragments; each MMO catalog has
+3,857 items, including 721 fragments. Classification uses
+`Rows[id].ItemType` in `ItemConfigs.json` and `ItemConfigs_OS.json` under
+`Hotta/Content/Resources/CoreBlueprints/DataTable/Item/`, with no unit conversion.
+The launcher reports branch `OBPC_2_5`, resource version `6.5.2` and app version
+`2.5.0`; these values do not independently establish the version of every pak.
+
+The extracted `Hotta/Content/Resources/UI/bag/FragmentImage.png` is 40 × 40
+pixels, SHA-256 `72fb06424691eec6f84327ed743b1724c635f41b350aa961965e8f17b24e44c1`.
+The generated `game-assets/webp/Hotta/Content/Resources/UI/bag/FragmentImage.webp`
+has SHA-256 `37c194169532f7580d69ace1c9a9d9a749a0c6d7b62ca621fe4468a686defbaa`.
+Two referenced Engine textures were absent from the output: `127grey` under
+`Engine/ArtTools/RenderToTexture/Textures/` and `180Degree_IES` under
+`Engine/EngineLightProfiles/`. The preparation report records these missing
+WebP assets. Generated data and media remain outside Git; preparation does
+not imply deployment.
+
 ## Raw evidence
 
 Paths below are relative to the raw export root. The Trade Station table is
