@@ -191,8 +191,8 @@ export function BuildCard({draft,catalog,locale,cardRef,customArt,showQuality=tr
   const hpBase=received('hp')&&draft.combat.hp>0?draft.combat.hp/(1+hpPercent):null;
   const hpGear=gearStatTotal('HP');
   const critGear=gearStatTotal('Crit');
-  const whiteAttack=universalAttack(draft);
-  const whiteAttackGear=gearStatTotal('Attack');
+  const whiteAttack=universalAttack(draft,catalog);
+  const whiteAttackGear=gearStatContributions(draft,catalog,['Attack']);
   const enhancementSlot=catalog.consumables.findIndex(group=>group.id==='enhancement');
   const enhancementItem=catalog.consumables[enhancementSlot]?.items.find(item=>item.id===draft.consumables?.[enhancementSlot]);
   const shotStats=enhancementItem?draft.combat.consumableStatsApplied:undefined;
@@ -201,9 +201,15 @@ export function BuildCard({draft,catalog,locale,cardRef,customArt,showQuality=tr
   // Game timestamps carry fractional seconds; show date and time to the minute only.
   const maximumCSDetails=<div className={styles.itemEffects}><div className={styles.detailRow}><strong>{t('CS')}</strong><b>{formatValue(draft.profile.apexCs??0,false,locale)}</b></div><div className={styles.detailRow}><strong>{t('Reached')}</strong>{achievedAt?<time dateTime={achievedAt}>{formatBuildDate(achievedAt,'instant')}</time>:civilTime?<time dateTime={civilTime}>{formatBuildDate(civilTime,'civil')} UTC</time>:<span>{t('Date and time unavailable')}</span>}</div></div>;
   const fmt=(n:number,p=false,digits=2)=>formatValue(n,p,locale,digits);
+  const gearRollRow=(rolls:number,{percent=false,digits=0,label,colorElement,attackSource}:{percent?:boolean;digits?:number;label?:string;colorElement?:string;attackSource?:'universal'|'element'|'partner'}={})=>(
+    <div className={styles.detailRow} data-gear-contribution="rolls" data-gear-attack={attackSource} data-hint={t('Initial random values, upgrade rolls and Titan additions.')}>
+      <strong>{t('Gear · random stats')}{label&&` · ${label}`}</strong>
+      <b className={colorElement?'inherited-value':undefined} data-element={colorElement}>{fmt(rolls,percent,digits)}</b>
+    </div>
+  );
   const gearRows=(progression:number|null,rolls:number,percent=false,digits=0,element?:string,comparedTo?:{progression:number;rolls:number},enhancementShot=0,colorElement?:string)=><>
     {progression!==null&&progression+enhancementShot!==comparedTo?.progression&&<div className={styles.detailRow} data-gear-contribution="progression" data-hint={t('Fixed base stats, enhancement and unlocked base bonuses.')}><strong>{t('Gear · base + enhancement')}{element&&` · ${elementLabel(element,locale)}`}</strong><b className={element?'inherited-value':undefined} data-element={element}>{fmt(progression+enhancementShot,percent,digits)}</b></div>}
-    {rolls!==comparedTo?.rolls&&<div className={styles.detailRow} data-gear-contribution="rolls" data-hint={t('Initial random values, upgrade rolls and Titan additions.')}><strong>{t('Gear · random stats')}{element&&` · ${elementLabel(element,locale)}`}</strong><b className={element||colorElement?'inherited-value':undefined} data-element={element||colorElement}>{fmt(rolls,percent,digits)}</b></div>}
+    {rolls!==comparedTo?.rolls&&gearRollRow(rolls,{percent,digits,label:element?elementLabel(element,locale):undefined,colorElement:element||colorElement})}
   </>;
   const gearTypeRows=(types:readonly string[],percent=false,digits=0,enhancementShot=0)=>{
     const parts=gearStatContributions(draft,catalog,types);
@@ -279,20 +285,28 @@ export function BuildCard({draft,catalog,locale,cardRef,customArt,showQuality=tr
     const partner=duoPartner(draft,catalog,element);
     const gearParts={progression:gearElementStat(draft,catalog,element,kind,'progression'),rolls:gearElementStat(draft,catalog,element,kind,'rolls')};
     const ownAttack=kind==='Attack'?elementTotalAttack(draft,catalog,element):null;
-    const universalBase=ownAttack?(ownAttack.inherited?ownAttack.own:ownAttack.base)-gearParts.rolls:0;
+    const ownBase=ownAttack?ownAttack.own-ownAttack.supportBase:0;
+    const universalBase=ownBase-gearParts.rolls;
+    const universalGearRolls=(id:string)=>catalog.reference.titanGrowth.universalAttackElements.includes(id)?whiteAttackGear.rolls:0;
+    const elementalRolls=ownAttack?gearParts.rolls-universalGearRolls(element):0;
+    const partnerRolls=ownAttack&&partner?gearElementStat(draft,catalog,partner,'Attack','rolls')-universalGearRolls(partner):null;
     const text=value(total);
     const relicDamage=kind==='Damage %'?(draft.relicDamage?.[element]??0):0;
     const tooltip=<div className={styles.itemEffects}>
       <div className={styles.detailRow}><strong>{kind==='Attack'?t('Universal base'):t('Other sources')}</strong><b>{value(kind==='Attack'?universalBase:total-gear-relicDamage)}</b></div>
       {relicDamage!==0&&<div className={styles.detailRow}><strong>{t('Relic A4 DMG%')}</strong><b>{value(relicDamage)}</b></div>}
-      {kind==='Attack'?<div className={styles.attackTotal}>{gearRows(null,gearParts.rolls,percent,percent?1:0,undefined,undefined,0,element)}{partner&&gearRows(null,gearElementStat(draft,catalog,partner,kind,'rolls'),percent,percent?1:0,partner,gearParts)}</div>:<>{gearRows(gearParts.progression,gearParts.rolls,percent,percent?1:0,undefined,undefined,0,element)}{partner&&gearRows(gearElementStat(draft,catalog,partner,kind,'progression'),gearElementStat(draft,catalog,partner,kind,'rolls'),percent,percent?1:0,partner,gearParts)}</>}
+      {kind==='Attack'?<div className={styles.attackTotal}>
+        {gearRollRow(universalGearRolls(element),{label:t('Universal ATK'),attackSource:'universal'})}
+        {gearRollRow(elementalRolls,{label:`${elementLabel(element,locale)} ${t('ATK')}`,colorElement:element,attackSource:'element'})}
+        {partner&&partnerRolls!==null&&Math.abs(partnerRolls-elementalRolls)>1e-9&&gearRollRow(partnerRolls,{label:`${elementLabel(partner,locale)} ${t('ATK')}`,colorElement:partner,attackSource:'partner'})}
+      </div>:<>{gearRows(gearParts.progression,gearParts.rolls,percent,percent?1:0,undefined,undefined,0,element)}{partner&&gearRows(gearElementStat(draft,catalog,partner,kind,'progression'),gearElementStat(draft,catalog,partner,kind,'rolls'),percent,percent?1:0,partner,gearParts)}</>}
       {kind!=='Attack'&&<div className={styles.attackTotal}><div className={styles.detailRow}><strong>{kind==='Attack %'?t('Total ATK%'):t('Total DMG%')}</strong><b className="inherited-value" data-element={inherited?.from??element} data-stat-total={kind}>{value(inherited?.value??total)}</b></div></div>}
       {kind==='Attack'&&(()=>{const attack=ownAttack!;
         // As in the game: this element's own ATK% applies to the ATK it uses (the duo partner's when inherited).
         const inheritedProps=attack.inherited?{className:'inherited-value','data-element':attack.source}:{};
         const totalElement=attack.inherited?attack.source:duoInheritedValue(draft,catalog,element,'Attack %',totals['Attack %'])?.from??element;
         return <div className={styles.attackTotal} data-total-attack>
-          <div className={styles.detailRow}><strong>{t('Base ATK','Базовая АТК')} · {elementLabel(element,locale)}</strong><b>{fmt(attack.inherited?attack.own:attack.base,false,0)}</b></div>
+          <div className={styles.detailRow}><strong>{t('Base ATK','Базовая АТК')} · {elementLabel(element,locale)}</strong><b>{fmt(ownBase,false,0)}</b></div>
           {attack.inherited&&<div className={styles.detailRow}><strong>{t('Used ATK')} · {elementLabel(attack.source,locale)}</strong><b {...inheritedProps}>{fmt(attack.base,false,0)}</b></div>}
           <div className={styles.attackTotal}>
           {attack.supportBase>0&&<div className={styles.detailRow}><strong>{t('Space Support')} · {elementLabel(element,locale)}</strong><b>+{fmt(attack.supportBase,false,0)}</b></div>}
@@ -318,8 +332,8 @@ export function BuildCard({draft,catalog,locale,cardRef,customArt,showQuality=tr
         <div className={styles.attackTotal}><div className={styles.detailRow}><strong>{t('Total HP')}</strong><b>{received('hp')?fmt(draft.combat.hp):'—'}</b></div></div>
       </div>;
   const universalAttackDetails=<div className={styles.itemEffects} data-universal-attack-breakdown>
-        <div className={styles.detailRow}><strong>{t('Other sources')}</strong><b>{whiteAttack===null?'—':fmt(Math.round(whiteAttack)-Math.round(whiteAttackGear))}</b></div>
-        {gearTypeRows(['Attack'],false,2)}
+        <div className={styles.detailRow}><strong>{t('Other sources')}</strong><b>{whiteAttack===null?'—':fmt(Math.round(whiteAttack)-Math.round(whiteAttackGear.total))}</b></div>
+        {gearRows(whiteAttackGear.progression,whiteAttackGear.rolls,false,2)}
         <div className={styles.attackTotal}><div className={styles.detailRow}><strong>{t('Total Universal ATK')}</strong><b>{whiteAttack===null?'—':fmt(Math.round(whiteAttack))}</b></div></div>
       </div>;
   const critDetails=<div className={styles.itemEffects} data-crit-breakdown>

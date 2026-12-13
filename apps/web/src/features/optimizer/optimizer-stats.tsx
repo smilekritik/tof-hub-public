@@ -27,7 +27,7 @@ export function OptimizerStats({draft,catalog,locale,temporaryLabel,onTargetHint
   const t=localeText(locale),combat=buildCombatDraft(draft,catalog),context=rollValueContext(combat,catalog);
   const missingHint=t('Enter your value');
   const elements=[...new Set([context.element,...context.percentElements])].filter(element=>!!catalog.elementIcons[element]);
-  const rates=combatRates(combat,catalog),whiteAttack=universalAttack(combat);
+  const rates=combatRates(combat,catalog),whiteAttack=universalAttack(combat,catalog);
   const winners=context.role==='tank'?null:combatStatWinners(combat,catalog);
   const received=draft.captureSource?.capture.combat;
   const fmt=(value:number|null|undefined,percent=false,digits=percent?1:0)=>value===null||value===undefined?'—':formatValue(value,percent,locale,digits);

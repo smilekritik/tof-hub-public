@@ -581,7 +581,8 @@ export function elementTotalDamagePercent(draft:BuildDraft,catalog:BuildCatalog,
  *   Gear ATK% is replaced by the higher gear ATK% of the pair; other percentages stay on their own element.
  * - Altered: the copied source total plus its own remainder, own ATK% and Space Support.
  * `attack` is the amount ATK% multiplies (for a duo it already includes S); `base` is the pair's base without S, and
- * `supportBase` is the S counted inside `attack`. `own` is the element's own base ATK, shown first in the tooltip.
+ * For native elements `supportBase` is the destination's S counted inside `attack` and `own` is the element's
+ * own displayed base, including that same S even when the attack inherits the partner's base.
  */
 export function elementTotalAttack(draft:BuildDraft,catalog:BuildCatalog,element:string):{own:number;ownAdded?:number;base:number;supportBase:number;attack:number;percent:number;source:string;inherited:boolean;support:number;foodAttack:number;total:number} {
   draft=applyConsumableStats(draft,catalog);
@@ -917,17 +918,17 @@ export function gearCombatScore(gear:GearDraft,draft:BuildDraft,catalog:BuildCat
 }
 
 /**
- * Universal ("white") ATK before ATK%: each element's base ATK minus the elemental flat ATK of equipped gear.
+ * Universal ("white") ATK before ATK%: remove each element's Space Support and flat elemental ATK of equipped gear.
  * Verified on three captures where all four elements leave the same remainder (docs/imports.md).
  * Null when an element is missing or the remainders disagree (manual values that do not fit this model).
  */
-export function universalAttack(draft:BuildDraft):number|null {
+export function universalAttack(draft:BuildDraft,catalog:BuildCatalog):number|null {
   const remainders=['Frost','Volt','Flame','Physical'].map(element=>{
     const base=draft.combat.elements.find(item=>item.id===element)?.attack??0;
     if(base<=0)return null;
     const gear=draft.gear.filter(item=>item.equipped).reduce((sum,item)=>sum+[...item.rows,...item.augments]
       .filter(stat=>stat.type===`${element} Attack`).reduce((total,stat)=>total+stat.value,0),0);
-    return base-gear;
+    return base-supportAttack(draft,catalog,element)-gear;
   });
   if(remainders.some(value=>value===null))return null;
   const values=remainders as number[],spread=Math.max(...values)-Math.min(...values);

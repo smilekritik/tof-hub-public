@@ -2252,6 +2252,7 @@
 .attackTotal {display:grid;gap:calc(8 * var(--ui-unit));margin-top:calc(4 * var(--ui-unit));padding-top:calc(10 * var(--ui-unit));border-top:1px solid rgba(237,242,248,.14)}
 .detailRow {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:calc(2 * var(--ui-unit)) calc(16 * var(--ui-unit))}
 .detailRow>* {white-space:nowrap}
+.detailRow[data-gear-attack]>strong {white-space:normal;min-width:0;overflow-wrap:anywhere}
 .detailRow>:last-child {margin-left:auto}
 .detailRow>strong {font-size:calc(11 * var(--ui-unit));font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--color-text-secondary,#b3c0cd)}
 .detailRow>b,.detailRow>time,.detailRow>span {font-size:calc(12 * var(--ui-unit));font-weight:600;color:#edf2f8;font-variant-numeric:tabular-nums}

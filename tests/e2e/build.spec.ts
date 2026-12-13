@@ -201,8 +201,10 @@ test.describe('Build card editor',()=>{
     expect(Math.abs(other+base+rolls-total)).toBeLessThanOrEqual(2);
     // These are the captured example's fixed base/enhancement contribution, with no shot added.
     expect(base).toBe(16761);
-    expect(other).toBe(20263);
+    expect(other).toBe(19513);
+    expect(total).toBe(40413);
     await page.keyboard.press('Escape');
+    const bases:number[]=[];
     for(const element of ['Frost','Volt','Flame','Physical']){
       await card.getByRole('button',{name:`${element} ATK`,exact:true}).click();
       const dialog=page.getByRole('dialog',{name:`${element} ATK`,exact:true});
@@ -211,11 +213,18 @@ test.describe('Build card editor',()=>{
       await expect(dialog.locator('[data-gear-contribution="progression"]')).toHaveCount(0);
       await expect(dialog).not.toContainText('Enhancement shot');
       const universalBase=number(await dialog.locator('strong').filter({hasText:'Universal base'}).locator('..').locator('b').textContent());
-      const random=number(await dialog.locator('[data-gear-contribution="rolls"] b').first().textContent());
+      bases.push(universalBase);
+      const sharedRolls=number(await dialog.locator('[data-gear-attack="universal"] b').textContent());
+      const elementalRolls=number(await dialog.locator('[data-gear-attack="element"] b').textContent());
+      expect(sharedRolls).toBe(4139);
+      if(element==='Frost')expect(elementalRolls).toBe(8718);
+      if(element==='Flame')expect(await dialog.locator('[data-gear-attack="partner"] b').textContent()).toBe('12,339');
       const own=number(await dialog.locator('strong').filter({hasText:`Base ATK · ${element}`}).locator('..').locator('b').textContent());
-      expect(Math.abs(universalBase+random-own)).toBeLessThanOrEqual(1);
+      expect(Math.abs(universalBase+sharedRolls+elementalRolls-own)).toBeLessThanOrEqual(1);
       await page.keyboard.press('Escape');
     }
+    expect(Math.max(...bases)-Math.min(...bases)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bases[0]!+rolls-total)).toBeLessThanOrEqual(1);
     await page.getByRole('button',{name:'Language selector: English',exact:true}).click();
     await page.locator('[data-datamine-language="ru"]').click();
     await card.getByRole('button',{name:'Лед АТК',exact:true}).click();
