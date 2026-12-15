@@ -8,7 +8,7 @@ const pub = sitePaths.publicDir;
 const pageMode = process.argv.includes('--page') || process.env.BUILD_PAGE_DATA === '1';
 const catalog = JSON.parse(fs.readFileSync(path.join(pub, 'tools/data/catalog.json')));
 const reference = JSON.parse(fs.readFileSync(path.join(pub, 'game-data/build-reference.json')));
-const {getBuildTitanProjection}=require('../../packages/game-domain/src/build/stats.ts');
+const {getBuildTitanAddedMaximum,getBuildTitanProjection}=require('../../packages/game-domain/src/build/stats.ts');
 const {combinations,percentOfMaximum} = require('../lib/roll-analysis.cjs');
 const legacy = sitePaths.legacyDir;
 const sandbox = {};
@@ -80,10 +80,11 @@ const gear = runtime.GEAR_SLOTS.map((id, i) => {
   // These fixtures have a known, unique three-roll primary elemental stat.
   const primary=analyzedRows[0];
   if(primary.rolls!==3 || analyzedRows.slice(1).some(r=>r.rolls>=primary.rolls))throw new Error('Preview highest stat is not uniquely known');
-  // Same rule as game-domain getBuildTitanProjection: a share of the primary's rolls after Titan in the added stat's range.
-  const augmentType=reference.statTypes[primary.type];
-  const augmentMaximum=augmentType.randomStatDefaultValue+(reference.titanGrowth.addedStatShare??1)*(primary.titanMaximum-augmentType.randomStatDefaultValue);
   augments.forEach((r,i)=>{
+    const element=i===0?'Volt':'Flame';
+    const targetType=`${element} ${primary.type.split(' ').slice(1).join(' ')}`;
+    const augmentMaximum=getBuildTitanAddedMaximum(primary.titanMaximum,primary.type,targetType,reference.statTypes,reference.titanGrowth);
+    if(augmentMaximum===null)throw new Error(`Missing added-stat projection for ${id}: ${targetType}`);
     const percentage=r[1].includes('%');
     const sample=augmentMaximum*[0.89,0.92][i];
     r[1]=percentage ? (sample*100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+'%' : Math.floor(sample).toLocaleString('ru-RU');

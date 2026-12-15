@@ -444,9 +444,7 @@ describe('build draft and calculations',()=>{
     expect(analyzeGear(gear,catalog).estimated.slice(0,2)).toEqual([true,true]);
     expect(analyzeGear(gear,catalog).rolls.slice(0,2).every(n=>Number.isInteger(n))).toBe(true);
     expect(titanMaximums(gear,catalog).random[0]).toBeCloseTo(1087.3);
-    // Added elemental ATK: a share of the primary's rolls after Titan (addedStatShare), not upstream's fixed 0.95 × primary.
-    const share=catalog.reference.titanGrowth.addedStatShare!;
-    expect(titanMaximums(gear,catalog).added[0]).toBeCloseTo(69+share*(1087.3-69));
+    expect(titanMaximums(gear,catalog).added[0]).toBeCloseTo(1032.935);
   });
   it('uses selected Titan ATK% additions to resolve a tied ATK% vs DMG% primary',()=>{
     const gear=structuredClone(catalog.demoDraft.gear[0]);
@@ -499,7 +497,7 @@ describe('build draft and calculations',()=>{
     const first=catalog.demoDraft.gear[0].rows[0];
     const bounds=catalog.reference.statTypes[first.type];
     const titan=first.beforeTitan!*(1+bounds.maxAugmentIncreaseMultiplier)+bounds.maxAugmentIncreaseFlat;
-    expect(titanMaximums(catalog.demoDraft.gear[0],catalog).added[0]).toBeCloseTo(bounds.randomStatDefaultValue+catalog.reference.titanGrowth.addedStatShare!*(titan-bounds.randomStatDefaultValue));
+    expect(titanMaximums(catalog.demoDraft.gear[0],catalog).added[0]).toBeCloseTo(titan*.95);
   });
   it('generates varied, valid five-roll gear and legal Titan values',()=>{
     const distributions=new Set<string>();
@@ -543,7 +541,10 @@ describe('build draft and calculations',()=>{
       const projection=getBuildTitanProjection(gear.rows,types,growth,primary);
       for(const stat of gear.augments) {
         expect(pool.priority.concat(pool.fallback)).toContain(stat.type);
-        if(pool.fallback.includes(stat.type)||stat.type.includes('Resistance')) {
+        const nativeFamily=(type:string)=>/^(?:Flame|Frost|Physical|Volt) (Attack|Attack %|Damage %)$/.exec(type)?.[1];
+        if(nativeFamily(stat.type)&&nativeFamily(gear.rows[primary].type)===nativeFamily(stat.type)) {
+          expect(projection.added(stat.type)).toBeCloseTo(projection.random[primary]!*.95,8);
+        } else if(pool.fallback.includes(stat.type)||stat.type.includes('Resistance')) {
           const bounds=types[stat.type],source=types[gear.rows[primary].type];
           // A share of the primary's rolls after Titan, in the added stat's own range, without Titan growth.
           const rolls=Math.max(0,(projection.random[primary]!-source.randomStatDefaultValue)/source.randomStatMaxRollValue);
@@ -603,9 +604,7 @@ describe('build draft and calculations',()=>{
     gear.rows=['Physical Attack','Attack','HP','Resistance'].map((type,i)=>({type,beforeTitan:catalog.reference.statTypes[type].randomStatDefaultValue+(i===0?5*catalog.reference.statTypes[type].randomStatMaxRollValue:0),value:0}));
     const score=gearRollValue(gear,draft,catalog),carried=score.entries.find(e=>e.type==='Frost Attack')!;
     expect(carried.added).toBe(true);expect(carried.source).toBe('Physical Attack');
-    // The carried Frost ATK is a share of the five-roll Physical ATK after Titan (was 0.95 × it).
-    const physical=(69+5*312)*1.1+325,share=catalog.reference.titanGrowth.addedStatShare!;
-    expect(carried.rv).toBeCloseTo(242.677051817793*50000/52500*(69+share*(physical-69))/(0.95*physical));
+    expect(carried.rv).toBeCloseTo(242.677051817793*50000/52500);
     expect(score.entries.find(e=>e.type==='Physical Attack')?.rv).toBe(0);
     gear.rows[0]={type:'Attack',beforeTitan:52+5*234,value:0};gear.rows[1]={type:'Physical Attack',beforeTitan:69,value:0};
     expect(gearRollValue(gear,draft,catalog).entries.some(e=>e.type==='Frost Attack')).toBe(false);

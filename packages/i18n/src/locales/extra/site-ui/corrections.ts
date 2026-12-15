@@ -3,6 +3,7 @@ import type { Locale } from '../../../constants';
 /** Curated wording and explicit unchanged brand/technical labels for site-owned copy. */
 export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, string>>>> = {
   "zh-Hans-SG": {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "元素属性同类时（攻击、攻击%或伤害%），附加属性上限为主属性泰坦上限的 {0}。其他组合使用观测到的强化词条比例。",
     "Updated: New → Old": "更新：新 → 旧",
     "Updated: Old → New": "更新：旧 → 新",
     "New": "新增",
@@ -10,6 +11,7 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     "Added: Old → New": "添加：最早 → 最新",
   },
   "zh-Hans": {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "元素属性同类时（攻击、攻击%或伤害%），附加属性上限为主属性泰坦上限的 {0}。其他组合使用观测到的强化词条比例。",
     "Updated: New → Old": "更新：新 → 旧",
     "Updated: Old → New": "更新：旧 → 新",
     "New": "新增",
@@ -17,6 +19,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     "Added: Old → New": "添加：最早 → 最新",
   },
   ru: {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "Если оба стата одной стихийной группы (АТК, АТК% или урон%), добавочный стат ограничен {0} от максимума Титана основного стата. Для остальных пар используется наблюдаемая доля проков.",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "Цель задаёт долю расчётных максимумов основных и добавленных статов самой принимающей вещи; перенос улучшения не переносит выпавшие значения донора. Текущая оценка использует фактические статы. Добавленный стат не умножается на Titan повторно.",
     "Updated: New → Old": "Обновление: Новые → Старые",
     "Updated: Old → New": "Обновление: Старые → Новые",
     "New": "Новые",
@@ -27,6 +31,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     Titan: 'Титан',
   },
   de: {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "Bei derselben elementaren Wertegruppe (ATK, ATK % oder SCH %) liegt die Grenze des Zusatzwerts bei {0} des Titan-Maximums des Hauptwerts. Andere Paare nutzen den beobachteten Anteil der Würfe.",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "Das Ziel skaliert die eigenen modellierten Haupt- und Zusatzwertmaxima des Empfängers; die Übertragung von Augmentation überträgt nicht die gewürfelten Werte des Spenders. Aktuelle Gegenstandsbewertungen nutzen tatsächliche Werte. Der hinzugefügte Wert wird durch Titan nicht erneut multipliziert.",
     "Updated: New → Old": "Aktualisiert: Neu → Alt",
     "Updated: Old → New": "Aktualisiert: Alt → Neu",
     "New": "Neu",
@@ -99,6 +105,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     Linear: 'Linear',
   },
   es: {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "Si ambos atributos elementales son del mismo tipo (ATQ, ATQ% o DAÑO%), el añadido se limita al {0} del máximo de Titán del principal. Las demás parejas usan la proporción de tiradas observada.",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "El objetivo escala los máximos previstos de la estadística principal y de las estadísticas añadidas del receptor; transferir aumentos no transfiere los valores tirados del donante. Las puntuaciones de objetos actuales usan las estadísticas reales. La estadística añadida no se multiplica de nuevo por Titán.",
     "Updated: New → Old": "Actualización: nuevos → antiguos",
     "Updated: Old → New": "Actualización: antiguos → nuevos",
     "New": "Nuevos",
@@ -137,6 +145,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     'Community summaries will appear after players upload their wish histories.': 'Los resúmenes de la comunidad aparecerán cuando los jugadores suban sus historiales de deseos.',
   },
   fr: {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "Pour deux statistiques élémentaires de même type (ATQ, ATQ % ou DGT %), l’ajout est plafonné à {0} du maximum Titan de la principale. Les autres paires utilisent la proportion de tirages observée.",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "La cible met à l’échelle les maximums de statistiques principales et ajoutées modélisés du destinataire ; transférer l’augmentation ne transfère pas les valeurs tirées du donneur. Les scores actuels des objets utilisent les statistiques réelles. La statistique ajoutée n’est pas multipliée à nouveau par Titan.",
     "Updated: New → Old": "Mise à jour : récent → ancien",
     "Updated: Old → New": "Mise à jour : ancien → récent",
     "New": "Nouveaux",
@@ -191,6 +201,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     'Community summaries will appear after players upload their wish histories.': 'Les synthèses de la communauté apparaîtront lorsque les joueurs auront envoyé leur historique de tirages.',
   },
   id: {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "Jika jenis stat elemen sama (ATK, ATK%, atau DMG%), stat tambahan dibatasi pada {0} dari maksimum Titan stat utama. Pasangan lainnya memakai proporsi roll yang diamati.",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "Target menskalakan maksimum statistik utama dan statistik tambahan milik penerima; mentransfer augmentasi tidak mentransfer nilai roll milik donor. Skor item saat ini memakai statistik sebenarnya. Statistik tambahan tidak dikalikan Titan lagi.",
     "Updated: New → Old": "Pembaruan: baru → lama",
     "Updated: Old → New": "Pembaruan: lama → baru",
     "New": "Baru",
@@ -244,6 +256,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     Linear: 'Linier',
   },
   ja: {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "同じ属性ステータス系統（攻撃、攻撃%、ダメージ%）では、追加値の上限は主ステータスのタイタン最大値の{0}です。他の組み合わせには観測された強化割合を使います。",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "ターゲットは、受け取り側自身のモデル化されたメインステータスと追加ステータスの最大値を拡大します。強化を移すことは、提供側のロールされた値を移すことではありません。追加されたステータスは、タイタンによって再度掛けられることはありません。",
     "Updated: New → Old": "更新日：新しい → 古い",
     "Updated: Old → New": "更新日：古い → 新しい",
     "New": "新着",
@@ -266,6 +280,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     pp: 'pp',
   },
   ko: {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "같은 속성 스탯 계열(공격, 공격%, 피해%)에서는 추가 스탯을 주 스탯 타이탄 최대치의 {0}로 제한합니다. 다른 조합에는 관측된 강화 비율을 적용합니다.",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "목표 값은 수신자 자체의 모델링된 주 능력치와 추가 능력치 최대치에 맞춰 조정됩니다. 증폭을 옮겨도 제공자의 롤 값은 옮겨지지 않습니다. 추가된 능력치는 타이탄으로 다시 곱해지지 않습니다.",
     "Updated: New → Old": "업데이트: 최신 → 오래된",
     "Updated: Old → New": "업데이트: 오래된 → 최신",
     "New": "신규",
@@ -287,6 +303,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     pp: 'pp',
   },
   pt: {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "Quando os atributos elementais são do mesmo tipo (ATQ, ATQ% ou DANO%), o adicional fica limitado a {0} do máximo Titã do principal. Os demais pares usam a proporção observada de rolagens.",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "O alvo escala os máximos de atributos principais e adicionados próprios do receptor previstos pelo modelo; transferir aprimoramentos não transfere os valores sorteados do doador. As pontuações atuais dos itens usam os atributos reais. O atributo adicionado não é multiplicado novamente por Titã.",
     "Updated: New → Old": "Atualização: novos → antigos",
     "Updated: Old → New": "Atualização: antigos → novos",
     "New": "Novos",
@@ -325,6 +343,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     Linear: 'Linear',
   },
   th: {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "เมื่อค่าสถานะธาตุเป็นกลุ่มเดียวกัน (ATK, ATK% หรือ DMG%) ค่าเสริมจะจำกัดที่ {0} ของค่าสูงสุดไททันของค่าหลัก คู่อื่นใช้อัตราส่วนการสุ่มที่สังเกตได้",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "เป้าหมายจะปรับตามค่าสูงสุดที่คำนวณของอุปกรณ์รับเอง การโอนการเสริมพลังจะไม่คัดลอกค่าที่สุ่มได้จากอุปกรณ์ต้นทาง คะแนนปัจจุบันใช้ค่าจริง และค่าเสริมจะไม่ถูกคูณด้วยไททันอีกครั้ง",
     "Updated: New → Old": "อัปเดต: ใหม่ → เก่า",
     "Updated: Old → New": "อัปเดต: เก่า → ใหม่",
     "New": "ใหม่",
@@ -351,6 +371,8 @@ export const siteUiCorrections: Partial<Record<Locale, Readonly<Record<string, s
     pp: 'pp',
   },
   'zh-CN': {
+    "For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.": "元素属性同类时（攻击、攻击%或伤害%），附加属性上限为主属性泰坦上限的 {0}。其他组合使用观测到的强化词条比例。",
+    "The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.": "目标会按比例缩放接收者自身建模的主属性与追加属性上限；转移增益不会转移来源装备的已掷出数值。当前装备分数使用实际属性。追加属性不会再次乘以泰坦倍率。",
     "Updated: New → Old": "更新：新 → 旧",
     "Updated: Old → New": "更新：旧 → 新",
     "New": "新增",

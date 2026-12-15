@@ -3,6 +3,7 @@ import { fillText } from '@/lib/i18n/text';
 
 import React, { useMemo, useState } from 'react';
 import { GameRichText, Tooltip } from '@tof-hub/ui';
+import { TITAN_ELEMENTAL_STAT_CAP } from '@tof-hub/game-domain';
 import { slotVariant } from '@/features/build/gear-slot-chips';
 import type { HandbookTitanData } from '../../contracts/handbook';
 import { curveValue, rateRuns } from '../handbook-domain';
@@ -203,7 +204,8 @@ export function TitanSection({ data }: { data: HandbookTitanData }) {
 
   const added = (
     <>
-      <SubHeading note={fillText(t('Up to {0} added stats: {1} of main-stat rolls after Titan, in their own ranges; no further growth.', 'До {0} доп. статов: {1} проков основного стата после Titan в своих диапазонах; дальше не растут.'), [data.addedStats.maxAddedStats, pct(data.addedStats.addedStatShare, 1)])} />
+      <SubHeading note={fillText(t('For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.', 'Если оба стата одной стихийной группы (АТК, АТК% или урон%), добавочный стат ограничен {0} от максимума Титана основного стата. Для остальных пар используется наблюдаемая доля проков.'), [pct(TITAN_ELEMENTAL_STAT_CAP, 0)])} />
+      <SubHeading note={`${t('Added stats', 'Добавленные статы')}: ${data.addedStats.maxAddedStats} · ${t('Observed added-stat share', 'Наблюдаемая доля добавленного стата')}: ${pct(data.addedStats.addedStatShare, 1)}`} />
       <HandbookTable
         compact="dense"
         caption={t('Added stats', 'Добавленные статы')}

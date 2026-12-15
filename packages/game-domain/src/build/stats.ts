@@ -59,8 +59,11 @@ export function getBuildResistanceReduction(resistance:number,constant:number|un
   return constant&&constant>0&&resistance>=0?resistance/(resistance+constant):null;
 }
 
+/** Forecast cap for a Titan addition in the primary's native offensive stat family. */
+export const TITAN_ELEMENTAL_STAT_CAP = 0.95;
+
 export interface BuildTitanGrowth {pullUpFactors:number[];priorities:Record<string,string[]>;fallbacks:Record<string,string[]>;maxAddedStats:number;universalAttackElements:string[];unconfirmedPullUpRanks:number[];
-  /** Highest observed share of the primary's Titan rolls an added resistance / HP receives (generated, observations). */
+  /** Observed equivalent-roll share for other primary/added stat pairs. */
   addedStatShare?:number}
 /** Mirrors getPossibleAugmentStats(includeAll): original stats are excluded,
  * and fallback pools are hidden when priorities can fill both slots. */
@@ -69,6 +72,20 @@ export function getBuildAugmentPools(rows:BuildRandomStat[],growth:BuildTitanGro
   const priority=(growth.priorities[rows[primary]?.type]??[]).filter(unused);
   const fallback=priority.length>=growth.maxAddedStats?[]:(growth.fallbacks[rows[primary]?.type]??[]).filter(unused);
   return {priority,fallback};
+}
+/** Project a legal added stat in its own units. Pool eligibility is checked by the caller. */
+export function getBuildTitanAddedMaximum(primaryMaximum:number,primaryType:string,targetType:string,types:Record<string,BuildStatBounds>,growth:BuildTitanGrowth) {
+  const source=types[primaryType],target=types[targetType];
+  if(!source||!target)return null;
+  const primarySeparator=primaryType.indexOf(' '),targetSeparator=targetType.indexOf(' ');
+  const family=primaryType.slice(primarySeparator+1);
+  if((family==='Attack'||family==='Attack %'||family==='Damage %')&&family===targetType.slice(targetSeparator+1)
+    &&growth.universalAttackElements.includes(primaryType.slice(0,primarySeparator))
+    &&growth.universalAttackElements.includes(targetType.slice(0,targetSeparator))) {
+    return primaryMaximum*TITAN_ELEMENTAL_STAT_CAP;
+  }
+  const rolls=Math.max(0,(primaryMaximum-source.randomStatDefaultValue)/source.randomStatMaxRollValue);
+  return target.randomStatDefaultValue+(growth.addedStatShare??1)*rolls*target.randomStatMaxRollValue;
 }
 /** The upstream primary is (value - initial) / max roll, independent of roll-count ambiguity. */
 export function getBuildTitanProjection(rows:BuildRandomStat[],types:Record<string,BuildStatBounds>,growth:BuildTitanGrowth,primary:number) {
@@ -88,14 +105,9 @@ export function getBuildTitanProjection(rows:BuildRandomStat[],types:Record<stri
   }
   const pools=getBuildAugmentPools(rows,growth,primary);
   const added=(type:string)=>{
-    if(!types[type]||random[primary]===null||random[primary]===undefined||!pools.priority.concat(pools.fallback).includes(type))return null;
-    // Every added stat (elemental ATK / ATK % / DMG % as well as resistances and HP) takes a share of the primary's rolls
-    // AFTER Titan, (value − initial) / max roll, into its own range and does not grow further. Captured stats sit at
-    // 0.73–0.975 of those rolls (median ≈ 0.89) for every pair, ATK → ATK included (19,141 stats, max 0.975): upstream's
-    // fixed 0.95 × primary for added ATK is about the 95th percentile, not a rule (2026-10-08). The maximum uses the highest observed share.
-    const source=types[rows[primary].type],target=types[type];
-    const rolls=Math.max(0,(random[primary]!-source.randomStatDefaultValue)/source.randomStatMaxRollValue);
-    return target.randomStatDefaultValue+(growth.addedStatShare??1)*rolls*target.randomStatMaxRollValue;
+    const maximum=random[primary];
+    if(maximum==null||!pools.priority.concat(pools.fallback).includes(type))return null;
+    return getBuildTitanAddedMaximum(maximum,rows[primary].type,type,types,growth);
   };
   return {random,sources,added};
 }

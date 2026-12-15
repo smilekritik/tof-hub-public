@@ -1,5 +1,6 @@
 import { localized } from '@tof-hub/i18n';
-import {localeText} from '@/lib/i18n/text';
+import {TITAN_ELEMENTAL_STAT_CAP} from '@tof-hub/game-domain';
+import {fillText,localeText} from '@/lib/i18n/text';
 import {Inspect} from './build-inspection';
 import {gearCurrentRollValue,gearRollValue} from './model';
 import {STANDARD_RV_PROFILE} from './rv-profile';
@@ -121,6 +122,7 @@ export function RollValueFormula({mode,locale,role='dps'}:{mode:string;locale:Bu
   const titan=<details><summary>{t('Titan-added stats: why equal rolls can give different HP')}</summary>
     <p>{t('Titan forecasts keep each original stat’s own growth ceiling. For elemental ATK, ATK% and DMG%, pull-up can raise that ceiling but cannot lower it, including when pre-Titan values are equal. This affects forecast stats and gains; current GRV/PRV and ranking use actual stats. Missing or unconfirmed pull-up factors leave the forecast unknown.')}</p>
     <p>{t('Current GRV and PRV use the actual added stats of the item. Perfect items and Titan forecasts estimate them from the primary stat after Titan, not just from the number of original rolls. The primary’s fixed Titan gain and multiplier can differ between flat and percentage stats, so five maximum rolls can produce different added HP or resistance.')}</p>
+    <p>{fillText(t('For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.'),[formatNumber(TITAN_ELEMENTAL_STAT_CAP,locale,{style:'percent'})])}</p>
     <div className={styles.rollValueFormula}><code>{t('Equivalent rolls = (primary after Titan − primary initial value) / primary maximum roll')}</code><code>{t('Added stat = its initial value + observed share × equivalent rolls × its maximum roll')}</code></div>
     <p>{t('The forecast share comes from captured-item observations; the exact game maximum and random distribution are not confirmed. The added stat is not increased by Titan again. Only the primary’s allowed pools can supply additions: unused priority stats fill the slots first, then fallback stats. A missing universal RES above does not guarantee universal RES below.')}</p>
     <p>{t('Single-roll weights compare one upgrade, excluding fixed Titan gains. Perfect compares the entire legal item, including initial values, fixed gains and permitted additions. Its best primary can therefore differ from the highest-weight single roll.')}</p>

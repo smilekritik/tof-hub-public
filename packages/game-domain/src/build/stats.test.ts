@@ -1,7 +1,15 @@
 import {describe,it,expect} from 'vitest';
-import {enumerateBuildRolls,getBuildCriticalRates,getBuildResistanceReduction,getBuildRollCandidates,getBuildRollQuality,getBuildTitanProjection} from './stats';
+import {enumerateBuildRolls,getBuildCriticalRates,getBuildResistanceReduction,getBuildRollCandidates,getBuildRollQuality,getBuildTitanAddedMaximum,getBuildTitanProjection} from './stats';
 const bounds={randomStatDefaultValue:10,randomStatMinRollValue:10,randomStatMaxRollValue:20,maxAugmentIncreaseMultiplier:.1,maxAugmentIncreaseFlat:5,isPercentageBased:false};
 describe('build stat formulas',()=>{
+  it('caps additions in the same native offensive family and keeps cross-family conversion',()=>{
+    const growth={pullUpFactors:[.95],priorities:{},fallbacks:{},maxAddedStats:2,universalAttackElements:['Volt','Frost'],unconfirmedPullUpRanks:[],addedStatShare:.975};
+    const types={'Volt Attack':bounds,'Frost Attack':bounds,'Volt Attack %':bounds,'Frost Attack %':bounds,'Volt Damage %':bounds,'Frost Damage %':bounds,'Frost Resistance':bounds};
+    expect(getBuildTitanAddedMaximum(1281.7,'Volt Attack','Frost Attack',types,growth)).toBeCloseTo(1217.615,8);
+    expect(getBuildTitanAddedMaximum(.06705,'Volt Attack %','Frost Attack %',types,growth)).toBeCloseTo(.0636975,8);
+    expect(getBuildTitanAddedMaximum(.041325,'Volt Damage %','Frost Damage %',types,growth)).toBeCloseTo(.03925875,8);
+    expect(getBuildTitanAddedMaximum(110,'Volt Attack','Frost Resistance',types,growth)).toBeCloseTo(107.5,8);
+  });
   it('preserves independent Titan growth for equal and close elemental stats in either row order',()=>{
     const growth={pullUpFactors:[.95,.9,.85],priorities:{},fallbacks:{},maxAddedStats:2,universalAttackElements:['Volt','Physical'],unconfirmedPullUpRanks:[4]};
     for(const family of ['Attack','Attack %','Damage %']) {

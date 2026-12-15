@@ -1,5 +1,7 @@
 import type {ReactNode} from 'react';
-import {localeText} from '@/lib/i18n/text';
+import {TITAN_ELEMENTAL_STAT_CAP} from '@tof-hub/game-domain';
+import {fillText,localeText} from '@/lib/i18n/text';
+import {formatNumber} from '@/lib/i18n/format';
 import {InfoDisclosure} from '@/components/tool-rail/tool-info-modal';
 import {ElementAttackFormula,RollValueFormula,RollValueProfile} from '../build/gear-roll-value';
 import {rollValueContext} from '../build/model';
@@ -40,7 +42,8 @@ export function OptimizerCalculationHelp({catalog,draft,locale,referenceWeights,
     <section className={groupStyles.calcGroup}><h3 className={groupStyles.groupTitle}>{t('Upgrade scenarios')}</h3>
     <InfoDisclosure title={t('Titan forecast and its limits')}>
       <p>{t('The main-stat maximum preserves each row’s own Titan growth and uses family pull-up only when it raises that ceiling. Equal original elemental values cannot lower one another’s maximum. Corrected ceilings affect the forecast and its replacement gain; current comparisons still use actual stats.')}</p>
-      <p>{t('The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. Forecast added stats use the generated observed-share calibration, not a confirmed game maximum or random distribution. The added stat is not multiplied by Titan again.')}</p>
+      <p>{t('The target scales the recipient’s own modeled main and added stat maxima; transferring augmentation does not transfer the donor’s rolled values. Current item scores use actual stats. The added stat is not multiplied by Titan again.')}</p>
+      <p>{fillText(t('For matching elemental stat families (ATK, ATK% or DMG%), the added stat caps at {0} of the primary Titan maximum. Other pairs use the observed roll share.'),[formatNumber(TITAN_ELEMENTAL_STAT_CAP,locale,{style:'percent'})])}</p>
       <p>{t('For mature Titan gear (Aug > 120), main values remain actual; the forecast can change legal lower-stat types. Other forecasts require known pre-Titan values, a valid fully rolled item and an unambiguous primary stat and lower-stat pool. Enhancement changes can affect replacement gain. Rare Titan properties are excluded from GRV/PRV and output gain. The forecast does not predict the number or probability of upgrade attempts.')}</p>
     </InfoDisclosure>
     </section>
