@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
+import { version as nextVersion } from "next/package.json";
 import { dependencies } from "./package.json";
 
 const ocrVersion = [
@@ -14,7 +15,10 @@ const nextConfig: NextConfig = {
   // Every server route reads mutable catalogs from public/; keep them in the explicit copy/mount.
   outputFileTracingExcludes: { "/*": ["./public/**/*"] },
   trailingSlash: true,
-  webpack(config, { isServer }) {
+  webpack(config, { dev, isServer, webpack }) {
+    // Tesseract resolves fixed core/model filenames inside one directory.
+    // Version the immutable directory by its emitter; bump r1 if this recipe changes.
+    const ocrNamespace = [ocrVersion, "next" + nextVersion, "webpack" + webpack.version, dev ? "dev" : "prod", "r1"].join("-");
     // Bundle the maintained editorial source on the server; do not read Markdown per request.
     config.module.rules.push({test: /case-study(?:\.ru)?\.md$/, type: 'asset/source'});
     // Next serves these bundled OCR files with the application, including standalone deployments.
@@ -22,7 +26,7 @@ const nextConfig: NextConfig = {
       resourceQuery: /^\?ocr-asset$/,
       type: "asset/resource",
       sideEffects: true,
-      generator: { filename: `static/ocr/${ocrVersion}/[name][ext]`, emit: !isServer },
+      generator: { filename: `static/ocr/${ocrNamespace}/[name][ext]`, emit: !isServer },
     });
     return config;
   },
