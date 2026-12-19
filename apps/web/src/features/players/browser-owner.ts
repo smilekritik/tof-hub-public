@@ -12,6 +12,8 @@ function owner(value:unknown):BrowserOwner|null {
 /** Convenience identity from a successful import; never authentication or permission to edit a profile. */
 export function rememberBrowserOwner(value:BrowserOwner) {
   const parsed=owner(value);if(!parsed)return;
+  const previous=readBrowserOwner();
+  if(!parsed.nickname&&previous?.uid===parsed.uid)parsed.nickname=previous.nickname;
   try {localStorage.setItem(OWNER_KEY,JSON.stringify(parsed));window.dispatchEvent(new Event(OWNER_CHANGED));}
   catch { /* Imports still work when browser persistence is unavailable. */ }
 }

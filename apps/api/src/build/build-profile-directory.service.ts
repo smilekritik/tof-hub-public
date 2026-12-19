@@ -42,7 +42,8 @@ export class BuildProfileDirectoryService {
         prisma.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM (
           SELECT bp.uid,COALESCE(p.nickname,(array_agg(bp.name ORDER BY bp.saved_at DESC))[1]) AS name,
             p.region,p.server_id AS "serverId",p.avatar_id AS "avatarId",p.avatar_frame_id AS "avatarFrameId",
-            MAX(bp.saved_at) AS "updatedAt",COUNT(*) AS builds ${matching} GROUP BY bp.uid,p.id
+            MAX(bp.saved_at) AS "updatedAt",COUNT(*) AS builds ${matching}
+            GROUP BY bp.uid,p.id,p.nickname,p.region,p.server_id,p.avatar_id,p.avatar_frame_id
           ) entries ORDER BY ${order} LIMIT ${query.limit} OFFSET ${query.offset}`),
         prisma.$queryRaw<{count:bigint}[]>(Prisma.sql`SELECT COUNT(DISTINCT bp.uid) AS count ${matching}`),
         prisma.$queryRaw<{count:bigint}[]>(Prisma.sql`SELECT COUNT(DISTINCT bp.uid) AS count FROM build_profiles bp LEFT JOIN players p ON p.uid=bp.uid WHERE ${visible}`),

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import {randomBytes,randomUUID} from 'node:crypto';
+import {randomBytes,randomInt,randomUUID} from 'node:crypto';
 import {Prisma,PrismaClient} from '@prisma/client';
 import {PrismaPg} from '@prisma/adapter-pg';
 import {describe,expect,it} from 'vitest';
@@ -13,7 +13,8 @@ describe.skipIf(!url)('public profile views on disposable PostgreSQL',()=>{
   it('reads profiles through the restricted local client and preserves signed capture text',async()=>{
     if(!/\/[a-z0-9_]+_test(?:\?|$)/.test(url!))throw new Error('Disposable *_test database required');
     const suffix=randomUUID().replaceAll('-',''),role='profile_read_'+suffix,password=randomBytes(20).toString('hex');
-    const uid='1300'+BigInt('0x'+suffix.slice(0,10)).toString(),capture='{"z":"fixture","a":{"second":2,"first":1}}';
+    // Use a complete server prefix so UID normalization cannot trim a random digit after it.
+    const uid='13021'+randomInt(100000,1000000),capture='{"z":"fixture","a":{"second":2,"first":1}}';
     const pool=createPrismaPool(url!,{max:1}),db=new PrismaClient({adapter:new PrismaPg(pool)});
     const parsed=new URL(url!);parsed.username=role;parsed.password=password;
     const reader=createRankingReadDatabase(parsed.toString());let made=false;

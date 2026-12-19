@@ -38,15 +38,16 @@ export async function fetchProfiles(uid:string,signal?:AbortSignal):Promise<{ava
   return response.json() as Promise<{available:boolean;profiles:ProfileSummary[]}>;
 }
 
+export async function fetchSavedProfile(uid:string,slot:string,signal?:AbortSignal) {
+  const response=await fetch(`/api/v1/build/profiles/${encodeURIComponent(uid)}/${encodeURIComponent(slot)}`,{cache:'no-store',signal});
+  if(!response.ok)throw new Error(response.status===404?'not-found':'unavailable');
+  return response.json() as Promise<{role:ProfileRole;element:ProfileElement;savedAt:string;capture:BuildCapture;source:{digest:string;signature:string};art:ProfileArt|null}>;
+}
+
 /** A saved profile as a card: rebuilt from its signed capture, with the slot's role and element and the saved background. */
 export async function loadProfileDraft(uid:string,slot:string,catalog:BuildCatalog,locale:BuildLocale,signal?:AbortSignal):Promise<BuildDraft> {
-  const [response,catalogs]=await Promise.all([
-    fetch(`/api/v1/build/profiles/${encodeURIComponent(uid)}/${encodeURIComponent(slot)}`,{cache:'no-store',signal}),
-    loadCaptureCatalogs().catch(()=>null),
-  ]);
-  if(!response.ok)throw new Error(response.status===404?'not-found':'unavailable');
+  const [profile,catalogs]=await Promise.all([fetchSavedProfile(uid,slot,signal),loadCaptureCatalogs().catch(()=>null)]);
   if(!catalogs)throw new Error('unavailable');
-  const profile=await response.json() as {role:ProfileRole;element:ProfileElement;savedAt:string;capture:BuildCapture;source:{digest:string;signature:string};art:ProfileArt|null};
   const draft=draftFromCapture(profile.capture,catalog,catalogs.mapping,locale,profile.source.digest,catalogs.temporary,profile.source.signature);
   // Role, rated element and background are presentation: the card stays verified.
   draft.profile.role=profile.role;

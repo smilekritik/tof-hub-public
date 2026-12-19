@@ -26,7 +26,7 @@ describe.skipIf(!url)('projection-aware queue completion on disposable PostgreSQ
       rolesCreated=true;
       await db.$executeRaw(Prisma.sql`GRANT USAGE ON SCHEMA public TO ${ident(appRole)},${ident(receiptRole)}`);
       await db.$executeRaw(Prisma.sql`GRANT SELECT,INSERT,UPDATE,DELETE ON queue_jobs,queue_job_payload_chunks,queue_job_units,queue_job_controls,queue_projection_requirements TO ${ident(appRole)}`);
-      await db.$executeRaw(Prisma.sql`GRANT SELECT ON queue_runtime_policy TO ${ident(appRole)}`);
+      await db.$executeRaw(Prisma.sql`GRANT SELECT ON queue_runtime_policy,queue_worker_controls,queue_worker_presence TO ${ident(appRole)}`);
       await db.$executeRaw(Prisma.sql`GRANT USAGE,SELECT ON SEQUENCE queue_jobs_seq_seq TO ${ident(appRole)}`);
       await db.$executeRaw(Prisma.sql`GRANT SELECT ON core_projection_receipts TO ${ident(appRole)}`);
       await db.$executeRaw(Prisma.sql`GRANT EXECUTE ON FUNCTION lock_projection_serving_publication() TO ${ident(appRole)}`);
