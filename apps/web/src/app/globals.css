@@ -410,6 +410,13 @@ html::-webkit-scrollbar-corner,
    Contextual Gutters: 20px desktop / 16px tablet / 12px mobile
    ========================================================================== */
 
+/* Fill the space between the header and footer only for full-page errors. */
+#main-content:has(> .shell-layout > section[aria-labelledby="status-page-title"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
 .shell-layout,
 .dm-container {
   width: 100%;

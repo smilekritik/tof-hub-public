@@ -108,13 +108,13 @@ export const en = {
     status: {
       home: 'Back to the hub',
       notFound: {
-        title: 'Nothing at this address',
-        lead: 'The link may come from an older version of the site, or there is a typo in it.',
+        title: 'Page not found',
+        lead: 'Check the address or return to the homepage.',
       },
       error: {
         code: 'Error',
         title: 'This page failed to load',
-        lead: 'Something broke on our side. A report was sent automatically, and the rest of the site still works.',
+        lead: 'Refresh the page or try again later.',
         reference: 'Reference',
         copy: 'Copy',
         copied: 'Copied',
@@ -122,7 +122,7 @@ export const en = {
       },
       fatal: {
         title: 'The site failed to start',
-        lead: 'The error happened before the page was built, so even navigation is unavailable.',
+        lead: 'Refresh the page or try again later.',
       },
     },
     close: 'Close',

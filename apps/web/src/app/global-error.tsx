@@ -26,7 +26,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
     <html lang={locale}>
       <body className="min-h-screen bg-tof-canvas text-text-body antialiased">
         <title>{pageTitle(copy.fatal.title)}</title>
-        <main className="shell-layout">
+        <main className="shell-layout grid min-h-screen items-center">
           <StatusPage
             code={copy.error.code}
             title={copy.fatal.title}

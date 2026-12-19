@@ -3,6 +3,9 @@ import type { Locale } from '../../../constants';
 // Site-owned UI copy that was missing from the shared phrase catalog.
 export const siteUiTranslations: Partial<Record<Locale, Readonly<Record<string, string>>>> = {
   "ru": {
+    "Page not found": "Страница не найдена",
+    "Check the address or return to the homepage.": "Проверьте адрес или вернитесь на главную.",
+    "Refresh the page or try again later.": "Обновите страницу или попробуйте позже.",
     "Page navigation": "Навигация по странице",
     "Launcher configuration error": "Ошибка конфигурации лаунчера",
     "Launcher action button": "Кнопка действия лаунчера",

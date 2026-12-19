@@ -14,7 +14,7 @@ test.describe('Error & Not-Found Page Verification', () => {
     const response = await page.goto('/non-existent-sector/');
     expect(response?.status()).toBe(404);
 
-    await expect(page.locator('h1')).toHaveText('Nothing at this address');
+    await expect(page.locator('h1')).toHaveText('Page not found');
     // The requested path is echoed in the status line.
     await expect(page.getByText('/non-existent-sector/', { exact: true })).toBeVisible();
 
@@ -37,7 +37,7 @@ test.describe('Error & Not-Found Page Verification', () => {
   test('status page copy follows the RU locale', async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'tof_locale', value: 'ru', url: baseURL! }]);
     await page.goto('/non-existent-sector/');
-    await expect(page.locator('h1')).toHaveText('По этому адресу ничего нет');
+    await expect(page.locator('h1')).toHaveText('Страница не найдена');
   });
 
   test('nested non-existent routes return HTTP 404 and render not-found state without crashing', async ({ page }) => {
@@ -51,7 +51,7 @@ test.describe('Error & Not-Found Page Verification', () => {
     for (const route of testCases) {
       const response = await page.goto(route);
       expect(response?.status()).toBe(404);
-      await expect(page.locator('h1')).toHaveText('Nothing at this address');
+      await expect(page.locator('h1')).toHaveText('Page not found');
       await expect(page.locator('header[data-site-header]')).toBeVisible();
     }
   });

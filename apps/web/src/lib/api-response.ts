@@ -14,7 +14,7 @@ export function apiFailure(error: unknown): ApiFailure {
 
 function failureFor(status: number, code: unknown, maintenance = false): ApiFailure {
   return maintenance || code === 'MAINTENANCE' ? 'maintenance' : code === 'RANKING_PREPARING' ? 'preparing'
-    : status === 429 ? 'rate-limit' : status === 503 ? 'unavailable' : 'unknown';
+    : status === 429 ? 'rate-limit' : status >= 500 && status < 600 ? 'unavailable' : 'unknown';
 }
 
 /** Read once, including proxy HTML failures; maintenance requires an explicit signal. */
