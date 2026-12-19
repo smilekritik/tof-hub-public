@@ -52,6 +52,20 @@ Two referenced Engine textures were absent from the output: `127grey` under
 WebP assets. Generated data and media remain outside Git; preparation does
 not imply deployment.
 
+## Required fragment media for releases
+
+Datamine Items still renders the on-disk WebP badge first. If that request
+fails, it tries the original PNG, then displays a local puzzle mark instead
+of a broken image. The fallback is a site icon, not extracted client art.
+
+The portable update packager refuses a release when an Items runtime catalog has an
+active shard flag but either required `game-assets/{png,webp}/Hotta/Content/Resources/UI/bag/FragmentImage`
+image is missing from the manifest or has an invalid image header. Legacy
+`trade.shard` still counts when `item.shard` is absent; explicit `false`
+wins. A runtime copy takes precedence over a stale full catalog. Delta updates
+validate the complete target manifest, even if unchanged images are not
+repacked. This does not replace fresh extraction or the live HTTP checks.
+
 ## Raw evidence
 
 Paths below are relative to the raw export root. The Trade Station table is

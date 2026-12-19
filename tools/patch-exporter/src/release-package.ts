@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { validateItemFragmentMedia } from '../../../scripts/lib/item-fragment-media.cjs';
 import { collectArchiveEntries, writeZipArchive, type ArchiveEntry } from './archive';
 
 /**
@@ -85,6 +86,7 @@ export async function hashTree(root: string, jobs = os.availableParallelism?.() 
 export async function buildReleasePackage(options: ReleasePackageOptions): Promise<ReleasePackageResult> {
   const startedAt = Date.now();
   const files = await hashTree(options.publicDir, options.jobs, options.onHashProgress);
+  validateItemFragmentMedia(options.publicDir, Object.keys(files));
   const baseline = options.baseline?.files ?? null;
   const changed = Object.keys(files).filter((name) => !baseline || baseline[name]?.sha256 !== files[name].sha256);
   const deleted = baseline ? Object.keys(baseline).filter((name) => !(name in files)).sort() : [];

@@ -1,6 +1,6 @@
 import { type Locale } from '@tof-hub/i18n';
 import { itemQualityToRarity, type Rarity } from '@tof-hub/game-domain';
-import { gameAsset } from '@tof-hub/game-assets';
+import { gameAsset, gameAssetPng } from '@tof-hub/game-assets';
 import type { TradeSection } from '@tof-hub/contracts';
 import type { ItemRow, ItemsFilter, ItemsSortColumn, ItemsSortDirection, ItemsTradeFilter } from './items-types';
 
@@ -44,7 +44,9 @@ export function resolveMediaUrl(url: string): string {
 }
 
 /** Client texture the item-slot widget overlays on fragments. */
-export const FRAGMENT_BADGE_ICON = gameAsset('Hotta/Content/Resources/UI/bag/FragmentImage');
+const FRAGMENT_BADGE_ASSET = 'Hotta/Content/Resources/UI/bag/FragmentImage';
+export const FRAGMENT_BADGE_ICON = gameAsset(FRAGMENT_BADGE_ASSET);
+export const FRAGMENT_BADGE_PNG = gameAssetPng(FRAGMENT_BADGE_ASSET);
 
 /**
  * Returns color accent based on item rarity.

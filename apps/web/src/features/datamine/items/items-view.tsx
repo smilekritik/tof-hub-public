@@ -30,6 +30,7 @@ import {
   getRarityBorderColor,
   getItemsTradeCategories,
   FRAGMENT_BADGE_ICON,
+  FRAGMENT_BADGE_PNG,
 } from './items-domain';
 import { exportItemsJson } from './items-export';
 import styles from './items.module.css';
@@ -82,6 +83,32 @@ function ItemTextDisclosure({text, search}: {text: string; search: string}) {
   );
 }
 
+function ItemFragmentBadge({label}: {label: string}) {
+  const [candidate, setCandidate] = useState(0);
+  const [loaded, setLoaded] = useState(-1);
+  const readImage = useCallback((image: HTMLImageElement | null) => {
+    if (!image?.complete) return;
+    if (image.naturalWidth > 0) setLoaded(candidate);
+    else setCandidate(previous => previous === candidate ? candidate + 1 : previous);
+  }, [candidate]);
+  const src = candidate === 0 ? FRAGMENT_BADGE_ICON : candidate === 1 ? FRAGMENT_BADGE_PNG : null;
+  return (
+    <span className={styles.shardBadge} role="img" aria-label={label} title={label}>
+      {loaded !== candidate && (
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2.5 4h3a2.5 2.5 0 1 1 5 0h3v3a2.5 2.5 0 0 0 0 5v2h-3a2.5 2.5 0 0 0-5 0h-3v-3a2 2 0 1 0 0-4V4Z"
+            fill="#f6de96" stroke="#201831" strokeWidth="1.2" strokeLinejoin="round" />
+        </svg>
+      )}
+      {src && (
+        <img key={src} ref={readImage} src={src} alt="" draggable={false}
+          style={{visibility: loaded === candidate ? 'visible' : 'hidden'}}
+          onLoad={event => readImage(event.currentTarget)} onError={event => readImage(event.currentTarget)} />
+      )}
+    </span>
+  );
+}
+
 function ItemIconFrame({iconUrl, name, borderColor, shardLabel, viewImage, onOpen, onPreview, onLeave}: {
   iconUrl: string;
   name: string;
@@ -94,9 +121,7 @@ function ItemIconFrame({iconUrl, name, borderColor, shardLabel, viewImage, onOpe
 }) {
   const [failed, setFailed] = useState(false);
   const imageRef = useRef<HTMLImageElement>(null);
-  const badge = shardLabel
-    ? <img className={styles.shardBadge} src={FRAGMENT_BADGE_ICON} alt="" title={shardLabel} draggable={false} />
-    : null;
+  const badge = shardLabel ? <ItemFragmentBadge label={shardLabel} /> : null;
 
   if (!iconUrl || failed) return <div className={styles.iconFrame} style={{borderColor}}>{badge}</div>;
 

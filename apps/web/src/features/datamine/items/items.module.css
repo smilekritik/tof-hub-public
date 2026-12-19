@@ -310,6 +310,14 @@ button.iconFrame:hover {
   pointer-events: none;
 }
 
+.shardBadge > :is(svg, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .cellId {
   width: 11.25rem;
   font-family: var(--font-sans);
