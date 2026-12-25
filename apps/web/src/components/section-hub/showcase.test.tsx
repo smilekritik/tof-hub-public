@@ -12,6 +12,7 @@ const panels: HubShowcasePanel[] = ['first', 'second', 'third'].map(id => ({
   content: <h2>{id} content</h2>,
 }));
 
+const key = 'tof-hub:section-showcase:motion-opt-in:v1';
 let reduced = false;
 let hidden = false;
 let motion: EventTarget;
@@ -29,6 +30,7 @@ const setHidden = (value: boolean) => act(() => {
 });
 
 beforeEach(() => {
+  localStorage.clear();
   sessionStorage.clear();
   reduced = false;
   hidden = false;
@@ -82,13 +84,16 @@ describe('HubShowcase autoplay', () => {
     expect(active()).toContain('second');
   });
 
-  it('remembers a deliberate reduced-motion Resume across hubs for the tab and clears it on Pause', () => {
+  it('remembers explicit reduced-motion Resume across new tabs and clears it on Pause', () => {
     reduced = true;
     const tools = render(<HubShowcase title="Tools" kind="tools" panels={panels} />);
     expect(state()).toBe('off');
     toggle();
     expect(state()).toBe('running');
+    expect(localStorage.getItem(key)).toBe('1');
+    expect(sessionStorage.getItem(key)).toBeNull();
     tools.unmount();
+    sessionStorage.clear(); // a new tab does not carry the preceding tab's session storage
 
     const info = render(<HubShowcase title="Info" kind="info" panels={panels} />);
     expect(state()).toBe('running');
@@ -99,7 +104,9 @@ describe('HubShowcase autoplay', () => {
     expect(state()).toBe('running');
     toggle();
     expect(state()).toBe('off');
+    expect(localStorage.getItem(key)).toBe('0');
     info.unmount();
+    sessionStorage.clear();
 
     render(<HubShowcase title="Datamine" kind="datamine" panels={panels} />);
     expect(state()).toBe('off');
@@ -119,7 +126,7 @@ describe('HubShowcase autoplay', () => {
     expect(state()).toBe('off');
   });
 
-  it('keeps explicit playback usable when the browser blocks session storage', () => {
+  it('keeps explicit playback usable when the browser blocks both storage mechanisms', () => {
     reduced = true;
     for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
       vi.spyOn(Storage.prototype, method).mockImplementation(() => {
@@ -138,6 +145,104 @@ describe('HubShowcase autoplay', () => {
     render(<HubShowcase title="Info" kind="info" panels={panels} />);
     expect(state()).toBe('off');
   });
+
+  it('migrates only the old explicit tab opt-in and never resurrects it after a browser-wide revoke', () => {
+    reduced = true;
+    sessionStorage.setItem(key, '1');
+    const first = render(<HubShowcase title="Hub" panels={panels} />);
+    expect(state()).toBe('running');
+    expect(localStorage.getItem(key)).toBe('1');
+    expect(sessionStorage.getItem(key)).toBeNull();
+    toggle();
+    expect(localStorage.getItem(key)).toBe('0');
+    first.unmount();
+    // An older tab still carrying its former session preference may mount later.
+    sessionStorage.setItem(key, '1');
+    render(<HubShowcase title="Hub" panels={panels} />);
+    expect(state()).toBe('off');
+    expect(localStorage.getItem(key)).toBe('0');
+    expect(sessionStorage.getItem(key)).toBeNull();
+  });
+
+  it('syncs real local storage events from other tabs without overriding a deliberate local Pause', () => {
+    reduced = true;
+    render(<HubShowcase title="Hub" panels={panels} />);
+    expect(state()).toBe('off');
+    const fromOtherTab = (value: string | null, area: Storage = localStorage, name: string | null = key) => act(() => {
+      if (name === null) area.clear();
+      else if (value === null) area.removeItem(name);
+      else area.setItem(name, value);
+      window.dispatchEvent(new StorageEvent('storage', {key: name, newValue: value, storageArea: area}));
+    });
+    fromOtherTab('1', sessionStorage); // iframe/tab-local storage is not the shared choice
+    fromOtherTab('1', localStorage, 'unrelated');
+    expect(state()).toBe('off');
+    fromOtherTab('1');
+    expect(state()).toBe('running');
+    advance(3050);
+    expect(active()).toContain('second');
+    fromOtherTab('0');
+    expect(state()).toBe('off');
+    advance(10000);
+    expect(active()).toContain('second');
+    fromOtherTab('1');
+    expect(state()).toBe('running');
+    fromOtherTab(null, localStorage, null);
+    expect(state()).toBe('off');
+    fromOtherTab('1');
+    toggle();
+    expect(state()).toBe('off');
+    // A separate tab cannot silently undo this hub's deliberate Pause.
+    fromOtherTab('1');
+    expect(state()).toBe('off');
+    toggle();
+    expect(state()).toBe('running');
+  });
+
+  it('defaults to reduced-motion off without writing a preference, and uses normal-mode defaults elsewhere', () => {
+    reduced = true;
+    const first = render(<HubShowcase title="Hub" panels={panels} />);
+    expect(state()).toBe('off');
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(sessionStorage.getItem(key)).toBeNull();
+    first.unmount();
+    reduced = false;
+    render(<HubShowcase title="Hub" panels={panels} />);
+    expect(state()).toBe('running');
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('falls back to a tab-local explicit preference only when persistent storage is denied', () => {
+    reduced = true;
+    const persistent = localStorage;
+    const originalGet = Storage.prototype.getItem;
+    const originalSet = Storage.prototype.setItem;
+    const originalRemove = Storage.prototype.removeItem;
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function(this: Storage, name) {
+      if (this === persistent) throw new DOMException('Storage blocked', 'SecurityError');
+      return originalGet.call(this, name);
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function(this: Storage, name, value) {
+      if (this === persistent) throw new DOMException('Storage blocked', 'SecurityError');
+      originalSet.call(this, name, value);
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function(this: Storage, name) {
+      if (this === persistent) throw new DOMException('Storage blocked', 'SecurityError');
+      originalRemove.call(this, name);
+    });
+    const first = render(<HubShowcase title="Hub" panels={panels} />);
+    expect(state()).toBe('off');
+    toggle();
+    expect(state()).toBe('running');
+    expect(sessionStorage.getItem(key)).toBe('1');
+    first.unmount();
+    render(<HubShowcase title="Hub" panels={panels} />);
+    expect(state()).toBe('running');
+    toggle();
+    expect(state()).toBe('off');
+    expect(sessionStorage.getItem(key)).toBeNull();
+  });
+
 
   it('follows a changed motion preference without undoing a deliberate pause', () => {
     const { rerender } = render(<HubShowcase title="Hub" panels={panels} />);

@@ -700,6 +700,10 @@
 }
 
 @media (max-width: 480px) {
+  .sectionMenu {
+    left: -0.5rem;
+  }
+
   .inner {
     padding: 0.375rem 0.75rem 0.3125rem;
     row-gap: 0.3125rem;

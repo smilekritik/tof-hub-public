@@ -9,18 +9,42 @@ export const ShowcaseContext = createContext(false);
 
 const MOTION_OPT_IN_KEY = 'tof-hub:section-showcase:motion-opt-in:v1';
 
-function readMotionOptIn() {
-  try { return sessionStorage.getItem(MOTION_OPT_IN_KEY) === '1'; }
-  catch { return false; }
+function clearLegacyMotionOptIn() {
+  try { sessionStorage.removeItem(MOTION_OPT_IN_KEY); } catch { /* Storage may be blocked. */ }
 }
 
 function saveMotionOptIn(optedIn: boolean) {
   try {
+    // A revoked choice prevents an old tab's legacy session opt-in from
+    // being migrated back into localStorage after the user presses Pause.
+    localStorage.setItem(MOTION_OPT_IN_KEY, optedIn ? '1' : '0');
+    clearLegacyMotionOptIn();
+    return;
+  } catch {
+    if (!optedIn) {
+      try { localStorage.removeItem(MOTION_OPT_IN_KEY); } catch { /* Storage may be blocked. */ }
+    }
+  }
+  // Retain the old tab-local behavior when persistent storage is unavailable.
+  try {
     if (optedIn) sessionStorage.setItem(MOTION_OPT_IN_KEY, '1');
     else sessionStorage.removeItem(MOTION_OPT_IN_KEY);
-  } catch {
-    // Storage can be disabled; the explicit choice still works on this hub.
-  }
+  } catch { /* The explicit choice still works on this mounted hub. */ }
+}
+
+function readMotionOptIn() {
+  try {
+    const stored = localStorage.getItem(MOTION_OPT_IN_KEY);
+    if (stored === '1' || stored === '0') {
+      clearLegacyMotionOptIn();
+      return stored === '1';
+    }
+  } catch { /* Try a previous explicit choice in the current tab. */ }
+  try {
+    if (sessionStorage.getItem(MOTION_OPT_IN_KEY) !== '1') return false;
+    saveMotionOptIn(true);
+    return true;
+  } catch { return false; }
 }
 
 export interface HubShowcasePanel {
@@ -143,9 +167,24 @@ export function HubShowcase({ title, panels, kind = 'info' }: {
       last.current = performance.now();
       setPlaying((!motion.matches || motionOptIn.current) && !manuallyPaused.current);
     };
+    const syncStorage = (event: StorageEvent) => {
+      if (event.key !== MOTION_OPT_IN_KEY && event.key !== null) return;
+      try { if (event.storageArea !== localStorage) return; } catch { return; }
+      const optedIn = event.key === MOTION_OPT_IN_KEY && event.newValue === '1';
+      clearLegacyMotionOptIn();
+      if (optedIn === motionOptIn.current) return;
+      motionOptIn.current = optedIn;
+      // A storage update only changes playback when reduced motion requires
+      // the explicit opt-in. Preserve this hub's deliberate Pause and manual hold.
+      if (reducedMotion.current) syncMotion();
+    };
     syncMotion();
     motion.addEventListener('change', syncMotion);
-    return () => motion.removeEventListener('change', syncMotion);
+    window.addEventListener('storage', syncStorage);
+    return () => {
+      motion.removeEventListener('change', syncMotion);
+      window.removeEventListener('storage', syncStorage);
+    };
   }, []);
 
   useEffect(() => {
@@ -214,7 +253,7 @@ export function HubShowcase({ title, panels, kind = 'info' }: {
     const next = !playing;
     manuallyPaused.current = !next;
     if (!next || reducedMotion.current) {
-      // An explicit Resume opts into autoplay across hubs for this browser tab,
+      // An explicit Resume opts into autoplay across hubs and tabs on this site,
       // without changing the OS preference. An explicit pause clears that opt-in.
       motionOptIn.current = next;
       saveMotionOptIn(next);
