@@ -70,6 +70,7 @@ const CategoryIcon: React.FC<{ name?: string }> = ({ name }) => {
 
 export const CosmeticsCatalogView: React.FC<CosmeticsCatalogViewProps> = ({
   initialData,
+  newKeys,
   initialLocale = 'en',
   initialCategory = null,
   initialSearchQuery = '',
@@ -83,9 +84,11 @@ export const CosmeticsCatalogView: React.FC<CosmeticsCatalogViewProps> = ({
     locale: currentLocale,
   });
 
+  const discoveries = React.useMemo(() => new Set(newKeys), [newKeys]);
   const effectiveData = dataset || initialData || null;
 
   const catalog = useCosmeticsCatalog({
+    discoveries,
     initialData: effectiveData,
     locale: currentLocale,
     initialCategory,
@@ -171,7 +174,8 @@ export const CosmeticsCatalogView: React.FC<CosmeticsCatalogViewProps> = ({
           >
             {catalog.visibleItems.map((item) => (
               <CosmeticCardItem
-                key={item.id}
+                key={`${item.category}:${item.id}`}
+                newLabel={discoveries.has(`${item.category}:${item.id}`) ? catalog.strings.newBadge : undefined}
                 item={item}
                 strings={catalog.strings}
                 isRu={catalog.isRu}

@@ -181,7 +181,8 @@ export async function normalizeGameData(
   const compRes = normalizeCompDataset(
     legacySourceDir,
     (simulacraRes.materialized.en as {mmo?:any[]}).mmo,
-    path.join(path.dirname(publicOutputDir), 'game-assets', 'media-manifest.json')
+    path.join(path.dirname(publicOutputDir), 'game-assets', 'media-manifest.json'),
+    rawDir
   );
   results.push(compRes);
   countsByDataset.comp = compRes.counts.total || 0;
@@ -269,6 +270,7 @@ export async function normalizeGameData(
 
       if (dsName === 'wish-banners') {
         safeWriteJson(path.join(publicOutputDir, 'wish-banners.json'), res.materialized.en);
+        safeWriteJson(path.join(publicOutputDir, 'wish-import-pools.json'), wishBannersRes.importPools);
       }
     }
   }

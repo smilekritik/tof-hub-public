@@ -99,9 +99,9 @@ export const SimulacraAdvancementsSection: React.FC<SimulacraAdvancementsSection
                 advName = translateUiText(advName, locale);
               }
 
-              const rawDesc = isRu
+              const rawDesc = adv.rich || (isRu
                 ? adv.desc_ru || adv.description_ru || adv.desc || adv.description || adv.desc_en
-                : adv.desc_en || adv.description;
+                : adv.desc_en || adv.description);
               const advDesc = rawDesc && rawDesc.trim() !== "" ? rawDesc : strings.noAdvDesc;
 
               const isFiller = isFillerAdvancement(adv);

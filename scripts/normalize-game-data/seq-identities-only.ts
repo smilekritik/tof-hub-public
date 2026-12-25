@@ -30,7 +30,7 @@ for (const stage of snapshot.stages) {
       enemyNameRu: override.enemyNameRu || override.enemyNameEn, nameStatus: 'confirmed',
       nameSource: 'seq_mechanics_overrides', portrait: override.portrait || stage.portrait });
     if (override.identitySource) stage.identityOverrideSource = override.identitySource;
-  } else if (identity?.enemyNameEn) Object.assign(stage, identity);
+  } else if (identity?.enemyNameEn) Object.assign(stage, identity, {portrait: override?.portrait || identity.portrait || stage.portrait});
   else if (identity) stage.enemyCode = identity.enemyCode;
   stage.name_en = stage.enemyNameEn;
   stage.name_ru = stage.enemyNameRu;

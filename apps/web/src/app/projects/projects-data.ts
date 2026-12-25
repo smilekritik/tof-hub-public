@@ -91,13 +91,13 @@ export const PROJECTS_DATA: ProjectCategory[] = [
         }
       },
       {
-        name: "ToF WARP Toolbox (幻塔WARPお道具箱)",
-        url: "https://tof-warp-odougubako.site/",
-        displayUrl: "tof-warp-odougubako.site",
+        name: "ToF Toolbox (幻塔お道具箱)",
+        url: "https://tof-odougubako.raindrop.jp/",
+        displayUrl: "tof-odougubako.raindrop.jp",
         type: "Tool",
         description: {
-          en: "Japanese community toolbox featuring an item database, gear references, and practical gameplay utility tools.",
-          ru: "Японский инструментарий сообщества с базой предметов, справочниками экипировки и полезными утилитами."
+          en: "Japanese raid guides and a buff calculator for the standard server, plus an item database and drop checklist for WARP.",
+          ru: "Японские гайды по рейдам и калькулятор бафов для обычного сервера, база предметов и список выпадающих наград для WARP."
         }
       }
     ]

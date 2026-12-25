@@ -34,8 +34,10 @@ test('partial pipeline runs clear stale Wish discovery handoff files when normal
   fs.mkdirSync(path.dirname(oldArt), { recursive: true });
   fs.writeFileSync(path.join(reports, 'wish-unmapped-pools.json'), '{"count":1}');
   fs.writeFileSync(oldArt, 'stale');
+  fs.writeFileSync(path.join(reports, 'raid-parameter-discovery.json'), '{"stale":true}');
   try {
     await runPipeline({ ...f.options, steps: ['generators'] as const, jobs: 1 });
+    assert.ok(!fs.existsSync(path.join(reports, 'raid-parameter-discovery.json')));
     assert.ok(!fs.existsSync(path.join(reports, 'wish-unmapped-pools.json')));
     assert.ok(!fs.existsSync(path.join(reports, 'wish-artwork-candidates')));
   } finally {
@@ -139,13 +141,21 @@ test('generator failure drains its batch and prevents dependent generators', asy
     fs.writeFileSync(path.join(f.root, 'fail'), '');
     await assert.rejects(runPipeline({ ...f.options, jobs: 4 }), /exited with code 7/);
     const events = f.events();
+    // Another worker may finish and claim the next independent job before the failure arrives.
+    const firstParallel = SITE_GENERATORS.findIndex(step => step.parallel);
+    const firstDependent = SITE_GENERATORS.findIndex((step, i) => i > firstParallel && !step.parallel);
+    assert.ok(firstParallel > 0 && firstDependent > firstParallel);
+    const prerequisites = SITE_GENERATORS.slice(0, firstParallel).map(step => step.script);
+    const batch = SITE_GENERATORS.slice(firstParallel, firstDependent);
+    const prefix = prerequisites.flatMap(id => [['start', id], ['finish', id]]);
+    assert.deepEqual(events.slice(0, prefix.length), prefix);
     const started = events.filter(([event]) => event === 'start').map(([, id]) => id);
     const finished = events.filter(([event]) => event === 'finish').map(([, id]) => id);
-    assert.deepEqual(new Set(finished), new Set(started), 'every started process drains before failure returns');
-    assert.ok(started.includes('build-reference.cjs'));
-    assert.ok(started.includes('build-progression-costs.cjs'));
-    const downstream = SITE_GENERATORS.findIndex((step, index) => index > 0 && !step.parallel);
-    assert.ok(started.every(id => SITE_GENERATORS.slice(0, downstream).some(step => step.script === id)), 'dependent generators never start');
+    const startedBatch = started.slice(prerequisites.length);
+    assert.ok(startedBatch.length >= 4);
+    assert.ok(startedBatch.includes('build-progression-costs.cjs'));
+    assert.ok(startedBatch.every(id => batch.some(step => step.script === id)));
+    assert.deepEqual(finished.sort(), started.sort());
   } finally {
     fs.rmSync(f.root, { recursive: true, force: true });
   }

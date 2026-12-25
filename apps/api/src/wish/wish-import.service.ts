@@ -36,6 +36,23 @@ type CatalogBanner = {
   featured_ssr: string[]; standard_pool_items?: string[]; raw_banner_codes?: string[];
   assets: WishBannerEntity['assets'];
 };
+type ImportPool = {featured_names?: Record<string, string>} & Omit<CatalogBanner, 'start_date' | 'end_date'> & {opening_day: string | null; end_date: string | null};
+
+function featured(banner: CatalogBanner, itemId: string): boolean {
+  const id = itemId.toLowerCase();
+  const suit = banner.banner_type === 'matrix_limited' ? id.replace(/^matrix_(ssr\d+)_[1-4]$/, 'suit_$1') : id;
+  return banner.featured_ssr.some(key => key.toLowerCase() === id || key.toLowerCase() === suit);
+}
+
+function diagnostic(stage: 'submission' | 'processing', error?: unknown, result?: ImportResult) {
+  // Fixed fields only. Never log the exception, filenames, account, IP, tokens or raw payload.
+  const reason = error instanceof UploadViolation ? 'upload' : error instanceof ForbiddenException ? 'access'
+    : error instanceof ConflictException ? 'conflict' : error instanceof BadRequestException ? 'validation'
+    : error instanceof ServiceUnavailableException ? 'unavailable' : 'internal';
+  console.info(JSON.stringify({event: 'wish_import', stage, status: result ? 'success' : 'failure',
+    ...(result ? {inserted: result.inserted, duplicates: result.duplicates, unresolved: result.unresolved} : {reason})}));
+}
+
 type CatalogItem = { id: string; name: string; description_ru?: string; quality: string };
 type ImportResult = { profileId: string; inserted: number; duplicates: number; unresolved: number; accessToken?: string; uid?: string; nickname?: string | null; region?: string | null; serverId?: string | null };
 
@@ -84,6 +101,7 @@ export class WishImportService {
   private readonly queue: JobQueueService;
   private readonly privateKey: ReturnType<typeof createPrivateKey> | null;
   private readonly bannerCatalog: CatalogBanner[];
+  private readonly pools: ImportPool[];
   private readonly itemCatalog: Map<string, CatalogItem>;
 
   constructor(
@@ -98,19 +116,46 @@ export class WishImportService {
     this.privateKey = loadImportKey();
     const gameData = process.env.WISH_GAME_DATA_DIR ?? path.resolve(__dirname, '..', '..', '..', '..', 'apps', 'web', 'public', 'game-data');
     const bannerPath = path.join(gameData, 'wish-banners.json');
+    const poolPath = path.join(gameData, 'wish-import-pools.json');
+    this.pools = fs.existsSync(poolPath) ? JSON.parse(fs.readFileSync(poolPath, 'utf8')) as ImportPool[] : [];
     const itemPath = path.join(gameData, 'en', 'datamine', 'items.json');
     this.bannerCatalog = fs.existsSync(bannerPath) ? JSON.parse(fs.readFileSync(bannerPath, 'utf8')) as CatalogBanner[] : [];
     const itemSource = fs.existsSync(itemPath) ? JSON.parse(fs.readFileSync(itemPath, 'utf8')) as Record<string, CatalogItem> : {};
     // UE item ids are case-insensitive: the client sends e.g. Matrix_SSR37_1 for catalog matrix_SSR37_1.
     this.itemCatalog = new Map(Object.values(itemSource).map((item) => [item.id.toLowerCase(), item]));
+    for (const pool of this.pools) {
+      for (const id of pool.featured_ssr) {
+        const name = pool.featured_names?.[id];
+        if (name && !this.itemCatalog.has(id.toLowerCase())) {
+          this.itemCatalog.set(id.toLowerCase(), {id, name, quality: 'ITEM_QUALITY_LEGENDRY'});
+        }
+      }
+    }
+  }
+
+  private resolveOrder(code: string, timestamp: string): CatalogBanner | undefined {
+    const scheduled = this.bannerCatalog.filter(row => row.raw_banner_codes?.includes(code));
+    const time = Date.parse(timestamp);
+    // Historical registry dates are CN. A unique explicit mapping is a code identity,
+    // never a Global time window. Reused codes need independently verified windows.
+    if (scheduled.length) return scheduled.length === 1 ? scheduled[0] : undefined;
+    const pools = this.pools.filter(row => row.raw_banner_codes?.includes(code));
+    const matches = pools.filter(row => row.opening_day && row.end_date
+      ? Date.parse(row.opening_day) <= time && time < Date.parse(row.end_date)
+      : pools.length === 1 && !row.opening_day && !row.end_date);
+    if (matches.length !== 1 || !Number.isFinite(time)) return undefined;
+    const pool = matches[0];
+    // The storage contract requires dates. An unscheduled pool gets only an observation, like an unknown order.
+    return {...pool, start_date: pool.opening_day ? pool.opening_day + 'T00:00:00.000Z' : timestamp,
+      end_date: pool.end_date ?? timestamp};
   }
 
   public async onApplicationBootstrap(): Promise<void> {
     try {
       const upgraded = await this.reconcileUnresolvedBanners();
       if (upgraded) console.log(`[wish] attributed ${upgraded} previously unresolved pulls to catalog banners`);
-    } catch (error) {
-      console.warn('[wish] unresolved banner reconciliation failed', error);
+    } catch {
+      console.warn('[wish] unresolved banner reconciliation failed');
     }
   }
 
@@ -123,14 +168,18 @@ export class WishImportService {
     const banners = new Map<string, WishBannerEntity>();
     const changed: WishRecordEntity[] = [];
     for (const record of await this.repository.getCommunityWishRecords()) {
-      if (!record.bannerId.startsWith('unresolved-') || !record.rawBannerCode) continue;
-      const source = this.bannerCatalog.find((candidate) => candidate.raw_banner_codes?.includes(record.rawBannerCode!));
-      if (!source || source.banner_type !== record.bannerType) continue;
+      if (!record.rawBannerCode) continue;
+      const provisional = record.bannerId === 'pool-' + record.rawBannerCode;
+      if (!provisional && !record.bannerId.startsWith('unresolved-')) continue;
+      const source = this.resolveOrder(record.rawBannerCode, record.pullTimestamp);
+      if (!source || source.id === record.bannerId || source.banner_type !== record.bannerType) continue;
       const catalogItem = this.itemCatalog.get(record.itemId.toLowerCase());
       record.bannerId = source.id;
       if (catalogItem && record.itemName.toLowerCase() === record.itemId.toLowerCase()) record.itemName = catalogItem.name;
-      record.isFeatured = record.rarity === 5 && source.featured_ssr.includes(record.itemId);
-      record.streakOutcome = catalogItem && record.rarity === 5 && record.bannerType.includes('limited')
+      if (!record.rarity) record.rarity = this.catalogRarity(record.itemId, source) ?? 0;
+      record.isGuaranteedPity = source.pity_target > 0 && record.pityCount === source.pity_target && record.rarity === 5;
+      record.isFeatured = record.rarity === 5 && featured(source, record.itemId);
+      record.streakOutcome = (catalogItem || record.isFeatured) && record.rarity === 5 && record.bannerType.includes('limited')
         ? (record.isFeatured ? 'win' : 'loss') : 'unknown';
       banners.set(source.id, catalogBannerEntity(source));
       changed.push(record);
@@ -156,13 +205,16 @@ export class WishImportService {
     }
     const banners: Record<string, string> = {};
     const banner_types: Record<string, string> = {};
-    for (const banner of this.bannerCatalog) {
+    const ambiguous = new Set<string>();
+    for (const banner of [...this.bannerCatalog, ...this.pools]) {
       for (const code of banner.raw_banner_codes ?? []) {
+        if (Object.hasOwn(banners, code)) ambiguous.add(code);
         banners[code] = banner.id;
         banner_types[code] = banner.banner_type;
       }
       for (const id of banner.featured_ssr) items[id] = 5;
     }
+    for (const code of ambiguous) { delete banners[code]; delete banner_types[code]; }
     return { items, banners, banner_types };
   }
 
@@ -171,6 +223,15 @@ export class WishImportService {
    * (docs/architecture/job-queue.md), one active operation per IP.
    */
   public async enqueue(body: unknown, ip: string, tokens:readonly string[]=[]): Promise<PublicJob> {
+    try {
+      return await this.submit(body, ip, tokens);
+    } catch (error) {
+      diagnostic('submission', error);
+      throw error;
+    }
+  }
+
+  private async submit(body: unknown, ip: string, tokens: readonly string[]): Promise<PublicJob> {
     if (!this.getPublicKey().ready) throw new ServiceUnavailableException('Wish import is not configured');
     if (Buffer.byteLength(JSON.stringify(body ?? null), 'utf8') > SEALED_FILES.wish.maxBytes) {
       throw new UploadViolation('File exceeds the 4 MiB limit');
@@ -200,8 +261,10 @@ export class WishImportService {
         const accessToken = await this.access.grantImporterAccess(result.profileId, normalizeIp(ip));
         if (accessToken) result.accessToken = accessToken;
       }
+      diagnostic('processing', undefined, result);
       return result;
     } catch (error) {
+      diagnostic('processing', error);
       if (error instanceof UploadViolation || error instanceof ForbiddenException || error instanceof BadRequestException || error instanceof ConflictException) throw error;
       throw new InternalServerErrorException('Import failed validation or could not be saved');
     }
@@ -245,7 +308,7 @@ export class WishImportService {
     if ((account.server_id === null || account.server_id === undefined) && server) account.server_id = server.id;
     if ((account.region === 'unknown' || account.region === '') && regionCode) account.region = regionCode;
     for (const batch of source.batches as Record<string, unknown>[]) {
-      const banner = this.bannerCatalog.find((candidate) => candidate.raw_banner_codes?.includes(String(batch.raw_banner_code)));
+      const banner = this.resolveOrder(String(batch.raw_banner_code), String(batch.timestamp));
       // Capture versions used heuristics for this hint (e.g. ArtifactLottery_1
       // was exported as weapon_limited). Verified source-code mappings win.
       if (banner) batch.banner_type = banner.banner_type;
@@ -254,13 +317,13 @@ export class WishImportService {
         if (canonical) pull.item_id = canonical;
         const itemId = String(pull.item_id);
         if (pull.rarity === null || pull.rarity === 0) pull.rarity = this.catalogRarity(itemId, banner) ?? 0;
-        if (pull.is_featured === null) pull.is_featured = Boolean(banner && pull.rarity === 5 && banner.featured_ssr.includes(itemId));
+        if (pull.is_featured === null) pull.is_featured = Boolean(banner && pull.rarity === 5 && featured(banner, itemId));
       }
     }
   }
 
   private catalogRarity(itemId: string, banner?: CatalogBanner): number | null {
-    if (banner?.featured_ssr.includes(itemId)) return 5;
+    if (banner && featured(banner, itemId)) return 5;
     const quality = this.itemCatalog.get(itemId.toLowerCase())?.quality;
     return quality === 'ITEM_QUALITY_LEGENDRY' ? 5 : quality === 'ITEM_QUALITY_EPIC' ? 4
       : quality === 'ITEM_QUALITY_RARE' || quality === 'ITEM_QUALITY_COMMON' ? 3 : null;
@@ -321,7 +384,7 @@ export class WishImportService {
         || !/^\d{15,20}$/.test(batch.group_ticks)
         || batch.pulls.length < 1 || batch.pulls.length > 10
         || !Number.isFinite(Date.parse(batch.timestamp))) throw new BadRequestException('Invalid batch');
-      const knownBanner = this.bannerCatalog.some((banner) => banner.raw_banner_codes?.includes(batch.raw_banner_code));
+      const knownBanner = this.resolveOrder(batch.raw_banner_code, batch.timestamp);
       if (!knownBanner && batch.raw_banner_code.startsWith('WeaponLottery_') && batch.banner_type !== 'weapon_limited') throw new BadRequestException('Weapon banner track mismatch');
       if (!knownBanner && batch.raw_banner_code.startsWith('ArtifactLottery_') && batch.banner_type !== 'matrix_limited') throw new BadRequestException('Matrix banner track mismatch');
       if (batch.banner_id.length > 100 || batch.batch_id.length > 100) throw new BadRequestException('Invalid identifier');
@@ -361,7 +424,7 @@ export class WishImportService {
     const pendingById = new Map<string, WishRecordEntity>();
     let unresolved = 0;
     for (const batch of payload.batches) {
-      const sourceBanner = this.bannerCatalog.find((candidate) => candidate.raw_banner_codes?.includes(batch.raw_banner_code));
+      const sourceBanner = this.resolveOrder(batch.raw_banner_code, batch.timestamp);
       if (sourceBanner && sourceBanner.banner_type !== batch.banner_type) throw new BadRequestException('Banner track mismatch');
       // The uploaded banner_id is advisory. Only generated raw-code mappings
       // can resolve the official banner identity.
@@ -383,14 +446,14 @@ export class WishImportService {
         const catalogItem = this.itemCatalog.get(pull.item_id.toLowerCase());
         const expectedRarity = this.catalogRarity(pull.item_id, sourceBanner);
         if (expectedRarity !== null && expectedRarity !== pull.rarity) throw new BadRequestException('Item rarity mismatch');
-        const knownFeatured = Boolean(sourceBanner && pull.rarity === 5 && sourceBanner.featured_ssr.includes(pull.item_id));
+        const knownFeatured = Boolean(sourceBanner && pull.rarity === 5 && featured(sourceBanner, pull.item_id));
         const record: WishRecordEntity = {
           id, profileId, bannerId, bannerType: batch.banner_type,
           itemId: pull.item_id, itemName: catalogItem?.name ?? pull.item_id,
           itemType: batch.banner_type.includes('matrix') ? 'matrix' : 'weapon',
           rarity: pull.rarity, trackPullNumber: pull.track_pull_number, pityCount: -1, isGuaranteedPity: false,
           isFeatured: knownFeatured,
-          streakOutcome: sourceBanner && catalogItem && pull.rarity === 5 && batch.banner_type.includes('limited')
+          streakOutcome: sourceBanner && (catalogItem || knownFeatured) && pull.rarity === 5 && batch.banner_type.includes('limited')
             ? (knownFeatured ? 'win' : 'loss') : 'unknown',
           slot: pull.slot, pullTimestamp: batch.timestamp, groupTicks: batch.group_ticks,
           rawBannerCode: batch.raw_banner_code,
@@ -401,7 +464,7 @@ export class WishImportService {
           &&old.itemName.toLowerCase()===old.itemId.toLowerCase())old.itemName=record.itemName;
         // A raw code that the generated catalog resolves later (e.g. a rerun's own code) upgrades the
         // earlier unresolved row instead of conflicting with it.
-        if (old && sourceBanner && old.bannerId.startsWith('unresolved-') && old.itemId.toLowerCase() === record.itemId.toLowerCase()) {
+        if (old && sourceBanner && (old.bannerId.startsWith('unresolved-') || old.bannerId === 'pool-' + batch.raw_banner_code) && old.itemId.toLowerCase() === record.itemId.toLowerCase()) {
           old.bannerId = record.bannerId;
           old.itemName = record.itemName;
           old.isFeatured = record.isFeatured;

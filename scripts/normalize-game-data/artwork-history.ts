@@ -20,11 +20,15 @@ export function trackArtworkDiscoveries(items: {id: string; sourcePath?: string}
   const revision = previous ? previous.revision + (added.length > 0 ? 1 : 0) : 0;
   for (const item of added) entries[artworkIdentity(item)] = {revision, version: previous ? version : null};
   const history: ArtworkDiscoveryHistory = {revision, entries};
+  // A rescan or hotfix can add more backgrounds to the same content release.
+  const series = (value: string | null) => value?.match(/^\d+\.\d+(?=\.|$)/)?.[0];
+  const latest = series(Object.values(entries).find(row => row.revision === revision)?.version ?? null);
   return {
     history,
     metadata: (item: {id: string; sourcePath?: string}) => {
       const entry = entries[artworkIdentity(item)];
-      return {addedInRevision: entry.revision, addedInVersion: entry.version, isNew: revision > 0 && entry.revision === revision};
+      const isNew = entry.revision > 0 && (entry.revision === revision || (!!latest && series(entry.version) === latest));
+      return {addedInRevision: entry.revision, addedInVersion: entry.version, isNew};
     },
   };
 }

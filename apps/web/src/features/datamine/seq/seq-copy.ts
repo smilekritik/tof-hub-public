@@ -1,5 +1,7 @@
 import { createLocaleCopies, type Locale } from '@tof-hub/i18n';
 export interface SeqCopyTable {
+  roomCountsLabel: string;
+  sharedElements: string;
   pageTitle: string;
   eyebrow: string;
   title: string;
@@ -47,6 +49,8 @@ export interface SeqCopyTable {
 
 export const SEQ_COPY: Record<Locale, (Record<'en' | 'ru', SeqCopyTable>)['en']> = createLocaleCopies(({
   en: {
+    roomCountsLabel: 'Rooms',
+    sharedElements: 'Four elements',
     pageTitle: 'ToF | Sequential',
     eyebrow: 'DATAMINE · SEQUENTIAL',
     title: 'Sequential boss scaling from datamined data',
@@ -93,6 +97,8 @@ export const SEQ_COPY: Record<Locale, (Record<'en' | 'ru', SeqCopyTable>)['en']>
     noResistConstant: 'The defence constant is unavailable, so required damage cannot be calculated.',
   },
   ru: {
+    roomCountsLabel: 'Комнаты',
+    sharedElements: 'Четыре стихии',
     pageTitle: 'TOF — графики Последовательности',
     eyebrow: 'ДАТАМАЙН · ПОСЛЕДОВАТЕЛЬНОСТЬ',
     title: 'Рост характеристик боссов по данным Datamine',

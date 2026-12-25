@@ -31,6 +31,14 @@ test('compacted and sharded extraction preserve the selected formats without dup
   const stock = getExportPathsForMode(loadExportRules().rules, 'Full');
   const compact = compactExportPaths(stock);
   assert.equal(compact.length, 2);
+  const ui = 'Hotta/Content/Resources/UI/';
+  const selected = (file: string) => compact.some(rule => rule.endsWith(':png') && new RegExp('^' + rule.slice(0, -4) + '$', 'i').test(ui + file + '.uasset'))
+    && !getExcludePathsForMode([], 'Full').some(rule => new RegExp(rule, 'i').test(ui + file + '.uasset'));
+  assert.ok(selected('Future/Season/huodongZH2_tuozhanbao_bg'));
+  assert.ok(selected('Future/Event/UI_BBJHHD_Bkg101'));
+  assert.ok(!selected('Future/Event/Button'));
+  assert.ok(!selected('LeisureRoom/Main/DT/BG_NpcHomesPlot_06'));
+  assert.ok(selected('LeisureRoom/content/Nora/zhaopian'));
   const paths = [
     'hotta/Content/Localization/Game/ru/Game.locres',
     'Hotta/Content/Resources/UI/mingpian/All/Chris/First.uasset',

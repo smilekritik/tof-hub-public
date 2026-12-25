@@ -14,6 +14,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 
 function option(name) {
   const hit = process.argv.slice(2).find((a) => a.startsWith(`--${name}=`));
@@ -102,6 +103,53 @@ function discover(raw) {
   return found.map((item) => ({ ...item, sourcePath: path.relative(raw, path.join(item.dir, path.parse(item.file).name)).split(path.sep).join('/') }));
 }
 
+/** Only inspect already selected PNGs. Never follow a path supplied by the review file. */
+function eventBackgrounds(raw, known, decisions, review) {
+  const ui = path.join(raw, 'Hotta/Content/Resources/UI');
+  const result = [];
+  function visit(dir) {
+    for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+      const file = entry.name;
+      const full = path.join(dir, file);
+      if (entry.isDirectory()) {
+        if (!/^LeisureRoom$/i.test(file)) visit(full);
+        continue;
+      }
+      if (!entry.isFile() || !/\.png$/i.test(file)) continue;
+      const base = path.parse(file).name;
+      const sourcePath = path.relative(raw, path.join(dir, base)).split(path.sep).join('/');
+      const key = sourcePath.toLowerCase();
+      if (known.has(key)) continue;
+      const season = /^huodongZH2_.*bg/i.test(base);
+      const roadmap = /^UI_BBJHHD_Bkg\d+$/i.test(base);
+      const event = key.includes('/ui/activity/');
+      if (!season && !roadmap && !(event && (key.includes('/newggy/') || /bg|bkg|wallpaper/i.test(base)))) continue;
+      const size = pngSize(full);
+      if (!size) continue;
+      const ratio = size.width / size.height;
+      if (!season && (size.width < 1280 || size.height < 600 || ratio < 1.4 || ratio > 2.8)) continue;
+      const version = key.match(/\/newggy\/(\d+(?:_\d+)+)\//)?.[1];
+      const automatic = season || (roadmap && version);
+      if (!automatic) {
+        const fingerprint = createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+        const decision = decisions[key];
+        const status = decision?.fingerprint === fingerprint ? decision.status : undefined;
+        review.push({sourcePath, ...size, fingerprint, status});
+        if (status !== 'approve') continue;
+      }
+      const slug = cleanSlug(key.split('/resources/ui/')[1]).slice(0, 100);
+      const id = 'event_bg_' + slug + '_' + createHash('sha256').update(key).digest('hex').slice(0, 10);
+      const label = version?.replaceAll('_', '.');
+      const title = roadmap && label
+        ? {en: `Version ${label} — Event Background`, ru: `Версия ${label} — Фон события`}
+        : {en: `Event Background — ${base}`, ru: `Фон события — ${base}`};
+      result.push({id, sourcePath, category: 'wallpapers', subCategory: 'events', themeTag: version ? 'version_' + version : 'event_background', title});
+    }
+  }
+  if (fs.existsSync(ui)) visit(ui);
+  return result;
+}
+
 function run() {
   const projectRoot = option('project-root');
   const raw = option('raw-dir');
@@ -149,6 +197,9 @@ function run() {
     if (item) items.push(item);
   }
   const discovered = [];
+  const decisionsFile = process.env.TOF_ARTWORK_DECISIONS;
+  const decisions = decisionsFile && fs.existsSync(decisionsFile) ? JSON.parse(fs.readFileSync(decisionsFile, 'utf8')) : {};
+  const review = [];
   for (const candidate of discover(raw)) {
     if (known.has(candidate.sourcePath.toLowerCase()) || known.has(candidate.id)) continue;
     const { dir, file, wide, ...entry } = candidate;
@@ -159,6 +210,13 @@ function run() {
     }
   }
 
+  for (const entry of eventBackgrounds(raw, known, decisions, review)) {
+    const item = materialize(entry, {autoDiscovered: true});
+    if (item) {
+      items.push(item);
+      discovered.push(entry);
+    }
+  }
   const count = (predicate) => items.filter(predicate).length;
   const categories: Record<string, any> = {};
   for (const item of items) categories[item.category] = (categories[item.category] || 0) + 1;
@@ -169,6 +227,7 @@ function run() {
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'artworks.json'), JSON.stringify(output, null, 2));
   fs.writeFileSync(path.join(outDir, 'artworks-new.json'), JSON.stringify({ discovered, missing, preserved }, null, 2));
+  fs.writeFileSync(path.join(outDir, 'artworks-review.json'), JSON.stringify({review, decisions}));
   console.log(`[build-artworks] ${items.length} artworks (${discovered.length} new from the export, ${preserved.length} preserved catalog textures, ${missing.length} catalog entries without an available texture).`);
 }
 

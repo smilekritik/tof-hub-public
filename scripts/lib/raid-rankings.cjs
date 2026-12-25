@@ -11,7 +11,7 @@ function raidTitleRewards(en, ru, styles = {}) {
     if (!title.id.startsWith('Title_1_8_0_')) continue;
     const description = (title.description ?? '').trim();
     if (!/^Rank\b.*\bLimited-Time Raid\b/.test(description)) continue;
-    const match = /^Rank (?:Top (\d+)|(\d+)[–-](\d+)) in (?:Phase (\d+) of )?the Limited-Time Raid at the results tally\.$/.exec(description);
+    const match = /^Rank (?:Top (\d+)|(\d+)[–-](\d+)) in (?:Phase (\d+) of )?the Limited-Time Raid at (?:the )?(?:results )?tally\.$/.exec(description);
     assert.ok(match, `Unrecognized raid title condition: ${title.id}: ${description}`);
     // The unnumbered first phase is confirmed by the owner's S1 title screenshot.
     const season = match[4] ? Number(match[4]) : 1;

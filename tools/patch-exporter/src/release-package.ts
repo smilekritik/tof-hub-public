@@ -64,9 +64,15 @@ async function sha256(file: string): Promise<string> {
 }
 
 /** Hashes a public tree with bounded parallelism. */
-export async function hashTree(root: string, jobs = os.availableParallelism?.() ?? os.cpus().length, onProgress?: (completed: number, total: number) => void): Promise<Record<string, FileRecord>> {
+export async function hashTree(
+  root: string,
+  jobs = os.availableParallelism?.() ?? os.cpus().length,
+  onProgress?: (completed: number, total: number) => void,
+  include?: (name: string) => boolean,
+): Promise<Record<string, FileRecord>> {
   if (!Number.isInteger(jobs) || jobs < 1) throw new Error('--jobs must be a positive integer.');
-  const entries = collectArchiveEntries(root);
+  const all = collectArchiveEntries(root);
+  const entries = include ? all.filter(entry => include(entry.name)) : all;
   const files: Record<string, FileRecord> = {};
   let next = 0;
   let completed = 0;

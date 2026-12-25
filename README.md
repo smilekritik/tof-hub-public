@@ -61,9 +61,9 @@ In the Genshin Impact community, each of these features is its own project, run 
 | --- | --- |
 | [**Origin of War**](https://tof.smilekritik.beer/datamine/oow/) | Every floor of every season: wave lineups, enemy stats, defenses, stage effects, drop buffs and the seasonal difficulty curve |
 | [**Bygone Phantasm**](https://tof.smilekritik.beer/datamine/bygone/) | Floor HP and ATK scaling, boss pools and weakness buffs; the MMO edition's 200-round ladder with per-round mechanics |
-| [**Sequential Phantasm**](https://tof.smilekritik.beer/datamine/seq/) | Boss HP and effective HP per stage, growth between stages and the damage required to clear within the time limit |
+| [**Sequential Phantasm**](https://tof.smilekritik.beer/datamine/seq/) | Enemy portraits, room counts, effective HP and damage needed to beat the timer |
 | [**Biochemical Collapse**](https://tof.smilekritik.beer/datamine/seq/?mode=mmo) (MMO) | Seasonal Culture Pod encounters with lineups, time limits, scores, advantages, disadvantages and bonus objectives |
-| [**Boss mechanics**](https://tof.smilekritik.beer/datamine/fce/) | Mechanic cards for every boss in the ladder |
+| [**Boss mechanics**](https://tof.smilekritik.beer/datamine/fce/) | Boss mechanics, defenses, phase stats and downloadable PNG and WebP artwork |
 | [**Team raids**](https://tof.smilekritik.beer/datamine/raids/) | Raid encounters, requirements, rewards and boss mechanics |
 | [**Handbook**](https://tof.smilekritik.beer/datamine/handbook/) | Gear stat ranges, Titan rerolls, Combat Strength, upgrade costs, combat and resistance formulas, the MMO Brainfield talent tree and server lists |
 | [**Multiplicative buffs**](https://tof.smilekritik.beer/datamine/multype/) | Which buffs multiply and which add up, with their grouping and multipliers |
@@ -83,7 +83,7 @@ The [game data reference](docs/game-data/README.md) documents each page: source 
 | [**Relics**](https://tof.smilekritik.beer/info/relics/) | Relic effects, star advancements and cooldowns |
 | [**Pets**](https://tof.smilekritik.beer/info/pets/) | Combat servants with their skills and modules, and cute pets |
 | [**Food**](https://tof.smilekritik.beer/info/food/) | Dishes, ingredients and potions with satiety and buff effects, including MMO cooking levels |
-| [**Cosmetics**](https://tof.smilekritik.beer/info/cosmetics/) | Outfits, mounts, avatars, frames, titles, chat stickers and badges with their in-game artwork |
+| [**Cosmetics**](https://tof.smilekritik.beer/info/cosmetics/) | Outfits, mounts, avatars, frames, titles, chat stickers and badges with in-game artwork and recent additions listed first |
 | [**Arts**](https://tof.smilekritik.beer/info/arts/) | Wallpapers, loading screens, character and event artwork, including art the current client no longer ships |
 
 ## Build and optimization tools

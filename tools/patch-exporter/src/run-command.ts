@@ -8,6 +8,7 @@ import { resolveGamePath } from './game-path-prompt';
 import { resolveRawExportTree } from './path-guards';
 import { runPipeline, type PipelineStep } from './pipeline-run';
 import { buildReleasePackage, loadBaseline } from './release-package';
+import { checkCatalog, readCatalog } from './catalog-check';
 
 /**
  * `RUN.bat` → `cli.js run`: the whole update on the player's PC.
@@ -22,7 +23,7 @@ import { buildReleasePackage, loadBaseline } from './release-package';
  *   --full             full archive (default after the first run: delta vs output/last-sent-manifest.json)
  *   --steps a,b        run a subset of pipeline steps (stage, processors, normalize, generators, media, validate)
  *   --jobs N           parallel workers (default: all logical CPUs)
- *   --extract-workers N  UnrealExporter processes (default: auto)
+ *   --extract-workers N  UnrealExporter processes (default: 1)
  *   --zip              pack `output/tof-update-<version>-<date>.zip` instead of the unpacked folder
  *   --no-archive       keep output/site/public only (no release folder or ZIP)
  */
@@ -36,6 +37,7 @@ function fceReportEntries(reportsDir: string): ArchiveEntry[] {
   const reportFiles = [
     ['fce-all-bosses.md', 'ALL_BOSSES_TEXTS.md'],
     ['fce-new-bosses.md', 'NEW_BOSSES_TEXTS.md'],
+    ['fce-season-cards.json', 'season-cards.json'],
     ['fce-boss-card-drafts.md', 'BOSS_CARD_DRAFTS.md'],
   ] as const;
   const entries = reportFiles.flatMap(([sourceName, archiveName]) => {
@@ -51,7 +53,7 @@ function fceReportEntries(reportsDir: string): ArchiveEntry[] {
 
 export function preReleaseReportEntries(reportsDir: string): ArchiveEntry[] {
   const entries = fceReportEntries(reportsDir);
-  for (const name of ['cosmetics-source-report.json', 'oow-enemy-png.json', 'oow-enemy-png.md', 'localization-manifest.json', 'character-art-bindings.json']) {
+  for (const name of ['cosmetics-source-report.json', 'oow-enemy-png.json', 'oow-enemy-png.md', 'localization-manifest.json', 'character-art-bindings.json', 'seq-identities.json', 'raid-parameter-discovery.json']) {
     const source = path.join(reportsDir, name);
     if (fs.existsSync(source)) entries.push({ source, name: `tools/patch-exporter/pre-release/${name}` });
   }
@@ -139,9 +141,19 @@ export async function runOneClick(args: string[], packageRoot: string, dataRoot 
 
   console.log(`\n[2/4] Processing (${raw})`);
   const runOutput = path.join(output, 'site');
+  const catalogFile = path.join(output, 'last-sent-catalog.json');
+  const catalogBase = option(args, 'catalog-baseline');
+  const previous = steps ? {} : catalogBase ? readCatalog(catalogBase)
+    : fs.existsSync(catalogFile) ? JSON.parse(fs.readFileSync(catalogFile, 'utf8'))
+    : readCatalog(path.join(runOutput, 'public'));
+  if (!steps && !fs.existsSync(catalogFile) && Object.keys(previous).length) {
+    fs.writeFileSync(catalogFile, JSON.stringify(previous));
+  }
   if (!steps) fs.rmSync(runOutput, { recursive: true, force: true });
   const result = await runPipeline({ rawDir: raw, outDir: runOutput, workDir: work, jobs, steps, verbose: args.includes('--verbose'), trace: args.includes('--trace'), locations: packageLocations(packageRoot) });
 
+  const catalog = steps ? undefined : readCatalog(result.publicDir);
+  if (catalog) checkCatalog(previous, catalog, args.includes('--allow-catalog-removals'));
   if (args.includes('--no-archive')) {
     console.log(`\n[SUCCESS] ${result.publicDir}`);
     return;
@@ -185,6 +197,7 @@ export async function runOneClick(args: string[], packageRoot: string, dataRoot 
     },
   });
   fs.copyFileSync(pack.manifestFile, lastSent);
+  if (catalog) fs.writeFileSync(catalogFile, JSON.stringify(catalog));
   const minutes = ((Date.now() - startedAt) / 60000).toFixed(1);
   console.log(`\n[4/4] Done in ${minutes} min`);
   console.log(`      ${release} (${(pack.bytes / 1024 / 1024).toFixed(1)} MB, ${pack.manifest.packed} files${baseline ? `, ${pack.manifest.deleted.length} deleted` : ''})`);

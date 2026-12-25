@@ -37,6 +37,7 @@ export interface ExportRulesConfig {
 }
 
 export interface RequirementCheckResult {
+  kind: 'data' | 'image';
   label: string;
   found: boolean;
   detail: string;
@@ -226,10 +227,9 @@ export function getExcludePathsForMode(
   mode: ExportMode,
   ignoredImagePaths: string[] = []
 ): string[] {
-  if (mode === 'Small') {
-    return [...ignoredImagePaths];
-  }
-  return [];
+  const exclusions = mode === 'Small' ? [...ignoredImagePaths] : [];
+  if (mode === 'Full' || mode === 'Pic') exclusions.push('Hotta/Content/Resources/UI/LeisureRoom/Main/DT/BG_NpcHomesPlot_.*\\.uasset');
+  return exclusions;
 }
 
 /**
@@ -262,7 +262,7 @@ export function generateUnrealExporterConfig(options: GenerateConfigOptions): Un
 export function validateExportRequirements(
   targetDir: string,
   mode: ExportMode,
-  customRules?: ExportRulesConfig
+  customRules?: Pick<ExportRulesConfig, 'requirements' | 'imageRequirementGroups'>
 ): ExportValidationReport {
   const resolvedTarget = path.resolve(targetDir);
   const config = customRules ?? loadExportRules();
@@ -305,7 +305,8 @@ export function validateExportRequirements(
       ];
 
       for (const cand of candidates) {
-        if (fs.existsSync(cand)) {
+        const stat = fs.statSync(cand, { throwIfNoEntry: false });
+        if (stat?.isFile() && stat.size > 0) {
           found = true;
           detail = relPath;
           break;
@@ -315,7 +316,7 @@ export function validateExportRequirements(
       if (found) break;
     }
 
-    results.push({ label: req.label, found, detail });
+    results.push({ kind: 'data', label: req.label, found, detail });
   }
 
   // Check image requirements (if Pic or Full mode)
@@ -346,7 +347,7 @@ export function validateExportRequirements(
 
       const found = imgCount > 0;
       const detail = found ? `${imgCount} image file(s) (PNG/WebP)` : `${imgGroup.relativePath} (missing)`;
-      results.push({ label: imgGroup.label, found, detail });
+      results.push({ kind: 'image', label: imgGroup.label, found, detail });
     }
   }
 

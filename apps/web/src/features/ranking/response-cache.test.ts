@@ -16,6 +16,12 @@ describe('Ranking tab response retention', () => {
     cache.set('a', response(601));
     expect(cache.get('a')).toBeNull();
   });
+  it('does not reuse a saved fallback when revisiting a board', () => {
+    const cache = new RankingResponseCache();
+    cache.set('verified', response(3));
+    cache.set('verified', { ...response(3), updating:true, snapshotAt:'2026-12-19T13:00:00Z' });
+    expect(cache.get('verified')).toBeNull();
+  });
   it('expires untouched boards on other cache activity without extending TTL on pagination', () => {
     vi.useFakeTimers(); vi.setSystemTime(0);
     const cache = new RankingResponseCache();

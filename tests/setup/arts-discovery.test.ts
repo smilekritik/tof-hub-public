@@ -3,6 +3,18 @@ import {expect, it} from 'vitest';
 import {artworkIdentity, trackArtworkDiscoveries} from '../../scripts/normalize-game-data/artwork-history';
 import {compareArtsByAdded} from '../../apps/web/src/features/info-sections/arts/constants';
 
+it('keeps earlier backgrounds new across discoveries within one content release', () => {
+  const first = {id: 'first'}, second = {id: 'second'};
+  const baseline = trackArtworkDiscoveries([]);
+  const original = trackArtworkDiscoveries([first], baseline.history, '6.6.0');
+  const patch = trackArtworkDiscoveries([first, second], original.history, '6.6.1');
+  expect(patch.metadata(first)).toEqual({addedInRevision: 1, addedInVersion: '6.6.0', isNew: true});
+  expect(patch.metadata(second).isNew).toBe(true);
+  const next = trackArtworkDiscoveries([first, second, {id: 'third'}], patch.history, '6.7.0');
+  expect(next.metadata(first).isNew).toBe(false);
+  expect(next.metadata(second).isNew).toBe(false);
+});
+
 it('tracks additions by source identity, preserving observations across reruns, renames, removals and returns', () => {
   const old = {id: 'z_old', sourcePath: 'Hotta/Content/Old'};
   const added = {id: 'a_new', sourcePath: 'Hotta/Content/New'};

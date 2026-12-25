@@ -195,10 +195,10 @@ export function getSkillDescriptionForLevel(
   if (!skill) return '';
   const charLevel = typeof level === 'number' && !Number.isNaN(level) ? level : 200;
   const sName = (lang === 'ru' ? (skill.name_ru || skill.name_en) : skill.name_en) || '';
-  const baseDesc = (lang === 'ru' ? (skill.desc_ru || skill.desc_en || '') : (skill.desc_en || '')) || '';
+  const baseDesc = (lang === 'ru' ? skill.rich_ru || skill.desc_ru : skill.rich_en) || skill.desc_en || '';
   let display = lang === 'ru'
-    ? (skill.desc_display_ru || skill.desc_ru || skill.desc_display_en || skill.desc_en || skill.description)
-    : (skill.desc_display_en || skill.desc_en || skill.description);
+    ? (skill.rich_display_ru || skill.desc_display_ru || skill.desc_ru || skill.desc_display_en || skill.desc_en || skill.description)
+    : (skill.rich_display_en || skill.desc_display_en || skill.desc_en || skill.description);
 
   if (sName.length > 80 && baseDesc.length < 50 && baseDesc.length > 0) {
     display = sName;

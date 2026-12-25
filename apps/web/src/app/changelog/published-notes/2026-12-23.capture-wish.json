@@ -1,0 +1,9 @@
+{
+  "section": "Live Capture",
+  "href": "/tools/capture/",
+  "tag": "FIX",
+  "text": {
+    "en": "Live Capture 2.3.2 fixes Wish exports that could put event pulls in the permanent order history.",
+    "ru": "В Live Capture 2.3.2 исправлена ошибка экспорта Wish, из-за которой событийные крутки могли попасть в историю постоянных баннеров."
+  }
+}

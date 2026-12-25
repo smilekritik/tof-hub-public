@@ -124,6 +124,10 @@
   margin-bottom: calc(8 * var(--ui-unit));
 }
 
+.switcherSection .bossChoices {
+  width: 100%;
+}
+
 /* MMO Season Switcher */
 .mmoSwitcher {
   display: flex;
@@ -286,6 +290,8 @@
   margin: 0 auto;
   background: transparent;
   --fce-scale: 0.65;
+  /* Clip the composited scene once, inside the fractional edge of its scaled layers. */
+  clip-path: inset(1px round calc(26px * var(--fce-scale)));
   transition: opacity 0.15s ease;
 }
 
@@ -305,7 +311,6 @@
   transform-origin: top left;
   transform: scale(var(--fce-scale));
   background: #dfe5f5;
-  border-radius: calc(26 * var(--ui-unit));
 }
 
 /* Boss stat plate on the watermark's line, flush with the right edge of the mechanics copy. */

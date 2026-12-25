@@ -12,12 +12,14 @@ import type {z} from 'zod';
 import type {PlayerTopEntry, RankingQuery} from '../ranking.service';
 import {LocalRankingReadService} from '../projection/local-ranking-read.service';
 import {projectionInteger} from '../projection/projection-config';
+import type {ComputeVersion} from '../compute/compute-contract';
 
 export type CachedPlayerRanking = CachedRanking<PlayerTopEntry>;
 export type CachedBoard = 'players' | 'gear';
 export interface CachedRanking<TEntry> {
   available: boolean;
   updating?:boolean;
+  snapshotAt?:string;
   entries: TEntry[];
   total?: number;
   overall?: number;
@@ -257,7 +259,7 @@ export class RankingCacheService implements OnModuleInit, OnModuleDestroy {
         ? await deflateBoard(json, {level: 1})
         : json;
       // Keep the scheduled boards through the next daily pass. The revision still gates every read.
-      const daily = (!query.sort || query.sort === 'grv') && !query.verified && query.places !== 'global'
+      const daily = (!query.sort || query.sort === 'grv') && query.places !== 'global'
         && (!query.slot || (query.track === 'all' && query.role === 'dps' && !query.region));
       const ttl=daily?projectionInteger(process.env,'RANKING_CACHE_DAILY_TTL_SECONDS',DAILY_BOARD_TTL_SECONDS,30,172800)
         :projectionInteger(process.env,'RANKING_CACHE_TTL_SECONDS',DEFAULT_TTL_SECONDS,30,86400);
@@ -267,9 +269,79 @@ export class RankingCacheService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /**
-   * Cache-aside with in-flight deduplication (stampede protection).
-   */
+  /** Bound both lifetime and compressed payload size. Never touch live Redis keys. */
+  async pruneReserve() {
+    if (!this.prisma) return;
+    try {
+      await this.prisma.$executeRaw`
+        WITH ranked AS (
+          SELECT board_key,saved_at,visibility,
+            sum(octet_length(payload)) OVER (ORDER BY saved_at DESC,board_key) AS bytes
+          FROM ranking_reserve
+        ), expired AS (
+          SELECT board_key,saved_at FROM ranked
+          WHERE saved_at < now()-interval '7 days' OR bytes > 268435456
+            OR visibility <> coalesce((SELECT fingerprint FROM scoring_revisions WHERE id='ranking:visibility'),'0')
+          ORDER BY saved_at LIMIT 256
+        )
+        DELETE FROM ranking_reserve r USING expired e
+        WHERE r.board_key=e.board_key AND r.saved_at=e.saved_at`;
+    } catch {
+      this.metrics.errors++;
+      this.logger.warn('Ranking reserve cleanup failed');
+    }
+  }
+
+  private reserveKey(board:CachedBoard, query:RankingQuery) {
+    if (query.offset || !this.isWhitelisted({...query,dataset:undefined},board)) return null;
+    return this.buildCacheKey(query,query.dataset ? 'pioneer' : 'live',board);
+  }
+
+  /** One compressed public first page per filter. A slow old computation
+   * cannot replace a newer snapshot after Core has changed. */
+  async saveReserve(board:CachedBoard, query:RankingQuery, version:ComputeVersion, result:CachedRanking<unknown>) {
+    const key=this.reserveKey(board,query);
+    if (!this.prisma || !key || !result.available || result.updating || version.updating) return false;
+    try {
+      const json=JSON.stringify(result);
+      if (Buffer.byteLength(json)>MAX_BOARD_BYTES) return false;
+      const payload=await deflateBoard(json,{level:1});
+      const written=await this.prisma.$executeRaw`
+        INSERT INTO ranking_reserve(board_key,fingerprint,visibility,pioneer_revision,payload)
+        SELECT ${key},${version.fingerprint},coalesce((SELECT fingerprint FROM scoring_revisions WHERE id='ranking:visibility'),'0'),${version.pioneerRevision??'0'},${payload}
+        WHERE coalesce((SELECT fingerprint FROM scoring_revisions WHERE id='ranking:players'),'0')=${version.coreRevision}
+          AND coalesce((SELECT fingerprint FROM scoring_revisions WHERE id='ranking:completed-jobs'),'0')=${version.completionRevision??'0'}
+        ON CONFLICT(board_key) DO UPDATE SET fingerprint=excluded.fingerprint,visibility=excluded.visibility,
+          pioneer_revision=excluded.pioneer_revision,payload=excluded.payload,saved_at=excluded.saved_at
+        WHERE ranking_reserve.saved_at <= excluded.saved_at`;
+      return written===1;
+    } catch {
+      this.metrics.errors++;
+      this.logger.warn('Failed to save ranking reserve');
+      return false;
+    }
+  }
+
+  async readReserve<T>(board:CachedBoard,query:RankingQuery,authority:{fingerprint:string;pioneerRevision:string}) {
+    const key=this.reserveKey(board,query);
+    if (!this.prisma || !key) return null;
+    try {
+      const [row]=await this.prisma.$queryRaw<{payload:Uint8Array;saved_at:Date}[]>`
+        SELECT r.payload,r.saved_at FROM ranking_reserve r
+        WHERE r.visibility=coalesce((SELECT fingerprint FROM scoring_revisions WHERE id='ranking:visibility'),'0')
+          AND r.board_key=${key} AND r.fingerprint=${authority.fingerprint}
+          AND (${!query.dataset} OR r.pioneer_revision=${authority.pioneerRevision})
+          AND r.saved_at >= clock_timestamp()-interval '7 days'`;
+      if (!row?.payload) return null;
+      const data=await readBoard<T>(Buffer.from(row.payload));
+      return data ? {...data,updating:true,snapshotAt:row.saved_at.toISOString()} : null;
+    } catch {
+      this.metrics.errors++;
+      return null;
+    }
+  }
+
+  /** Cache-aside with in-flight deduplication (stampede protection). */
   async getOrCompute<TEntry = PlayerTopEntry>(
     query: RankingQuery,
     compute: () => Promise<CachedRanking<TEntry>>,

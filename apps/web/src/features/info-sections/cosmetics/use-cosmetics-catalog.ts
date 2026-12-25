@@ -24,6 +24,7 @@ import { useInfoDocumentTitle } from '../common/use-info-document-title';
 import { useBatchedList } from '@tof-hub/ui';
 
 export interface UseCosmeticsCatalogOptions {
+  discoveries?: ReadonlySet<string>;
   initialData?: CosmeticsDataset | null;
   locale: Locale;
   initialCategory?: CosmeticCategory | null;
@@ -112,6 +113,7 @@ function compareHauteCouture(a: CosmeticItem, b: CosmeticItem, isDesc = true): n
 }
 
 export function useCosmeticsCatalog({
+  discoveries,
   initialData,
   locale,
   initialCategory = null,
@@ -309,6 +311,10 @@ export function useCosmeticsCatalog({
     const list = [...filteredItems];
 
     list.sort((a, b) => {
+      if (discoveries?.size && (sortValue === 'order_desc' || sortValue === 'order_asc')) {
+        const recent = Number(discoveries.has(`${b.category}:${b.id}`)) - Number(discoveries.has(`${a.category}:${a.id}`));
+        if (recent) return sortValue === 'order_desc' ? recent : -recent;
+      }
       if (sortValue === 'order_desc') {
         if (a.fashion_type === 'SimulacrumHauteCouture' && b.fashion_type === 'SimulacrumHauteCouture') {
           return compareHauteCouture(a, b, true);
@@ -357,7 +363,7 @@ export function useCosmeticsCatalog({
     });
 
     return list;
-  }, [filteredItems, sortValue, isRu]);
+  }, [filteredItems, sortValue, isRu, discoveries]);
 
   const { visibleItems, hasMore, loadMore, sentinelRef } = useBatchedList(sortedItems, {
     batchSize: PAGE_BATCH_SIZE,

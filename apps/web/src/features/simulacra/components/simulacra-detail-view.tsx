@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { translateUiText } from '@tof-hub/i18n';
-import { Lightbox } from "@tof-hub/ui";
-import { ErrorState } from "@/components/site-shell";
+import { Button, Lightbox } from "@tof-hub/ui";
 import type { SimulacraDetailViewProps } from "../types";
 import { SimulacraDetailNav } from "./simulacra-detail-nav";
 import { SimulacraHeroCard } from "./simulacra-hero-card";
@@ -202,6 +201,17 @@ export const SimulacraDetailView: React.FC<SimulacraDetailViewProps> = ({
 
       {/* 2. 3-Column Compact Profile Layout */}
       <div className={`${styles.simDetailColumns} ${isMmo ? styles.simDetailColumnsMmo : ""}`}>
+        {detailLoadError && (
+          <section className={styles.simDetailError} role="alert">
+            <div>
+              <h2>{strings.detailErrorTitle}</h2>
+              <p>{strings.detailErrorMessage}</p>
+            </div>
+            <Button type="button" onClick={detailLoadError.onRetry}>
+              {strings.detailRetry}
+            </Button>
+          </section>
+        )}
         {/* LEFT COLUMN: Hero Card + Advancements */}
         <div className={`${styles.simDetailCol} ${styles.simDetailColLeft}`}>
           <SimulacraHeroCard
@@ -213,16 +223,7 @@ export const SimulacraDetailView: React.FC<SimulacraDetailViewProps> = ({
             weaponLevel={weaponLevel}
           />
 
-          {detailLoadError ? (
-            <ErrorState
-              title={strings.detailErrorTitle}
-              message={strings.detailErrorMessage}
-              onRetry={detailLoadError.onRetry}
-              retryLabel={strings.detailRetry}
-              homeHref=""
-              className="my-4"
-            />
-          ) : (
+          {!detailLoadError && (
             <SimulacraAdvancementsSection
               character={character}
               locale={locale}

@@ -1,0 +1,9 @@
+{
+  "section": "Info",
+  "href": "/info/simulacra/",
+  "tag": "FIX",
+  "text": {
+    "en": "Retry missing character details without leaving the profile.",
+    "ru": "Данные персонажа можно загрузить повторно прямо в профиле."
+  }
+}

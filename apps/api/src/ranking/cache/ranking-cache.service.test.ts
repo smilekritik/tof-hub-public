@@ -93,7 +93,7 @@ describe('RankingCacheService', () => {
   });
 
   describe('stampede protection (in-flight deduplication)', () => {
-    it('keeps daily first pages until the next pass without extending filtered boards', async () => {
+    it('keeps scheduled first pages including verified until the next pass', async () => {
       const query: RankingQuery={track:'all',role:'dps',limit:100};
       const response={available:true,entries:[]};
       const {redis}=cache as unknown as {redis:{set:unknown}};
@@ -101,7 +101,7 @@ describe('RankingCacheService', () => {
       expect(redis.set).toHaveBeenLastCalledWith(cache.buildCacheKey(query,'3'),expect.anything(),'EX',26*3600);
       const filtered={...query,verified:true};
       await cache.set(filtered,response,'3');
-      expect(redis.set).toHaveBeenLastCalledWith(cache.buildCacheKey(filtered,'3'),expect.anything(),'EX',3600);
+      expect(redis.set).toHaveBeenLastCalledWith(cache.buildCacheKey(filtered,'3'),expect.anything(),'EX',26*3600);
     });
 
     it('compresses large boards and serves them through both cache read paths', async () => {

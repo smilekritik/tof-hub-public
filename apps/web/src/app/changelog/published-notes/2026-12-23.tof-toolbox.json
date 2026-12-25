@@ -1,0 +1,9 @@
+{
+  "section": "Site",
+  "tag": "FIX",
+  "href": "/projects/",
+  "text": {
+    "en": "The ToF Toolbox link now opens the shared portal for the standard and WARP servers.",
+    "ru": "Ссылка на ToF Toolbox теперь ведёт на общий портал обычного сервера и WARP."
+  }
+}

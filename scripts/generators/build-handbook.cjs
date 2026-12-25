@@ -1704,6 +1704,12 @@ function teamRaids(ctx) {
     return {...entry, name: localized(entry.name, ruEntry.name)};
   });
   assert.equal(guidePoolEntries.length, ruPoolEntries.size, 'EN/RU Original raid-pool guide entry counts match');
+  const {auditReviewedBindings,applyRaidTactics} = require('../lib/raid-tactics.cjs');
+  const reviewed = auditReviewedBindings(raids,rawRoot,readGameSourceFileSync);
+  applyRaidTactics(raids,rawRoot,readGameSourceFileSync,reviewed);
+  require('../lib/raid-parameter-report.cjs').projectRaidParameters(raids, rawRoot, {
+    read:readGameSourceFileSync, publicDir:sitePaths.publicDir, repoRoot:sitePaths.repoRoot, check, reviewed,
+  });
   write('team-raids', teamRaidTitles(teamRaidMedia({
     sources: Object.fromEntries(sourcePaths.map(file => [file, ctx.sources[file]])),
     total: en.total,
@@ -1734,6 +1740,11 @@ async function convertHandbookMedia() {
 }
 if (process.argv.includes('--raid-rankings-only')) {
   raidRankings();
+} else if (process.argv.includes('--raid-parameters-only')) {
+  require('../lib/raid-parameter-report.cjs').projectRaidParameters(
+    readGenerated('handbook/team-raids.json',{}).raids, rawRoot, {
+      read:readGameSourceFileSync, publicDir:sitePaths.publicDir, repoRoot:sitePaths.repoRoot, check, reportOnly:true,
+    });
 } else if (process.argv.includes('--team-raids-titles-only')) {
   // Enrich the imported raid snapshot without replacing it with a different local raw export.
   write('team-raids', teamRaidTitles(readGenerated('handbook/team-raids.json', {})));

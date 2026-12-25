@@ -465,6 +465,9 @@ export function compareEditionChangelogs(
     const newChar = newBaseline.characters[id];
 
     if (!oldChar || !newChar) continue;
+    // A test client can ship CN placeholders in its English baseline.
+    // A localized release starts its own history, even on the same branch.
+    if ([oldChar, newChar].some(char => /\p{Script=Han}/u.test(char.name_en ?? ''))) continue;
 
     const diff = compareCharacterValues(oldChar, newChar, {
       edition,

@@ -1,0 +1,9 @@
+{
+  "section": "Info",
+  "tag": "UI",
+  "href": "/info/simulacra/",
+  "text": {
+    "en": "Shatter and Charge use one line when space allows.",
+    "ru": "Подписи разбития и заряда остаются слева от значений, если хватает места."
+  }
+}

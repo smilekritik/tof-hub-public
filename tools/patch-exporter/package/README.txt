@@ -68,6 +68,7 @@ REPORTS (output\site\pre-release)
   fce-boss-card-drafts.md  new FCE bosses with ready card drafts
   fce-boss-drafts\*.json   editable drafts, also included in the release
   new-artworks.json        new artworks without an editorial title
+  artwork-review.html      preview event artwork and save artwork-decisions.json in work/ before reprocessing
   missing-media.json       images the data references but the game lacks
 
 OTHER ENTRY POINTS

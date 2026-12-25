@@ -22,13 +22,15 @@ const BOSS_PREVIEW = { head: 2, middle: 4, tail: 2 } as const;
 /** Boss chips like the FCE page switcher: picking one previews its first mechanic. */
 export function FceCard({ bosses: ladder, count, copy, locale }: FceCardProps) {
   const bosses = useHubPreview(ladder, BOSS_PREVIEW);
-  const [selected, setSelected] = useState(0);
-  const boss = bosses[selected] ?? bosses[0];
+  const [pickedSlug, setPickedSlug] = useState<string | null>(null);
+  // The picker preserves the ladder's tail; a new release becomes the default without changing explicit choices.
+  const boss = bosses.find((entry) => entry.slug === pickedSlug) ?? bosses.at(-1);
+  const href = (entry: HubFceBoss) => `/datamine/fce/?boss=${encodeURIComponent(entry.slug)}`;
 
   return (
     <SectionHubCard
       id="fce"
-      href="/datamine/fce/"
+      href={boss ? href(boss) : '/datamine/fce/'}
       title={copy.fceTitle}
       description={boss ? undefined : copy.fceBody}
       count={count}
@@ -37,7 +39,7 @@ export function FceCard({ bosses: ladder, count, copy, locale }: FceCardProps) {
       {boss ? (
         <div className={styles.fcePreview}>
           <HubFrame className={styles.fceShowcase}>
-            <Link href={`/datamine/fce/?boss=${encodeURIComponent(boss.slug)}`} className={styles.bossThumb} aria-label={hubText(boss.name, locale)}>
+            <Link href={href(boss)} className={styles.bossThumb} aria-label={hubText(boss.name, locale)}>
               {boss.image ? <img src={gameAsset(boss.image)} alt="" loading="lazy" decoding="async" /> : null}
             </Link>
             <div className={styles.fceInfo}>
@@ -52,17 +54,17 @@ export function FceCard({ bosses: ladder, count, copy, locale }: FceCardProps) {
           </HubFrame>
           <div className={styles.bossChips} aria-label={copy.bossPicker}>
             {/* First click previews the boss; a click on the previewed boss opens its card. */}
-            {bosses.map((entry, index) => (
+            {bosses.map((entry) => (
               <Link
                 key={entry.slug}
-                href={`/datamine/fce/?boss=${encodeURIComponent(entry.slug)}`}
+                href={href(entry)}
                 className={styles.bossChip}
-                aria-current={index === selected ? 'true' : undefined}
+                aria-current={entry.slug === boss.slug ? 'true' : undefined}
                 title={hubText(entry.name, locale)}
                 onClick={(event) => {
-                  if (index === selected) return;
+                  if (entry.slug === boss.slug) return;
                   event.preventDefault();
-                  setSelected(index);
+                  setPickedSlug(entry.slug);
                 }}
               >
                 {entry.image ? <img src={gameAsset(entry.image)} alt={hubText(entry.name, locale)} loading="lazy" decoding="async" /> : null}

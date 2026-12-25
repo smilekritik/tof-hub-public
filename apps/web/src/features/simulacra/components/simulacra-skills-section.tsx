@@ -13,7 +13,7 @@ import {
 } from "../utils/skill-scaling";
 import { resolveSkillIconUrl } from "../utils/character-assets";
 import { formatRichText } from "../utils/format-rich-text";
-import { localizeComboStep, type ComboWordLabels } from "../utils/labels";
+import { localizeComboStep } from "../utils/labels";
 import type { SimulacraKeywordMatcher } from "../utils/keyword-links";
 import styles from "../simulacra.module.css";
 
@@ -102,46 +102,34 @@ function deriveSkillCombo(skill: any): string[] {
 const COMBO_SPRITES = {
   holdEn: "Hotta/Content/L10N/en/Resources/UI/equiptips/Skill/jinengzhaoshu_zhaoshu_changan_L10N",
   holdRu: "Hotta/Content/L10N/ru/Resources/UI/equiptips/Skill/jinengzhaoshu_zhaoshu_changan_L10N",
+  holdDe: "Hotta/Content/L10N/de/Resources/UI/equiptips/Skill/jinengzhaoshu_zhaoshu_changan_L10N",
   dodgeEn: "Hotta/Content/L10N/en/Resources/UI/equiptips/Skill/jinengzhaoshu_zhaoshu_shanbichangan",
   dodgeRu: "Hotta/Content/L10N/ru/Resources/UI/equiptips/Skill/jinengzhaoshu_zhaoshu_shanbichangan",
+  dodgeDe: "Hotta/Content/L10N/de/Resources/UI/equiptips/Skill/jinengzhaoshu_zhaoshu_shanbichangan",
   jump: "Hotta/Content/Resources/UI/equiptips/Skill/jinengzhaoshu_zhaoshu_tiaoyue",
   attack: "Hotta/Content/Resources/UI/equiptips/Skill/jinengzhaoshu_zhaoshu_gongji",
 } as const;
 
-function getComboSpriteInfo(step: string, locale: Locale, words: ComboWordLabels) {
+function getComboSpriteInfo(step: string, locale: Locale) {
   const value = step.toLowerCase();
-  const isRu = locale === "ru";
+  const plates = locale === "ru"
+    ? { hold: COMBO_SPRITES.holdRu, dodge: COMBO_SPRITES.dodgeRu }
+    : locale === "de"
+      ? { hold: COMBO_SPRITES.holdDe, dodge: COMBO_SPRITES.dodgeDe }
+      : locale === "en"
+        ? { hold: COMBO_SPRITES.holdEn, dodge: COMBO_SPRITES.dodgeEn }
+        : null;
 
   if (value.includes("hold")) {
-    return {
-      webp: gameAsset(isRu ? COMBO_SPRITES.holdRu : COMBO_SPRITES.holdEn),
-      label: words.comboWordHold,
-      width: 46,
-      height: 20,
-    };
+    return { webp: gameAsset(plates?.hold ?? COMBO_SPRITES.attack), width: plates ? 46 : 20, height: 20 };
   }
   if (value.includes("jump") || value.includes("air")) {
-    return {
-      webp: gameAsset(COMBO_SPRITES.jump),
-      label: words.comboWordJump,
-      width: 20,
-      height: 20,
-    };
+    return { webp: gameAsset(COMBO_SPRITES.jump), width: 20, height: 20 };
   }
   if (value.includes("dodge")) {
-    return {
-      webp: gameAsset(isRu ? COMBO_SPRITES.dodgeRu : COMBO_SPRITES.dodgeEn),
-      label: words.comboWordDodge,
-      width: 46,
-      height: 20,
-    };
+    return plates ? { webp: gameAsset(plates.dodge), width: 46, height: 20 } : null;
   }
-  return {
-    webp: gameAsset(COMBO_SPRITES.attack),
-    label: words.comboWordAttack,
-    width: 20,
-    height: 20,
-  };
+  return { webp: gameAsset(COMBO_SPRITES.attack), width: 20, height: 20 };
 }
 
 export const SimulacraSkillsSection: React.FC<SimulacraSkillsSectionProps> = ({
@@ -479,15 +467,16 @@ export const SimulacraSkillsSection: React.FC<SimulacraSkillsSectionProps> = ({
                       <div className={styles.simSkillCombo} aria-label={translateUiText("Combo sequence", locale)}>
                         {comboSteps.map((step: string, stepIndex: number) => (
                           <React.Fragment key={`${step}-${stepIndex}`}>
-                            <span className={styles.simComboChip} title={step}>
-                              <span className={styles.simComboGlyph} aria-hidden="true">
-                                {(() => {
-                                  const sprite = getComboSpriteInfo(step, locale, strings);
-                                  return (
+                            <span className={styles.simComboChip} title={localizeComboStep(step, locale, strings)}>
+                              {(() => {
+                                const sprite = getComboSpriteInfo(step, locale);
+                                if (!sprite) return null;
+                                return (
+                                  <span className={styles.simComboGlyph} aria-hidden="true">
                                     <img
                                       className={styles.simComboSprite}
                                       src={sprite.webp}
-                                      alt={sprite.label}
+                                      alt=""
                                       width={sprite.width}
                                       height={sprite.height}
                                       loading="lazy"
@@ -499,9 +488,9 @@ export const SimulacraSkillsSection: React.FC<SimulacraSkillsSectionProps> = ({
                                         }
                                       }}
                                     />
-                                  );
-                                })()}
-                              </span>
+                                  </span>
+                                );
+                              })()}
                               <span className={styles.simComboStepLabel}>
                                 {localizeComboStep(step, locale, strings)}
                               </span>

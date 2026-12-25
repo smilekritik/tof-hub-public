@@ -4,16 +4,30 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { preReleaseReportEntries, runOneClick } from '../run-command';
+import { checkCatalog } from '../catalog-check';
 
-test('one-click update includes Wish pool discovery report for maintainers', () => {
+test('a new entry cannot conceal the disappearance of another entry', () => {
+  const old = { simulacra: ['a'], matrices: ['suit'], arts: ['old'] };
+  const next = { ...old, arts: ['new'] };
+  assert.throws(() => checkCatalog(old, next), /arts .*old/);
+  assert.doesNotThrow(() => checkCatalog(old, { ...next, arts: ['new', 'old'] }));
+  assert.throws(() => checkCatalog(old, { ...old, matrices: [] }, true), /Missing generated catalog/);
+});
+
+test('one-click update includes raid and Wish discovery reports only in the maintainer handoff', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tof-wish-report-'));
   try {
+    const raids = path.join(root, 'raid-parameter-discovery.json');
+    fs.writeFileSync(raids, '{"schemaVersion":1}');
     const report = path.join(root, 'wish-unmapped-pools.json');
     fs.writeFileSync(report, '{"count":0,"pools":[]}');
     const art = path.join(root, 'wish-artwork-candidates', 'UP_061_RN', 'Bg_UpRN.png');
     fs.mkdirSync(path.dirname(art), { recursive: true });
     fs.writeFileSync(art, 'fixture png');
     assert.deepEqual(preReleaseReportEntries(root).map(({ source, name }) => ({ source, name })), [{
+      source: raids,
+      name: 'tools/patch-exporter/pre-release/raid-parameter-discovery.json',
+    }, {
       source: report,
       name: 'tools/patch-exporter/pre-release/wish-unmapped-pools.json',
     }, {

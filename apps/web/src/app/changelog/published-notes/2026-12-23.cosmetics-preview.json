@@ -1,0 +1,9 @@
+{
+  "section": "Info",
+  "tag": "UI",
+  "href": "/info/cosmetics/",
+  "text": {
+    "en": "Larger title previews. New cosmetics appear first by release date.",
+    "ru": "Увеличили превью титулов. При сортировке от новых к старым новинки идут первыми."
+  }
+}

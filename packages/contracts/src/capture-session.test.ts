@@ -4,6 +4,20 @@ import {BuildCaptureSchema,MIN_CAPTURE_APP_VERSION,exporterVersionAtLeast} from 
 import capture from './__fixtures__/build-capture.json';
 import {scanFixture} from './__fixtures__/scan-session';
 describe('scan provenance and publication',()=>{
+  it('recovers only the isolated Taiwan Steam launcher conflict in existing captures',()=>{
+    const install={status:'conflict' as const,distribution:'unknown' as const,resourceBranch:'OBPC_2_5',launcherBranch:'HTTwOBSteam',
+      appId:'2000003',cdn:'taiwan' as const,appVersion:'2.5.0',resVersion:'6.5.3',
+      reasons:['launcher channel HTTwOBSteam contradicts the resource branch']};
+    const scan={...scanFixture('unknown'),distribution:undefined,install,status:'completed' as const};
+    expect(canSaveBuildCapture(scan)).toBe(true);
+    expect(canPublishGearCapture(scan)).toBe(true);
+    expect(install.status).toBe('conflict');
+    for(const changes of [{resourceBranch:'TestPC_IW_3_0_0'},{appId:'1000129'},{cdn:'global' as const},
+      {launcherBranch:'HTTwTest'},{reasons:[...install.reasons,'another conflict']}]) {
+      expect(canPublishGearCapture({...scan,install:{...install,...changes}})).toBe(false);
+    }
+    expect(canPublishGearCapture({...scan,environment:'test'})).toBe(false);
+  });
   it('accepts finite raw gear attributes without a magnitude cap and rejects nonfinite values',()=>{
     for(const value of [Number.MAX_VALUE,-Number.MAX_VALUE,NaN,Infinity,-Infinity]) {
       const gear=capture.gear.map((item,index)=>index===0?{...item,stats:[{attribute:'raw-attribute',value,tag:null}],beforeTitan:[{attribute:'raw-attribute',value}]}:item);

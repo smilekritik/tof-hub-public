@@ -37,6 +37,40 @@ export function BossStatsToggle({ visible, onToggle }: { visible: boolean; onTog
   </ExportButton>;
 }
 
+export interface BossBaseStatsData {
+  phase: number;
+  level: number;
+  fields: Record<'MaxHealth' | 'CommonAtkBase' | 'PhyDefBase' | 'FireDefBase' | 'IceDefBase' | 'ThunderDefBase' | 'SuperpowerDefBase' | 'FinalCritDef', number>;
+}
+
+export function BossBaseStats({ data, hpIcon, critIcon, className, style, label }: {
+  data: BossBaseStatsData;
+  hpIcon?: string | null;
+  critIcon?: string | null;
+  className?: string;
+  style?: CSSProperties;
+  label: string;
+}) {
+  const { locale, t } = useHandbookText();
+  const num = (value: number) => new Intl.NumberFormat(locale, {maximumFractionDigits: 8}).format(value);
+  const compact = new Intl.NumberFormat(locale, {notation: 'compact', maximumSignificantDigits: 4});
+  const {fields} = data;
+  const defs = [fields.PhyDefBase, fields.FireDefBase, fields.IceDefBase, fields.ThunderDefBase, fields.SuperpowerDefBase];
+  return <ul className={`${styles.plate} ${styles.basePlate} ${className ?? ''}`} style={style} aria-label={label}>
+    <li className={styles.phase}><span>{t('Phase', 'Фаза')} {data.phase} · {t('Lv.', 'Ур.')} {data.level}</span></li>
+    <li title={num(fields.MaxHealth)}>{hpIcon && <img src={gameAsset(hpIcon)} alt="" />}<span>{t('Base HP', 'Базовые ОЗ')}</span><b>{compact.format(fields.MaxHealth)}</b></li>
+    <li title={num(fields.CommonAtkBase)}><span>{t('Base ATK', 'Базовая АТК')}</span><b>{compact.format(fields.CommonAtkBase)}</b></li>
+    {defs.every(value => value === defs[0])
+      ? <li title={num(defs[0])}><img src={gameAsset(resistanceIcons.phys)} alt="" /><span>{t('Base DEF', 'Базовый DEF')}</span><b>{compact.format(defs[0])}</b></li>
+      : ELEMENTS.map(([key, icon, elementLabel], index) => <li key={key} title={`${t('Base DEF', 'Базовый DEF')} · ${getElementLabel(elementLabel, locale)}: ${num(defs[index])}`}>
+        <img src={gameAsset(resistanceIcons[icon])} alt={getElementLabel(elementLabel, locale)} /><b>{compact.format(defs[index])}</b>
+      </li>)}
+    <li title={t('Crit resistance (FinalCritDef)', 'Сопротивление криту (FinalCritDef)')}>
+      {critIcon && <img className={styles.critIcon} src={gameAsset(critIcon)} alt="" />}<span>{t('Crit RES', 'Крит рез')}</span><b>{percent(fields.FinalCritDef * 100)}</b>
+    </li>
+  </ul>;
+}
+
 export interface BossDefensesData {
   /** Element → percent, `X / (X + K(level))` computed by the pipeline. */
   resistPct: Record<string, number | null>;

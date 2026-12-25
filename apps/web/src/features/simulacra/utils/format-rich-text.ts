@@ -106,34 +106,28 @@ export function formatRichText(
   const spaced = normalizeSkillFormulaSpacing(normalized);
   const sanitized = spaced.replace(/\{[0-9]+\}/g, "—");
 
-  let result: string;
-  if (sanitized.includes("<shuzhi>") || sanitized.includes("<blue>")) {
-    result = sanitized
-      .replace(/<shuzhi>([\s\S]*?)(?:<\/>|<\/shuzhi>)/g, (_match, content) => {
-        let prefix = "";
-        let cleanContent = String(content).trim();
-        const plusMatch = cleanContent.match(/^(\+\s*)/);
-        if (plusMatch) {
-          prefix = "+ ";
-          cleanContent = cleanContent.slice(plusMatch[1].length).trim();
-        }
-        const isNum = /^[\s\d+\-.,/%{}()sсекx×]+$/i.test(cleanContent) && /\d/.test(cleanContent);
-        const safe = escapeHtml(cleanContent);
-        return isNum
-          ? `${prefix}<span class="sim-num-hl">${safe}</span>`
-          : `<span class="sim-keyword-hl">${safe}</span>`;
-      })
-      .replace(/<blue>([\s\S]*?)(?:<\/>|<\/blue>)/g, (_match, content) => {
-        return `<span class="sim-keyword-hl">${escapeHtml(content)}</span>`;
-      });
-  } else {
-    const safe = escapeHtml(sanitized);
-    result = safe.replace(
-      /(\b\d+(?:[.,]\d+)?%?(?:\/\d+(?:[.,]\d+)?%*)*(?:s(?![a-zA-Z])|с(?![а-яА-Я]))?)/gi,
-      '<span class="sim-num-hl">$1</span>',
-    );
+  const tagged = /<(shuzhi|blue|red|orange|purple|green)>([^<]*?)<\/(?:\1)?>/gi;
+  const plain = (value: string) => escapeHtml(value).replace(
+    /(\b\d+(?:[.,]\d+)?%?(?:\/\d+(?:[.,]\d+)?%*)*(?:s(?![a-zA-Z])|\u0441(?![\u0430-\u044f\u0410-\u042f]))?)/gi,
+    '<span class="sim-num-hl">$1</span>',
+  );
+  let result = "";
+  let offset = 0;
+  for (const match of sanitized.matchAll(tagged)) {
+    result += plain(sanitized.slice(offset, match.index));
+    const tag = match[1].toLowerCase();
+    if (tag === "shuzhi") {
+      const value = match[2].trim();
+      const prefix = /^\+\s*/.test(value) ? "+ " : "";
+      const content = value.replace(/^\+\s*/, "");
+      const numeric = /^[\s\d+\-.,/%{}()s\u0441\u0435\u043ax×]+$/i.test(content) && /\d/.test(content);
+      result += prefix + '<span class="' + (numeric ? "sim-num-hl" : "sim-keyword-hl") + '">' + escapeHtml(content) + "</span>";
+    } else {
+      result += '<span data-game-color="' + tag + '">' + escapeHtml(match[2]) + "</span>";
+    }
+    offset = match.index! + match[0].length;
   }
-
+  result += plain(sanitized.slice(offset));
   return applyKeywordMatcher(result, keywordMatcher);
 }
 
@@ -149,7 +143,7 @@ export function formatMatrixEffectHtml(
 ): string {
   if (!text) return "—";
 
-  const source = decodeHtmlEntities(String(text))
+  const source = String(text)
     .replace(/\{[0-9]+\}%?/g, "—")
     .replace(/\{[^{}]*\}/g, "—")
     .trim();
@@ -173,59 +167,32 @@ export function formatMatrixEffectHtml(
     return `<span class="sim-matrix-tier-range" data-range="${safeRange}" title="${safeRange}">${rendered}</span>`;
   };
 
-  if (!source.includes('class="mx-num"') && !source.includes('class="mx-kw"')) {
-    let plain = /<[a-z][\s\S]*>/i.test(source) ? source : escapeHtml(source);
-    plain = plain.replace(/(\d+(?:\.\d+)?%?(?:\/\d+(?:\.\d+)?%?)+)/g, renderRange);
-    if (!/<[a-z]/i.test(source)) {
-      plain = plain.replace(
-        /(?<![a-zA-Z0-9_\-/])(\d+(?:\.\d+)?%?)(?![a-zA-Z0-9_\-/])/g,
-        '<span class="sim-num-hl sim-matrix-num sim-matrix-num--lit">$1</span>',
-      );
-    }
-    return applyKeywordMatcher(plain, keywordMatcher);
-  }
-
+  const number = (value: string) => value.includes("/")
+    ? renderRange(value)
+    : '<span class="sim-num-hl sim-matrix-num sim-matrix-num--lit">' + escapeHtml(value) + "</span>";
+  // Older exports put each rank in a separate span. Preserve the selected star.
   const normalized = source.replace(
     /(?:<span class="mx-num">([^<]+)<\/span>\s*\/\s*)+<span class="mx-num">([^<]+)<\/span>/g,
-    (fullMatch) => {
-      const nums = Array.from(fullMatch.matchAll(/<span class="mx-num">([^<]+)<\/span>/g)).map(
-        (match) => match[1],
-      );
-      return `<span class="mx-num" data-combined="true">${nums.join("/")}</span>`;
-    },
+    (range) => '<span class="mx-num">' +
+      Array.from(range.matchAll(/<span class="mx-num">([^<]+)<\/span>/g), m => m[1]).join("/") +
+      "</span>",
   );
-
-  let output = normalized.replace(
-    /<span class="mx-num"(?:[^>]*)>([\s\S]*?)<\/span>/g,
-    (_match, content: string) => {
-      const parts = content.split("/").map((part) => part.trim());
-      if (parts.length === 1) {
-        return `<span class="sim-num-hl sim-matrix-num sim-matrix-num--lit">${escapeHtml(parts[0])}</span>`;
-      }
-
-      const range = parts.join("/");
-      const rendered = parts
-        .map((part, index) => {
-          const isActive =
-            starIdx === null ||
-            index === starIdx ||
-            (starIdx >= parts.length && index === parts.length - 1);
-          const className = isActive
-            ? "sim-num-hl sim-matrix-num sim-matrix-num--lit"
-            : "sim-num-hl sim-matrix-num sim-matrix-num--dim";
-          return `<span class="${className}">${escapeHtml(part)}</span>`;
-        })
-        .join('<span class="sim-matrix-num--dim sim-matrix-num--slash">/</span>');
-
-      return `<span class="sim-matrix-tier-range" data-range="${escapeHtml(range)}" title="${escapeHtml(range)}">${rendered}</span>`;
-    },
-  );
-
-  output = output.replace(
-    /<span class="mx-kw">([\s\S]*?)<\/span>/g,
-    (_match, content: string) =>
-      `<span class="sim-keyword-hl sim-matrix-keyword">${escapeHtml(content)}</span>`,
-  );
-
+  const tokens = /<span class="mx-(num|kw|red|blue|orange|green|purple)">([^<]*)<\/span>/g;
+  const plain = (value: string) => escapeHtml(decodeHtmlEntities(value));
+  let output = "";
+  let offset = 0;
+  for (const token of normalized.matchAll(tokens)) {
+    output += plain(normalized.slice(offset, token.index));
+    const [, kind, content] = token;
+    if (kind === "num") output += number(decodeHtmlEntities(content));
+    else if (kind === "kw") output += '<span class="sim-keyword-hl sim-matrix-keyword">' + plain(content) + "</span>";
+    else output += '<span data-game-color="' + kind + '">' + plain(content) + "</span>";
+    offset = token.index! + token[0].length;
+  }
+  if (!offset) {
+    output = plain(source).replace(/(?<![a-zA-Z0-9_\-/])\d+(?:[.,]\d+)?%?(?:\/\d+(?:[.,]\d+)?%?)*(?![a-zA-Z0-9_\-/])/g, number);
+  } else {
+    output += plain(normalized.slice(offset));
+  }
   return applyKeywordMatcher(output, keywordMatcher);
 }

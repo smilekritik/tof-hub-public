@@ -49,8 +49,8 @@ export const SimulacraPassivesSection: React.FC<SimulacraPassivesSectionProps> =
               const rawName = isRu ? p.name_ru || p.name_en || p.name : p.name_en || p.name;
               const name = String(rawName || "—").replace(/\{[0-9]+\}/g, "—");
               const rawDesc = isRu
-                ? p.desc_display_ru || p.desc_ru || p.desc_display_en || p.desc_en || p.description
-                : p.desc_display_en || p.desc_en || p.description;
+                ? p.rich_display_ru || p.desc_display_ru || p.desc_ru || p.desc_display_en || p.desc_en || p.description
+                : p.rich_display_en || p.desc_display_en || p.desc_en || p.description;
               const desc = rawDesc && rawDesc.trim() !== "" ? rawDesc : "";
 
               const iconRaw = p.icon_thumb || p.icon;

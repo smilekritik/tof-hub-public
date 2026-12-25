@@ -1,0 +1,9 @@
+{
+  "section": "Sequential",
+  "tag": "FIX",
+  "href": "/datamine/seq/#pure",
+  "text": {
+    "en": "Viewing an enemy portrait keeps your place in the table.",
+    "ru": "При просмотре портрета противника таблица больше не прокручивается."
+  }
+}

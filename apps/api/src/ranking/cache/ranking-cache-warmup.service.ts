@@ -251,13 +251,13 @@ export class RankingCacheWarmupService implements OnApplicationBootstrap, OnModu
   private getTargets(mode: string): WarmupTarget[] {
     // 1. High-priority combinations (loaded instantly)
     const priority: WarmupTarget[] = [
-      { track: 'all', role: 'dps', dataset: 'pioneer', limit: 100 },
-      { track: 'all', role: 'dps', limit: 50 },
       { track: 'all', role: 'dps', limit: 100 },
+      { track: 'all', role: 'dps', limit: 50 },
       { track: 'all', role: 'dps', limit: 50, verified: true },
       { track: 'all', role: 'dps', limit: 100, verified: true },
       // Keep startup warmup limited to the default gear board.
       { board: 'gear', track: 'all', role: 'dps', limit: 100 },
+      { track: 'all', role: 'dps', dataset: 'pioneer', limit: 100 },
       { track: 'Physical-Flame', role: 'dps', region: 'AP', limit: 50 },
       { track: 'Physical-Flame', role: 'dps', region: 'AP', limit: 100 },
       { track: 'Frost-Volt', role: 'dps', region: 'AP', limit: 50 },
@@ -298,9 +298,18 @@ export class RankingCacheWarmupService implements OnApplicationBootstrap, OnModu
       add({ track, role: 'dps', limit: 50 });
     }
 
+    // Cover the most visited cross-region boards before the long tail.
+    for (const role of ['dps','healer','tank'] as const) {
+      for(const region of regions) {
+        add({track:'all',role,region,limit:100,verified:true});
+        add({board:'gear',track:'all',role,region,limit:100,verified:true});
+      }
+    }
     for (const role of ['dps','healer','tank'] as const) {
       for (const track of tracks) {
         if (role === 'tank' && track.includes('-')) continue;
+        add({track,role,limit:100,verified:true});
+        add({board:'gear',track,role,limit:100,verified:true});
         for (const region of regions) {
           const query = {track, role, limit:100, ...(region ? {region} : {})};
           add(query);
@@ -311,6 +320,10 @@ export class RankingCacheWarmupService implements OnApplicationBootstrap, OnModu
     }
     for (const slot of Object.keys(catalog?.allowedStats ?? {})) {
       add({board:'gear', track:'all', role:'dps', slot, limit:100});
+    }
+    // Keep the remaining combinations behind the common views and slot boards.
+    for (const target of [...fullTargets]) {
+      if (!target.dataset && !target.verified && target.limit===100) add({...target,verified:true});
     }
     const pages=projectionInteger(process.env,'RANKING_CACHE_MAX_PAGES',1,1,5);
     return [...fullTargets,...fullTargets.filter(query=>!query.dataset).flatMap(query=>

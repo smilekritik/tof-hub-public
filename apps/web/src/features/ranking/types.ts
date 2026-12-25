@@ -65,4 +65,4 @@ export interface PlayerTopEntry {rank:number;score:number;maxScore:number;player
  * One page of a board. First page only: `total` = rows of the whole board with these filters and this search;
  * `overall` = every stored player (players board) or piece (gear board), whatever the filters.
  */
-export interface RankingResponse<T> {available:boolean;entries:T[];total?:number;overall?:number;databaseEmpty?:boolean;updating?:boolean}
+export interface RankingResponse<T> {available:boolean;entries:T[];total?:number;overall?:number;databaseEmpty?:boolean;updating?:boolean;snapshotAt?:string}

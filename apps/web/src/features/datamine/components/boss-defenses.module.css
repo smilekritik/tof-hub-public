@@ -11,3 +11,11 @@
 .plate .critIcon { filter: brightness(.5) saturate(1.8) contrast(1.35) drop-shadow(0 0 .5px rgba(60, 10, 20, .6)); }
 /* Phase reads as a value, not a caption. */
 .plate .phase span { color: #14203a; font-size: calc(30 * var(--ui-unit)); letter-spacing: normal; text-transform: none; }
+
+/* MMO shows compact base attributes rather than Gacha resistance percentages. */
+.basePlate { gap: calc(6 * var(--ui-unit)); }
+.basePlate li { gap: calc(6 * var(--ui-unit)); padding: calc(8 * var(--ui-unit)) calc(10 * var(--ui-unit)); }
+.basePlate li:not(:has(img)) { padding-left: calc(10 * var(--ui-unit)); }
+.basePlate span { font-size: calc(18 * var(--ui-unit)); letter-spacing: 0; }
+.basePlate b, .basePlate .phase span { font-size: calc(26 * var(--ui-unit)); }
+.basePlate img { width: calc(29 * var(--ui-unit)); height: calc(29 * var(--ui-unit)); }

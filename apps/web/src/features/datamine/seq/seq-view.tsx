@@ -30,6 +30,7 @@ import {
   seqResistanceHpMultiplier,
 } from './seq-domain';
 import { exportSeqCsv, exportSvgAsPng } from './seq-export';
+import { sequentialRoomLabels } from './seq-room-counts';
 import { SeqFormulaInfo } from './seq-formula-info';
 import { RailGlyph } from '@/components/tool-rail/tool-rail';
 import {
@@ -115,6 +116,8 @@ export function SeqView({
   const currentLocale = activeLocale || initialLocale;
   const isRu = currentLocale === 'ru';
   const copy = localized(SEQ_COPY, currentLocale);
+
+  const roomCounts = sequentialRoomLabels(initialData?.roomCounts, copy.sharedElements, name => translateUiText(name, currentLocale));
 
   // Base Data
   const stages: SeqStageItem[] = useMemo(() => mergeSeqData(initialData), [initialData]);
@@ -223,14 +226,16 @@ export function SeqView({
 
     applyUrlState();
 
-    function onHashChange() {
-      applyUrlState();
-    }
+    window.addEventListener('hashchange', applyUrlState);
+    window.addEventListener('popstate', applyUrlState);
+    return () => {
+      window.removeEventListener('hashchange', applyUrlState);
+      window.removeEventListener('popstate', applyUrlState);
+    };
+  }, []);
 
-    function onPopState() {
-      applyUrlState();
-    }
-
+  useEffect(() => {
+    if (!bossModal.isOpen && !zoomModal.isOpen) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         if (bossModal.isOpen) {
@@ -243,13 +248,9 @@ export function SeqView({
       }
     }
 
-    window.addEventListener('hashchange', onHashChange);
-    window.addEventListener('popstate', onPopState);
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
-      window.removeEventListener('hashchange', onHashChange);
-      window.removeEventListener('popstate', onPopState);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [bossModal.isOpen, zoomModal.isOpen]);
@@ -555,6 +556,7 @@ export function SeqView({
             <p className={styles.heroEyebrow}>{copy.eyebrow}</p>
             <h1 className={styles.heroTitle}>{copy.title}</h1>
             <p className={styles.heroSubtitle}>{copy.subtitle}</p>
+            {roomCounts.length > 0 && <p className={styles.roomCounts}><span>{copy.roomCountsLabel}:</span>{roomCounts.map(([label, count]) => <span key={label}>{label} <b>{count}</b></span>)}</p>}
           </div>
           <EncounterModeSwitcher mode="gacha" path="/datamine/seq/" />
         </section>

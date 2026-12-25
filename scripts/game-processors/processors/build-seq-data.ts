@@ -2,6 +2,8 @@ import { readGameSourceFileSync } from './game-source-reader';
 import fs from 'node:fs';
 import path from 'node:path';
 import ImageCopier from './image-copier';
+import {createBossGuide} from './boss-guide';
+import { buildAlteredRounds, buildSequentialRoomCounts, sequentialSource } from './seq-altered-rounds';
 
 const CN_JUMP_THRESHOLD = 3.0; // Ratio threshold between consecutive stages to detect unscaled CN data
 const BASE_EFFECTIVE_HP_MULTIPLIER = 1.3471; // Base sequential resist factor (7500 resist -> 34.71% reduction)
@@ -44,21 +46,12 @@ function resolveRawDir(projectRoot) {
 
 function findMonsterDataFile(rawDir, projectRoot) {
   const candidates = [
+    path.join(rawDir, sequentialSource.stats),
     path.join(
       projectRoot,
       "datamine",
       "seq",
       "data",
-      "DT_MonsterStaticData_Overseas.json"
-    ),
-    path.join(
-      rawDir,
-      "Hotta",
-      "Content",
-      "ResourcesOverSea",
-      "CoreBlueprints",
-      "DataTable",
-      "Dungeon",
       "DT_MonsterStaticData_Overseas.json"
     ),
     path.join(
@@ -113,51 +106,66 @@ function findLocFile(rawDir, relPaths) {
 
 // Join by AttributeID, never by stage number or a shortened class-name suffix.
 export function createSeqIdentityResolver(rawDir, locResolver) {
+  const findGuide = createBossGuide(rawDir);
   const file = "Hotta/Content/ResourcesOverSea/CoreBlueprints/DataTable/Dungeon/EndlessNewLandMonsterPoolDataTable_Overseas.json";
   const payload = readJsonFile(path.join(rawDir, file));
   const pools = payload?.[0]?.Rows || payload?.Rows || {};
   const bindings = new Map<string, any[]>();
   for (const [key, row] of Object.entries<any>(pools)) {
     for (const monster of row.PoolMonsters || []) {
-      if (!monster.AttributeID?.startsWith("endless_special_boss_")) continue;
+      if (!monster.AttributeID) continue;
       const entries = bindings.get(monster.AttributeID) || [];
       entries.push({ key, monster });
       bindings.set(monster.AttributeID, entries);
     }
   }
-  return (attributeId: string) => {
-    const entries = bindings.get(attributeId) || [];
+  return (attributeId: string, poolKey?: string, exactClass?: string) => {
+    const matches = bindings.get(attributeId) || [];
+    const entries = poolKey ? matches.filter(entry => entry.key === poolKey && entry.monster.MonsterClass?.AssetPathName === exactClass) : matches;
     const classes = new Set(entries.map(entry => entry.monster.MonsterClass?.AssetPathName));
     if (!entries.length || classes.size !== 1 || ![...classes][0]?.startsWith('/Game/')) return null;
     const classPath = [...classes][0];
     const chain: string[] = [], seen = new Set<string>();
     const candidates = entries.map(entry => ({ text: entry.monster.MonsterName, source: `${file}#${entry.key}.PoolMonsters[].MonsterName` }));
     let reference = classPath;
+    let guide: ReturnType<typeof findGuide>;
+    const inferred = [];
     while (reference?.startsWith('/Game/') && !seen.has(reference) && seen.size < 64) {
       seen.add(reference);
       const packagePath = reference.slice('/Game/'.length).split('.')[0];
       if (packagePath.split('/').some(part => part === '..')) break;
       const source = `Hotta/Content/${packagePath}.json`;
       // An exact class basename can itself be an actor localization key.
-      candidates.push({ text: { Namespace: 'ST_actorname', Key: path.posix.basename(packagePath) }, source });
+      inferred.push({ text: { Namespace: 'ST_actorname', Key: path.posix.basename(packagePath) }, source });
       const objects = readJsonFile(path.join(rawDir, source));
       if (!Array.isArray(objects)) break;
       chain.push(source);
       const properties = objects.find(object => object.Name?.startsWith('Default__'))?.Properties || {};
-      for (const field of ['MonsterName', 'CharacterName']) {
+      for (const field of ['DescriptiveName', 'MonsterName', 'CharacterName']) {
         if (properties[field]) candidates.push({ text: properties[field], source: `${source}#Default__.${field}` });
+      }
+      if (!guide) {
+        guide = findGuide(properties.SurvivalGuideID, properties.DescriptiveName?.Key);
+        if (guide) candidates.push({text: guide.name, source: `${guide.file}#${guide.id}.GuideName`});
       }
       const generated = objects.find(object => object.Type === 'BlueprintGeneratedClass');
       reference = generated?.Super?.ObjectPath || generated?.SuperStruct?.ObjectPath;
+      reference = reference?.replace(/^Hotta\/Content\//, '/Game/');
     }
     const provenance = { file, rows: entries.map(entry => entry.key), attributeId, classPath, chain };
-    for (const candidate of candidates) {
+    for (const candidate of [...candidates, ...inferred]) {
       const en = locResolver.resolve(candidate.text, { locale: 'en', defaultNamespace: 'ST_actorname' });
       if (en.provenance.status !== 'resolved' || !en.text) continue;
       const ru = locResolver.resolve(candidate.text, { locale: 'ru', fallbackLocale: 'en', defaultNamespace: 'ST_actorname' });
-      return { enemyCode: path.posix.basename(classPath).split('.')[0], enemyNameEn: cleanHtmlTags(en.text), enemyNameRu: cleanHtmlTags(ru.text || en.text), nameStatus: 'confirmed', nameSource: 'raw_monster_pool_blueprint', identitySource: { ...provenance, nameField: candidate.source, localization: en.provenance } };
+      const actor = candidate.text?.Key;
+      const matched = actor && guide?.name.Key.toLowerCase() === actor.toLowerCase() ? guide : undefined;
+      const portrait = matched?.png && '/datamine/shared/media/' + matched.png.replace(/\.png$/, '.webp');
+      return { enemyCode: matched ? matched.name.Key : path.posix.basename(classPath).split('.')[0], portrait,
+        enemyNameEn: cleanHtmlTags(en.text), enemyNameRu: cleanHtmlTags(ru.text || en.text), nameStatus: 'confirmed',
+        nameSource: 'raw_monster_pool_blueprint', identitySource: { ...provenance, nameField: candidate.source,
+          guide: matched && {file: matched.file, row: matched.id, portrait: matched.png}, localization: en.provenance } };
     }
-    return { enemyCode: path.posix.basename(classPath).split('.')[0], identitySource: provenance };
+    return { enemyCode: path.posix.basename(classPath).split('.')[0], portrait: undefined, identitySource: provenance };
   };
 }
 
@@ -220,6 +228,7 @@ function processSequentialData(rawDir, projectRoot) {
 
   const cachedRows: Record<string, any> = {};
   const stageEntries = [];
+  const identities = [];
   let detectedCutoffStage = 0;
   let cutoffReason = "";
   let cutoffType = "scan-limit";
@@ -453,11 +462,23 @@ function processSequentialData(rawDir, projectRoot) {
     }
 
     const effectiveCode = enemyCode || rowId;
+    const curatedPortrait = override?.portrait || override?.lineupPortrait || override?.image;
+    const differentActor = identity?.enemyCode && effectiveCode.toLowerCase() !== identity.enemyCode.toLowerCase();
     const explicitPortrait = materializeSeqPortrait(
-      override?.portrait || override?.lineupPortrait || override?.image || null,
+      curatedPortrait || (!differentActor && identity?.portrait) || null,
       stage
     );
     const resolvedPortrait = resolveSeqBossPortrait(effectiveCode, explicitPortrait);
+    identities.push({
+      stage, attributeId: rowId, enemyCode: effectiveCode, enemyNameEn, enemyNameRu, nameSource, portrait: resolvedPortrait,
+      automatic: identity ?? null,
+      review: [
+        ...(differentActor ? ['override-actor-differs'] : []),
+        ...(!identity ? ['missing-or-conflicting-pool'] : []),
+        ...(!enemyNameEn ? ['unknown-name'] : []),
+        ...(!resolvedPortrait || resolvedPortrait.includes('placeholder-boss') ? ['unknown-portrait'] : []),
+      ],
+    });
 
     stageEntries.push({
       stage,
@@ -500,7 +521,14 @@ function processSequentialData(rawDir, projectRoot) {
   const seqDataDir = path.join(seqDir, "data");
   fs.mkdirSync(seqDataDir, { recursive: true });
 
+  const regionalLevels = readJsonFile(path.join(rawDir, sequentialSource.levels))?.[0]?.Rows;
+  const roomCounts = buildSequentialRoomCounts(regionalLevels);
+  const alteredRounds = path.resolve(sourceFile) === path.resolve(rawDir, sequentialSource.stats)
+    ? buildAlteredRounds(regionalLevels?.yineng?.AllRoundInfos,
+        readJsonFile(path.join(rawDir, sequentialSource.pools))?.[0]?.Rows, rows, resolveIdentity) : undefined;
   const cachePayload = {
+    ...(roomCounts ? { roomCounts } : {}),
+    ...(alteredRounds ? { alteredRounds } : {}),
     meta: {
       generatedAt: new Date().toISOString(),
       sourceFile: path.basename(sourceFile),
@@ -531,6 +559,7 @@ function processSequentialData(rawDir, projectRoot) {
   const targetSourceCopy = path.join(seqDataDir, "DT_MonsterStaticData_Overseas.json");
 
   fs.writeFileSync(cacheFile, JSON.stringify(cachePayload, null, 2) + "\n", "utf8");
+  fs.writeFileSync(path.join(seqDataDir, 'seq-identities.json'), JSON.stringify(identities, null, 2));
   fs.writeFileSync(stageLimitFile, String(detectedCutoffStage), "utf8");
 
   if (path.resolve(sourceFile) !== path.resolve(targetSourceCopy)) {

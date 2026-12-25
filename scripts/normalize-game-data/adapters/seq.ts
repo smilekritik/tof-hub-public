@@ -118,13 +118,17 @@ export function normalizeSeqDataset(legacySourceDir: string): DatasetNormalizati
     matRuStages.push(matRu);
   }
 
+  const routes = { ...(rawData.roomCounts ? { roomCounts: rawData.roomCounts } : {}),
+    ...(Array.isArray(rawData.alteredRounds) ? { alteredRounds: rawData.alteredRounds } : {}) };
   const matEn = {
+    ...routes,
     meta: rawData.meta || {},
     rows: rawData.rows || {},
     stages: matEnStages,
   };
 
   const matRu = {
+    ...routes,
     meta: rawData.meta || {},
     rows: rawData.rows || {},
     stages: matRuStages,
@@ -133,6 +137,7 @@ export function normalizeSeqDataset(legacySourceDir: string): DatasetNormalizati
   return {
     datasetName: 'seq',
     core: {
+      ...routes,
       meta: rawData.meta || {},
       rows: rawData.rows || {},
       total: coreStages.length,

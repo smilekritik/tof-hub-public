@@ -4,6 +4,13 @@ import type { DatasetNormalizationResult } from "../types";
 import { sortById, deepClone, extractLocalizedStrings } from "../split-merge";
 import { correctKnownCarrierElements } from "../known-data-corrections";
 
+// Keep plain search text separate from the game's colored description.
+function coloredDescription(segments?: Array<{ t: string; s: string }>) {
+  const color = /^(red|green|blue|orange|purple)$/;
+  if (!segments?.some(seg => color.test(seg.t))) return {};
+  return { rich: segments.map(seg => color.test(seg.t) ? `<${seg.t}>${seg.s}</>` : seg.s).join("") };
+}
+
 export function normalizeMatricesDataset(legacySourceDir: string): DatasetNormalizationResult {
   const filePath = path.join(legacySourceDir, "info", "matrices", "data", "matrices.json");
   let rawData: any = { items: [] };
@@ -108,11 +115,13 @@ export function normalizeMatricesDataset(legacySourceDir: string): DatasetNormal
             starsEn.push({
               star: Number(st.star ?? 0),
               text: stTexts.en,
+              ...coloredDescription(st.segments_en),
               html: st.html_en || stTexts.en,
             });
             starsRu.push({
               star: Number(st.star ?? 0),
               text: stTexts.ru,
+              ...coloredDescription(st.segments_ru),
               html: st.html_ru || stTexts.ru,
             });
           }
@@ -131,6 +140,7 @@ export function normalizeMatricesDataset(legacySourceDir: string): DatasetNormal
           piece_count: Number(eff.piece_count || eff.pieces || 2),
           name: effNames.en,
           description: effDescs.en,
+          ...coloredDescription(eff.segments_en),
           stars: starsEn,
         });
 
@@ -138,6 +148,7 @@ export function normalizeMatricesDataset(legacySourceDir: string): DatasetNormal
           piece_count: Number(eff.piece_count || eff.pieces || 2),
           name: effNames.ru,
           description: effDescs.ru,
+          ...coloredDescription(eff.segments_ru),
           stars: starsRu,
         });
       }

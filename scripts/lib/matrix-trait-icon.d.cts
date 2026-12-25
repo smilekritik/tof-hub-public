@@ -10,5 +10,6 @@ export interface MatrixTraitIconCharacter {
 }
 
 export function createMatrixTraitIconResolver(
-  assets: readonly MatrixTraitIconAsset[]
+  assets: readonly MatrixTraitIconAsset[],
+  rawRoot?: string
 ): (character: MatrixTraitIconCharacter) => string | null;

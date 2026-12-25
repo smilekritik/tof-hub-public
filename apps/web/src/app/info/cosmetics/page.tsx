@@ -1,6 +1,6 @@
 import {generatePageMetadata, type SeoPageProps} from '@/lib/seo/server';
 import { resolveServerLocale } from '@/lib/i18n/server';
-import { loadServerCosmetics } from '@/lib/game-data-server';
+import { loadServerCosmetics, loadServerNewCosmeticKeys } from '@/lib/game-data-server';
 import {
   COSMETIC_CATEGORY_OPTIONS,
   CosmeticsCatalogView,
@@ -37,6 +37,7 @@ export default async function CosmeticsPage({
   return (
     <CosmeticsCatalogView
       initialData={initialData}
+      newKeys={await loadServerNewCosmeticKeys(initialData)}
       initialLocale={locale}
       initialCategory={category as any}
       initialSearchQuery={first(params.search) || first(params.q) || ''}

@@ -1,0 +1,731 @@
+{
+  "Team8P_01_D_II": {
+    "bossIds": [
+      "Boss_hum_014_world_8P_KN"
+    ],
+    "guide": 1,
+    "steps": [
+      {
+        "action": {
+          "en": "Pair light with dark for 6s. Leave space between pairs or both players take repeated damage.",
+          "ru": "На 6 с встаньте парами «свет + тьма». Держитесь подальше от соседних пар, иначе будете терять здоровье.",
+          "de": "Licht und Dunkel 6 s paaren, Abstand zu anderen Paaren halten.",
+          "es": "Luz y oscuridad en parejas durante 6 s. Separad las parejas.",
+          "fr": "Formez des duos lumière et ténèbres pendant 6 s. Écartez les duos.",
+          "id": "Pasangkan terang dan gelap selama 6 dtk. Jaga jarak antarpasangan.",
+          "ja": "光と闇でペアを組み、6秒間ほかのペアから離れる。",
+          "ko": "빛과 어둠이 한 쌍으로 6초간 붙고 다른 쌍과 거리를 둡니다.",
+          "pt": "Juntem luz e trevas em duplas por 6 s. Separem as duplas.",
+          "th": "จับคู่แสงกับความมืด 6 วินาที แต่ละคู่ยืนห่างกัน",
+          "zh-CN": "光暗两人一组，保持6秒，各组分开。"
+        }
+      }
+    ]
+  },
+  "Team8P_02_D_II": {
+    "bossIds": [
+      "Boss_hum_019_8P_KN"
+    ],
+    "steps": [
+      {
+        "key": "Team8p_buffdes22",
+        "digest": "d9314214f50c39b5",
+        "action": {
+          "en": "Defeat the second boss within 30 s.",
+          "ru": "Добейте второго босса за 30 с.",
+          "de": "Zweiten Boss in 30 Sek. besiegen.",
+          "es": "Derrota al segundo jefe en 30 s.",
+          "fr": "Battez le second boss en 30 s.",
+          "id": "Kalahkan bos kedua dalam 30 dtk.",
+          "ja": "30秒以内にもう一方を倒す。",
+          "ko": "30초 내에 두 번째 보스 처치.",
+          "pt": "Derrote o segundo chefe em 30 s.",
+          "th": "กำจัดบอสตัวที่สองภายใน 30 วินาที",
+          "zh-CN": "30秒内击败另一名首领。"
+        }
+      }
+    ],
+    "guide": 2
+  },
+  "Team8P_03_D_II": {
+    "bossIds": [
+      "Boss_hum_029_8p_1_KN",
+      "Boss_hum_029_8p_2_KN"
+    ],
+    "steps": [
+      {
+        "key": "Team8p_buffdes32",
+        "digest": "25ffc502e8a2ee5d",
+        "action": {
+          "en": "Defeat the second boss within 30 s.",
+          "ru": "Добейте второго босса за 30 с.",
+          "de": "Zweiten Boss in 30 Sek. besiegen.",
+          "es": "Derrota al segundo jefe en 30 s.",
+          "fr": "Battez le second boss en 30 s.",
+          "id": "Kalahkan bos kedua dalam 30 dtk.",
+          "ja": "30秒以内にもう一方を倒す。",
+          "ko": "30초 내에 두 번째 보스 처치.",
+          "pt": "Derrote o segundo chefe em 30 s.",
+          "th": "กำจัดบอสตัวที่สองภายใน 30 วินาที",
+          "zh-CN": "30秒内击败另一名首领。"
+        }
+      }
+    ],
+    "guide": 3
+  },
+  "Team8P_04_D_II": {
+    "bossIds": [
+      "Boss_hum_030_8P"
+    ],
+    "guide": 4,
+    "steps": [
+      {
+        "action": {
+          "en": "Cover all four lit pads to raise the lift and escape the electrified floor.",
+          "ru": "Займите все четыре светящиеся плиты, чтобы поднять платформу над наэлектризованным полом.",
+          "de": "Alle vier Leuchtfelder besetzen und mit dem Lift dem Strom entkommen.",
+          "es": "Ocupad las cuatro placas iluminadas para elevar la plataforma.",
+          "fr": "Occupez les quatre dalles éclairées pour lever la plateforme.",
+          "id": "Injak keempat panel bercahaya untuk menaikkan lift.",
+          "ja": "光る床を4か所踏み、リフトを上げて電流を避ける。",
+          "ko": "빛나는 발판 네 곳을 밟아 승강기를 올립니다.",
+          "pt": "Ocupem as quatro placas acesas para elevar a plataforma.",
+          "th": "เหยียบพื้นเรืองแสงทั้งสี่จุดเพื่อยกลิฟต์หนีกระแสไฟ",
+          "zh-CN": "踩齐四块发光地板，升起平台避开电流。"
+        }
+      },
+      {
+        "action": {
+          "en": "Dodge during overload. At five stacks the target explodes.",
+          "ru": "Во время перегрузки уклоняйтесь от ударов. На пятом заряде цель взрывается.",
+          "de": "Bei Überlastung ausweichen. Fünf Stapel lösen eine Explosion aus.",
+          "es": "Esquivad durante la sobrecarga. Cinco cargas provocan una explosión.",
+          "fr": "Esquivez en surcharge. Cinq cumuls déclenchent une explosion.",
+          "id": "Hindari serangan saat beban berlebih. Lima tumpukan memicu ledakan.",
+          "ja": "過負荷中は回避を優先。5スタックで爆発。",
+          "ko": "과부하 중 회피합니다. 5중첩 시 폭발합니다.",
+          "pt": "Esquivem na sobrecarga. Cinco acúmulos causam uma explosão.",
+          "th": "หลบการโจมตีช่วงโอเวอร์โหลด ครบ 5 ชั้นจะระเบิด",
+          "zh-CN": "过载时闪避，叠满5层会爆炸。"
+        }
+      }
+    ]
+  },
+  "Team8P_05_D_II": {
+    "bossIds": [
+      "boss_hum_045_Team8P_II"
+    ],
+    "steps": [
+      {
+        "key": "ED6DC5034252BEFE9560ADA2667B052A",
+        "digest": "0c3ffc83d9c515dd",
+        "action": {
+          "en": "Prioritize shields for the tank.",
+          "ru": "В первую очередь давайте танку щиты.",
+          "de": "Schilde zuerst auf den Tank.",
+          "es": "Prioriza los escudos para el tanque.",
+          "fr": "Protégez le tank avec des boucliers en priorité.",
+          "id": "Utamakan perisai untuk tank.",
+          "ja": "タンクのシールドを優先。",
+          "ko": "탱커 보호막 우선.",
+          "pt": "Priorize escudos para o tanque.",
+          "th": "ให้โล่แก่แทงค์ก่อน",
+          "zh-CN": "优先给坦克加盾。"
+        }
+      }
+    ],
+    "guide": 5
+  },
+  "Team8P_06_D_II": {
+    "bossIds": [
+      "Boss_hum_057_8"
+    ],
+    "steps": [
+      {
+        "key": "6AFCE42242187C424FBD0DB490C6D47F",
+        "digest": "7a38999e447bce28",
+        "action": {
+          "en": "Delay 3.5 sec · Radius 2.5 m",
+          "ru": "Задержка 3,5 с · Радиус 2,5 м",
+          "de": "Verzögerung 3,5 Sek. · Radius 2,5 m",
+          "es": "Retraso 3,5 s · Radio 2,5 m",
+          "fr": "Délai 3,5 s · Rayon 2,5 m",
+          "id": "Jeda 3,5 dtk · Radius 2,5 m",
+          "ja": "遅延 3.5 秒 · 半径 2.5 m",
+          "ko": "지연 3.5초 · 반경 2.5m",
+          "pt": "Atraso 3,5 s · Raio 2,5 m",
+          "th": "หน่วง 3.5 วิ · รัศมี 2.5 ม.",
+          "zh-CN": "延迟 3.5秒 · 半径 2.5米"
+        }
+      }
+    ],
+    "guide": 6
+  },
+  "Team8P_07_D_II": {
+    "bossIds": [
+      "boss_hum_055_Team8P"
+    ],
+    "steps": [
+      {
+        "key": "49893021412EE8862A3FB9B74693A475",
+        "digest": "96048661dc8cfeb2",
+        "action": {
+          "en": "Mark 15 sec",
+          "ru": "Метка 15 с",
+          "de": "Markierung 15 Sek.",
+          "es": "Marca 15 s",
+          "fr": "Marque 15 s",
+          "id": "Tanda 15 dtk",
+          "ja": "マーク 15 秒",
+          "ko": "표식 15초",
+          "pt": "Marca 15 s",
+          "th": "เครื่องหมาย 15 วิ",
+          "zh-CN": "标记 15秒"
+        }
+      }
+    ],
+    "guide": 7
+  },
+  "Team8P_08_D_II": {
+    "bossIds": [
+      "boss_hum_064_Team8P"
+    ],
+    "steps": [
+      {
+        "key": "AD28C47F4CE3FCA8303849911CECB149",
+        "digest": "fe8443bed3f96b57",
+        "action": {
+          "en": "Cooldown 29 sec",
+          "ru": "Перезарядка 29 с",
+          "de": "Abklingzeit 29 Sek.",
+          "es": "Recarga 29 s",
+          "fr": "Recharge 29 s",
+          "id": "Waktu tunggu 29 dtk",
+          "ja": "クールタイム 29 秒",
+          "ko": "재사용 대기시간 29초",
+          "pt": "Recarga 29 s",
+          "th": "คูลดาวน์ 29 วิ",
+          "zh-CN": "冷却 29秒"
+        }
+      }
+    ],
+    "guide": 8
+  },
+  "Team8P_09_D_II": {
+    "bossIds": [
+      "boss_hum_061_Team8P"
+    ],
+    "steps": [
+      {
+        "key": "C4005F1D45D93DA41520ED9A2DF36AA7",
+        "digest": "7d0e35274e36c00e",
+        "action": {
+          "en": "Warning 2.5 sec · Radius 14 m",
+          "ru": "Предупреждение 2,5 с · Радиус 14 м",
+          "de": "Warnung 2,5 Sek. · Radius 14 m",
+          "es": "Aviso 2,5 s · Radio 14 m",
+          "fr": "Alerte 2,5 s · Rayon 14 m",
+          "id": "Peringatan 2,5 dtk · Radius 14 m",
+          "ja": "予告 2.5 秒 · 半径 14 m",
+          "ko": "경고 2.5초 · 반경 14m",
+          "pt": "Aviso 2,5 s · Raio 14 m",
+          "th": "เตือน 2.5 วิ · รัศมี 14 ม.",
+          "zh-CN": "预警 2.5秒 · 半径 14米"
+        }
+      }
+    ],
+    "guide": 9
+  },
+  "Team8P_10_D_II": {
+    "bossIds": [
+      "boss_hum_067_Team8P"
+    ],
+    "steps": [
+      {
+        "key": "C5BF31344DF88241F0ECEA988414939A",
+        "digest": "dcbbcde0831c269c"
+      },
+      {
+        "key": "DCB11F59424A95EB7C68018ECBCB4715",
+        "digest": "355d61d5be506c24"
+      },
+      {
+        "key": "DDBEB9094ADF873A775E118C8334F921",
+        "digest": "244480ef71f804cb"
+      }
+    ],
+    "guide": 10
+  },
+  "Team8P_11_D_II": {
+    "bossIds": [
+      "boss_hum_075_Team8P"
+    ],
+    "steps": [
+      {
+        "key": "D140C7454BA6B75B198F6E938C941249",
+        "digest": "8c7441fccc6e10f3",
+        "action": {
+          "en": "Gold module · 15 hits",
+          "ru": "Золотой модуль · 15 ударов",
+          "de": "Goldmodul · 15 Treffer",
+          "es": "Módulo dorado · 15 golpes",
+          "fr": "Module doré · 15 coups",
+          "id": "Modul emas · 15 hit",
+          "ja": "金色のモジュール · 15回攻撃",
+          "ko": "황금 모듈 · 15회 타격",
+          "pt": "Módulo dourado · 15 golpes",
+          "th": "โมดูลทอง · โจมตี 15 ครั้ง",
+          "zh-CN": "金色模块 · 命中15次"
+        },
+        "risk": "lethal"
+      }
+    ],
+    "guide": 11
+  },
+  "Team8P_12_D_II": {
+    "bossIds": [
+      "boss_hum_074_Team8P"
+    ],
+    "steps": [
+      {
+        "key": "9D977A0A4555AB19E83A8BAABFA9C49D",
+        "digest": "fb896290a383f786",
+        "action": {
+          "en": "4 beacons in 40 s",
+          "ru": "4 маяка за 40 с",
+          "de": "4 Signale in 40 Sek.",
+          "es": "4 balizas en 40 s",
+          "fr": "4 balises en 40 s",
+          "id": "4 suar dalam 40 dtk",
+          "ja": "40秒以内にビーコン4個",
+          "ko": "40초 안에 비콘 4개",
+          "pt": "4 sinalizadores em 40 s",
+          "th": "บีคอน 4 จุดใน 40 วินาที",
+          "zh-CN": "40秒内激活4个信标"
+        }
+      },
+      {
+        "key": "7B5905094D43EC7FEF19F18BF97B379D",
+        "digest": "5446482707825d81",
+        "action": {
+          "en": "One real flower out of five · 40 s",
+          "ru": "Из пяти цветков настоящий один · 40 с",
+          "de": "Eine echte Blume von fünf · 40 Sek.",
+          "es": "Una flor real de cinco · 40 s",
+          "fr": "Une vraie fleur sur cinq · 40 s",
+          "id": "1 bunga asli dari 5 · 40 dtk",
+          "ja": "5つの花のうち本物は1つ · 40秒",
+          "ko": "꽃 5개 중 진짜는 1개 · 40초",
+          "pt": "Uma flor real entre cinco · 40 s",
+          "th": "ดอกไม้จริง 1 จาก 5 ดอก · 40 วินาที",
+          "zh-CN": "五朵花中只有一朵是真的 · 40秒"
+        }
+      }
+    ],
+    "guide": 12
+  },
+  "Team8P_13_D_II": {
+    "bossIds": [
+      "boss_hum_079_team8p"
+    ],
+    "steps": [
+      {
+        "key": "984047994C2B03482FDEFAB0EC5AB536",
+        "digest": "3c38d17ffe97bf4c",
+        "action": {
+          "en": "Red joins when White drops below 87% HP.",
+          "ru": "Красный вступает в бой, когда у белого остаётся меньше 87% HP.",
+          "de": "Rot greift ein, wenn Weiß unter 87 % LP fällt.",
+          "es": "Rojo entra cuando Blanco baja del 87 % de PS.",
+          "fr": "Rouge arrive quand Blanc passe sous 87 % de PV.",
+          "id": "Merah masuk saat HP Putih di bawah 87%.",
+          "ja": "白のHPが87%を切ると赤が参戦。",
+          "ko": "흰색 HP 87% 미만 시 빨간색 참전.",
+          "pt": "Vermelho entra quando Branco fica abaixo de 87% de vida.",
+          "th": "สีแดงเข้าร่วมเมื่อ HP สีขาวต่ำกว่า 87%",
+          "zh-CN": "白色机甲生命低于87%时红色机甲参战。"
+        }
+      }
+    ],
+    "guide": 13
+  },
+  "Team8P_14_D_II": {
+    "bossIds": [
+      "Boss_hum_73_Team8P_II"
+    ],
+    "steps": [
+      {
+        "key": "1C6DBFBA45FE7A40EF094BA1371E6F84",
+        "digest": "d4e0af328f55440e",
+        "action": {
+          "en": "Time limit 20 sec",
+          "ru": "Время на выполнение 20 с",
+          "de": "Zeitlimit 20 Sek.",
+          "es": "Límite 20 s",
+          "fr": "Temps imparti 20 s",
+          "id": "Batas waktu 20 dtk",
+          "ja": "制限時間 20 秒",
+          "ko": "제한 시간 20초",
+          "pt": "Tempo limite 20 s",
+          "th": "เวลาจำกัด 20 วิ",
+          "zh-CN": "时限 20秒"
+        }
+      }
+    ],
+    "guide": 14
+  },
+  "Team8P_15_D_II": {
+    "bossIds": [
+      "Boss_hum_078_Team8P_II"
+    ],
+    "steps": [
+      {
+        "key": "7EFF930F4AB6BABACBE0EDB705AC9E7D",
+        "digest": "ae8f8284c50eab2c",
+        "action": {
+          "en": "Slash warning 3.5 sec",
+          "ru": "Предупреждение об ударе 3,5 с",
+          "de": "Hiebwarnung 3,5 Sek.",
+          "es": "Aviso de corte 3,5 s",
+          "fr": "Alerte de frappe 3,5 s",
+          "id": "Peringatan tebasan 3,5 dtk",
+          "ja": "斬撃予告 3.5 秒",
+          "ko": "참격 경고 3.5초",
+          "pt": "Aviso de corte 3,5 s",
+          "th": "เตือนการฟัน 3.5 วิ",
+          "zh-CN": "斩击预警 3.5秒"
+        }
+      }
+    ],
+    "guide": 15
+  },
+  "Team8P_16_D_II": {
+    "bossIds": [
+      "boss_hum_082_team8P_II"
+    ],
+    "steps": [
+      {
+        "key": "3B2277674F4755131B42AC89547668AD",
+        "digest": "16400681e207ee17",
+        "action": {
+          "en": "Interval 20 sec",
+          "ru": "Интервал 20 с",
+          "de": "Intervall 20 Sek.",
+          "es": "Intervalo 20 s",
+          "fr": "Intervalle 20 s",
+          "id": "Interval 20 dtk",
+          "ja": "間隔 20 秒",
+          "ko": "간격 20초",
+          "pt": "Intervalo 20 s",
+          "th": "ช่วงเวลา 20 วิ",
+          "zh-CN": "间隔 20秒"
+        }
+      }
+    ],
+    "guide": 16
+  },
+  "Team8P_17_D_II": {
+    "bossIds": [
+      "boss_hum_084_team8P_II"
+    ],
+    "steps": [
+      {
+        "key": "CD2108DF4B1C3888FD46E39EDD31795C",
+        "digest": "2c8bc7b3142135e1",
+        "action": {
+          "en": "Hits 5 · Battery life 12 sec",
+          "ru": "Удары 5 · Время работы батареи 12 с",
+          "de": "Treffer 5 · Batteriedauer 12 Sek.",
+          "es": "Golpes 5 · Duración de la batería 12 s",
+          "fr": "Coups 5 · Autonomie 12 s",
+          "id": "Hit 5 · Daya tahan baterai 12 dtk",
+          "ja": "ヒット数 5 · 電池の持続時間 12 秒",
+          "ko": "타격 수 5 · 배터리 지속 시간 12초",
+          "pt": "Golpes 5 · Duração da bateria 12 s",
+          "th": "จำนวนครั้ง 5 · อายุแบตเตอรี่ 12 วิ",
+          "zh-CN": "命中次数 5 · 电池持续时间 12秒"
+        }
+      }
+    ],
+    "guide": 17
+  },
+  "Team8P_18_D_II": {
+    "bossIds": [
+      "Boss_hum_083_Team8P_II"
+    ],
+    "steps": [
+      {
+        "key": "C92D310B4BF7FEF7EC605D8DD9860AC1",
+        "digest": "bb50109c19f49dfa",
+        "action": {
+          "en": "Vulnerability 15 sec",
+          "ru": "Уязвимость 15 с",
+          "de": "Verwundbarkeit 15 Sek.",
+          "es": "Vulnerabilidad 15 s",
+          "fr": "Vulnérabilité 15 s",
+          "id": "Kerentanan 15 dtk",
+          "ja": "弱体化 15 秒",
+          "ko": "취약 15초",
+          "pt": "Vulnerabilidade 15 s",
+          "th": "อ่อนแอ 15 วิ",
+          "zh-CN": "易伤 15秒"
+        }
+      },
+      {
+        "key": "9E7CDC064509DF65365D0085962DB17F",
+        "digest": "d8981014fb61b192",
+        "action": {
+          "en": "Warning 6 sec · Interval 55 sec",
+          "ru": "Предупреждение 6 с · Интервал 55 с",
+          "de": "Warnung 6 Sek. · Intervall 55 Sek.",
+          "es": "Aviso 6 s · Intervalo 55 s",
+          "fr": "Alerte 6 s · Intervalle 55 s",
+          "id": "Peringatan 6 dtk · Interval 55 dtk",
+          "ja": "予告 6 秒 · 間隔 55 秒",
+          "ko": "경고 6초 · 간격 55초",
+          "pt": "Aviso 6 s · Intervalo 55 s",
+          "th": "เตือน 6 วิ · ช่วงเวลา 55 วิ",
+          "zh-CN": "预警 6秒 · 间隔 55秒"
+        },
+        "risk": "lethal"
+      },
+      {
+        "key": "87E74B4745F2B0E8ED22098078E0FF9B",
+        "digest": "b3331b7567c42ef0",
+        "action": {
+          "en": "Time limit 20 sec",
+          "ru": "Время на выполнение 20 с",
+          "de": "Zeitlimit 20 Sek.",
+          "es": "Límite 20 s",
+          "fr": "Temps imparti 20 s",
+          "id": "Batas waktu 20 dtk",
+          "ja": "制限時間 20 秒",
+          "ko": "제한 시간 20초",
+          "pt": "Tempo limite 20 s",
+          "th": "เวลาจำกัด 20 วิ",
+          "zh-CN": "时限 20秒"
+        }
+      },
+      {
+        "key": "8C33E79C4994F99CD351A6BDAEE4721B",
+        "digest": "935b28479a8fae21",
+        "action": {
+          "en": "Virus hits disable turrets for 40 s.",
+          "ru": "Вирус отключает турель на 40 с.",
+          "de": "Virus deaktiviert Türme für 40 Sek.",
+          "es": "El virus desactiva las torretas durante 40 s.",
+          "fr": "Le virus neutralise les tourelles pendant 40 s.",
+          "id": "Virus mematikan menara selama 40 dtk.",
+          "ja": "ウイルスで砲台を40秒間停止。",
+          "ko": "바이러스로 포탑을 40초간 정지.",
+          "pt": "O vírus desativa as torres por 40 s.",
+          "th": "ไวรัสปิดป้อมปืนนาน 40 วินาที",
+          "zh-CN": "病毒命中炮台后使其瘫痪40秒。"
+        }
+      }
+    ],
+    "guide": 18
+  },
+  "Team8P_19_D_II": {
+    "bossIds": [
+      "Boss_hum_086_Team8P_II"
+    ],
+    "steps": [
+      {
+        "key": "BD8606D749D0084E78488D9FB30A1541",
+        "digest": "d9be6e7a315138f5",
+        "action": {
+          "en": "Interval 1 sec · Delay 1.5 sec · Radius 3 m",
+          "ru": "Интервал 1 с · Задержка 1,5 с · Радиус 3 м",
+          "de": "Intervall 1 Sek. · Verzögerung 1,5 Sek. · Radius 3 m",
+          "es": "Intervalo 1 s · Retraso 1,5 s · Radio 3 m",
+          "fr": "Intervalle 1 s · Délai 1,5 s · Rayon 3 m",
+          "id": "Interval 1 dtk · Jeda 1,5 dtk · Radius 3 m",
+          "ja": "間隔 1 秒 · 遅延 1.5 秒 · 半径 3 m",
+          "ko": "간격 1초 · 지연 1.5초 · 반경 3m",
+          "pt": "Intervalo 1 s · Atraso 1,5 s · Raio 3 m",
+          "th": "ช่วงเวลา 1 วิ · หน่วง 1.5 วิ · รัศมี 3 ม.",
+          "zh-CN": "间隔 1秒 · 延迟 1.5秒 · 半径 3米"
+        }
+      }
+    ],
+    "guide": 19
+  },
+  "Team8P_20_D_II": {
+    "bossIds": [
+      "Boss_hum_088_Team8P_II"
+    ],
+    "steps": [
+      {
+        "key": "A000BDC24BF876085CFA069F46C8BA5C",
+        "digest": "f81000b7957cde71",
+        "action": {
+          "en": "Stack cap 25",
+          "ru": "Предел зарядов 25",
+          "de": "Max. Stapel 25",
+          "es": "Máx. acumulaciones 25",
+          "fr": "Cumul max. 25",
+          "id": "Tumpukan maks. 25",
+          "ja": "最大スタック 25",
+          "ko": "최대 중첩 25",
+          "pt": "Acúmulos máx. 25",
+          "th": "จำนวนสแต็กสูงสุด 25",
+          "zh-CN": "叠加上限 25"
+        }
+      },
+      {
+        "key": "D3C076A9499672A0151E9C9C8D8850DA",
+        "digest": "8757c31cb01847ba",
+        "action": {
+          "en": "Interval 2 sec · Delay 1 sec",
+          "ru": "Интервал 2 с · Задержка 1 с",
+          "de": "Intervall 2 Sek. · Verzögerung 1 Sek.",
+          "es": "Intervalo 2 s · Retraso 1 s",
+          "fr": "Intervalle 2 s · Délai 1 s",
+          "id": "Interval 2 dtk · Jeda 1 dtk",
+          "ja": "間隔 2 秒 · 遅延 1 秒",
+          "ko": "간격 2초 · 지연 1초",
+          "pt": "Intervalo 2 s · Atraso 1 s",
+          "th": "ช่วงเวลา 2 วิ · หน่วง 1 วิ",
+          "zh-CN": "间隔 2秒 · 延迟 1秒"
+        }
+      }
+    ],
+    "guide": 20
+  },
+  "Team8P_21_D_II": {
+    "bossIds": [
+      "boss_hum_090_Team8p_II"
+    ],
+    "steps": [
+      {
+        "key": "D749E0F546C98D4CA05CE99EF1D22BCD",
+        "digest": "b3e35769dc95c520",
+        "action": {
+          "en": "Delay 3 sec",
+          "ru": "Задержка 3 с",
+          "de": "Verzögerung 3 Sek.",
+          "es": "Retraso 3 s",
+          "fr": "Délai 3 s",
+          "id": "Jeda 3 dtk",
+          "ja": "遅延 3 秒",
+          "ko": "지연 3초",
+          "pt": "Atraso 3 s",
+          "th": "หน่วง 3 วิ",
+          "zh-CN": "延迟 3秒"
+        }
+      },
+      {
+        "key": "B047449E4B0D26465B0F76910D88D0E1",
+        "digest": "b832e8febc095fe7",
+        "action": {
+          "en": "Split damage after 6 sec",
+          "ru": "Разделите урон через 6 с",
+          "de": "Schaden teilen nach 6 Sek.",
+          "es": "Compartir daño tras 6 s",
+          "fr": "Partager les dégâts après 6 s",
+          "id": "Bagi kerusakan setelah 6 dtk",
+          "ja": "頭割りまで 6 秒",
+          "ko": "피해 분담까지 6초",
+          "pt": "Divida o dano após 6 s",
+          "th": "แบ่งความเสียหายหลัง 6 วิ",
+          "zh-CN": "分摊倒计时 6秒"
+        }
+      }
+    ],
+    "guide": 21
+  },
+  "Team8P_22_D_II": {
+    "bossIds": [
+      "Boss_hum_089_Team8P_II"
+    ],
+    "guide": 22,
+    "steps": [
+      {
+        "key": "BA82E68D4E2DC9891F89EA8C9C0E7D5B",
+        "digest": "11bdc18d1abc0547",
+        "action": {
+          "en": "Usually targets the tank.",
+          "ru": "Обычно выбирает танка.",
+          "de": "Ziel ist meist der Tank.",
+          "es": "Suele apuntar al tanque.",
+          "fr": "Cible généralement le tank.",
+          "id": "Biasanya mengincar tank.",
+          "ja": "主にタンクを狙う。",
+          "ko": "주로 탱커를 노립니다.",
+          "pt": "Geralmente mira no tanque.",
+          "th": "มักเล็งแทงค์",
+          "zh-CN": "通常优先锁定坦克。"
+        },
+        "risk": "lethal"
+      },
+      {
+        "key": "3BB0A222477A412E392758A53C6BE434",
+        "digest": "27b3061b6deb878f",
+        "action": {
+          "en": "Supports should check first. Match your moon to the zone or the boss heals.",
+          "ru": "В первую очередь проверьте метки поддержки. Займите зону своей луны, иначе босс вылечится.",
+          "de": "Unterstützer zuerst prüfen. Zur passenden Mondzone, sonst heilt der Boss.",
+          "es": "Los apoyos revisan primero su luna. Una zona incorrecta cura al jefe.",
+          "fr": "Les soutiens vérifient leur lune en premier. Une mauvaise zone soigne le boss.",
+          "id": "Pendukung periksa fase bulan lebih dulu. Zona yang salah memulihkan bos.",
+          "ja": "サポートは月相を優先確認。位置を間違えるとボスが回復。",
+          "ko": "지원가는 달 모양을 먼저 확인합니다. 잘못 서면 보스가 회복합니다.",
+          "pt": "Suportes conferem a lua primeiro. A zona errada cura o chefe.",
+          "th": "สายสนับสนุนดูข้างขึ้นข้างแรมก่อน ยืนผิดเขตบอสจะฟื้นเลือด",
+          "zh-CN": "辅助优先检查月相，站错区域会让首领回血。"
+        }
+      },
+      {
+        "key": "585BAFE4435D50D3A00302916D69AAFB",
+        "digest": "495763cf9976bbcc",
+        "action": {
+          "en": "Stars heal the boss on contact.",
+          "ru": "Касание звезды лечит босса.",
+          "de": "Sterne heilen den Boss bei Kontakt.",
+          "es": "Las estrellas curan al jefe al tocarlo.",
+          "fr": "Les étoiles soignent le boss au contact.",
+          "id": "Bintang memulihkan HP bos saat bersentuhan.",
+          "ja": "星に触れるとボスが回復。",
+          "ko": "별이 닿으면 보스가 회복합니다.",
+          "pt": "Estrelas curam o chefe ao tocá-lo.",
+          "th": "ดาวที่สัมผัสบอสจะฟื้นฟู HP ให้บอส",
+          "zh-CN": "星星接触首领会为其回血。"
+        }
+      },
+      {
+        "key": "1BF21B8348681E4E6FB98493A9EB6411",
+        "digest": "802c96ff83e70306",
+        "action": {
+          "en": "Split the hits. A second mark kills its bearer and a missed interception can wipe the raid.",
+          "ru": "Распределите удары. Вторая метка убивает игрока, пропущенный удар может уничтожить рейд.",
+          "de": "Treffer aufteilen. Zweite Marke tötet, verpasster Treffer gefährdet alle.",
+          "es": "Repartid los golpes. La segunda marca mata y un fallo puede acabar con todos.",
+          "fr": "Partagez les coups. La deuxième marque tue et un échec peut éliminer le groupe.",
+          "id": "Bagi serangan. Tanda kedua mematikan dan serangan yang lolos bisa membunuh seluruh tim.",
+          "ja": "攻撃を分担。印2層で即死、受け損ねると全滅の恐れ。",
+          "ko": "공격을 나눠 받습니다. 표식 2중첩은 즉사, 놓치면 전멸할 수 있습니다.",
+          "pt": "Dividam os golpes. A segunda marca mata e uma falha pode eliminar o grupo.",
+          "th": "แบ่งกันรับการโจมตี สองชั้นตายทันที หากพลาดอาจตายทั้งทีม",
+          "zh-CN": "分担攻击，第二层标记致死，漏接可能灭团。"
+        },
+        "risk": "wipe"
+      }
+    ]
+  },
+  "Team8P_23_D_II": {
+    "bossIds": [
+      "Boss_hum_091_Team8P_II"
+    ],
+    "steps": [
+      {
+        "key": "DCA6998C46DA4D79EA1215A528E361A7",
+        "digest": "0b67e163aa93599d"
+      },
+      {
+        "key": "0D9D08334778C7A04E1E59A31E852FF9",
+        "digest": "1f9013b8b52f074d"
+      }
+    ]
+  }
+}

@@ -64,11 +64,30 @@ test('MMO S4 floor buffs match the game screenshots',async({page})=>{
  await expect(page.locator('main')).toContainText('03.08');
 });
 
-test('Datamine hub includes Devourer as its last boss preview',async({page})=>{
-  await page.goto('/datamine/');
-  const chip=page.locator('a[title="Devourer"]').last();
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute('href',/\/datamine\/fce\/(?:#devourer|\?boss=devourer)$/);
-  await chip.click();
-  await expect(page.locator('main')).toContainText('Devourer');
-});
+for (const locale of ['en', 'ru'] as const) {
+  test(`Datamine hub previews the latest FCE boss and opens the selected boss: ${locale}`, async ({page, context, baseURL}) => {
+    test.setTimeout(90000);
+    const {standard} = JSON.parse(fs.readFileSync('apps/web/public/game-data/fce-cards.json', 'utf8')) as {
+      standard: Array<{slug: string; order: number; name: string; name_ru: string}>;
+    };
+    const ordered = standard.sort((a, b) => a.order - b.order);
+    const latest = ordered.at(-1)!;
+    const previous = ordered.at(-2)!;
+    const url = (slug: string) => `/datamine/fce/?boss=${slug}`;
+    await context.addCookies([{name: 'tof_locale', value: locale, url: baseURL!}]);
+    await page.goto('/datamine/');
+    const card = page.locator('[data-hub-card="fce"]');
+    const chip = card.locator('a[aria-current="true"]');
+    await expect(card.locator('[data-hub-count] strong')).toHaveText(String(ordered.length));
+    await expect(chip).toHaveAttribute('href', url(latest.slug));
+    await expect(chip).toHaveAttribute('title', locale === 'ru' ? latest.name_ru : latest.name);
+    await chip.scrollIntoViewIfNeeded();
+    await expect.poll(() => chip.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const previousChip = card.locator(`a[title][href="${url(previous.slug)}"]`);
+    await previousChip.click();
+    await expect(chip).toHaveAttribute('href', url(previous.slug));
+    await expect(page).toHaveURL(/\/datamine\/$/);
+    await card.getByRole('heading').getByRole('link').click();
+    await expect(page.locator('#bosses button[aria-pressed="true"]')).toHaveAttribute('title', locale === 'ru' ? previous.name_ru : previous.name, {timeout: 45000});
+  });
+}

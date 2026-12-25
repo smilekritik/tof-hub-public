@@ -13,30 +13,38 @@ export interface ChangelogRelease {
   date: string;
   client: string;
   clientRu: string;
-  summary: {en: string; ru: string};
+  summary?: {en: string; ru: string};
   changes: ChangelogChange[];
 }
 
-// Add new entries at the top. Dates: DD.MM.YYYY; version: unique entry ID.
+// Historical editorial releases. Add new public notes in published-notes/ instead.
 // Sections: Live Capture, Tools, Ranking, Titan Calculator, Info, Datamine,
 // Raids, OOW, Bygone, Sequential, FCE, Items, Multype, Hub & Site, Site.
 // Keep copy about visible changes; internal implementation belongs in docs.
 export const CHANGELOG_DATA: ChangelogRelease[] = [
   {
+    version: '6.6.1', date: '23.12.2026', client: 'Korea Dev 2', clientRu: 'Корея Dev 2',
+    changes: [
+      {section: 'Info', href: '/info/simulacra/?server=gacha&char=nemesisbs', tag: 'DATA', text: {en: 'Updated Thorned Canopy, Nemesis - Dawnshade’s traits and the Resilient Heart set.', ru: 'Обновлены «Колючий полог», черты Немезиды и комплект «Стойкое сердце».'}},
+      {section: 'FCE', href: '/datamine/fce/?mode=standard&boss=boss-hum-055', tag: 'DATA', text: {en: 'Darkness: Taotie — portrait and four mechanics.', ru: 'Тьма: Таоте — портрет и четыре механики.'}},
+      {section: 'Sequential', href: '/datamine/seq/#effective', tag: 'DATA', text: {en: 'Added portraits and names for Baggis (36) and Abyssant: Nakya (37).', ru: 'Добавлены портреты и имена Бэггиса (36) и Накии (37).'}},
+      {section: 'Raids', href: '/datamine/raids/', tag: 'DATA', text: {en: 'Five combat tips for Brain in a Vat.', ru: 'Пять подсказок для боя с боссом «Мозг в колбе».'}},
+      {section: 'Info', href: '/info/arts/', tag: 'DATA', text: {en: 'Event backgrounds from 6.4, 6.5 and 6.6.', ru: 'Фоны событий из версий 6.4, 6.5 и 6.6.'}},
+    ],
+  },
+  {
     version: 'build-snapshot-import-20261211', label: {en: 'Build imports', ru: 'Импорт билдов'},
     date: '11.12.2026', client: 'Tools', clientRu: 'Инструменты',
-    summary: {en: 'Build cards save while capture continues running.', ru: 'Карточки билдов сохраняются при работающем сборщике.'},
     changes: [
-      {section: 'Tools', href: '/tools/build/', tag: 'FIX', text: {en: 'Fixed saving build files exported during capture. Existing files can be imported again to recover missing cards without another scan.', ru: 'Исправлено сохранение билдов, экспортированных во время сбора. Уже полученный файл можно импортировать повторно, чтобы восстановить пропущенную карточку без нового скана.'}},
+      {section: 'Tools', href: '/tools/build/', tag: 'FIX', text: {en: 'Builds exported during capture can be imported again without a new scan.', ru: 'Билды, сохранённые во время сбора данных, можно импортировать без повторного скана.'}},
     ],
   },
   {
     version: 'capture-2.3.1', label: {en: 'Live Capture 2.3.1', ru: 'Live Capture 2.3.1'},
     date: '09.12.2026', client: 'Tools', clientRu: 'Инструменты',
-    summary: {en: 'Fixed Taiwan client detection and clarified import results.', ru: 'Исправлено определение тайваньского клиента и уточнены результаты импорта.'},
     changes: [
-      {section: 'Live Capture', href: '/tools/capture/', tag: 'FIX', text: {en: 'Added support for UTF-16 launcher configs and Taiwan Live installations without saved updater branch state. Taiwan Test remains separate.', ru: 'Добавлена поддержка конфигов лаунчера в UTF-16 и Taiwan Live без сохранённого состояния ветки обновления. Taiwan Test определяется отдельно.'}},
-      {section: 'Tools', href: '/tools/build/', tag: 'FIX', text: {en: 'Import results now distinguish gear saved to the ranking from files opened for viewing only, with a reason when nothing was saved.', ru: 'Результат импорта теперь различает сохранение гира в рейтинг и открытие файла только для просмотра, с причиной отказа сохранения.'}},
+      {section: 'Live Capture', href: '/tools/capture/', tag: 'FIX', text: {en: 'Fixed Taiwan Live detection in the launcher.', ru: 'Исправлено распознавание Taiwan Live в лаунчере.'}},
+      {section: 'Tools', href: '/tools/build/', tag: 'FIX', text: {en: 'Build imports explain why gear was not ranked.', ru: 'При импорте билда видно, почему экипировка не попала в рейтинг.'}},
     ],
   },
   {

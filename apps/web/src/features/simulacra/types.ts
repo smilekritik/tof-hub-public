@@ -103,6 +103,7 @@ export interface SimulacraStrings {
   noSkills: string;
   comboWordAttack: string;
   comboWordHold: string;
+  comboWordHoldAttack: string;
   comboWordJump: string;
   comboWordDodge: string;
   comboWordDodgeForward: string;

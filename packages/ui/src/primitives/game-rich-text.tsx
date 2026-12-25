@@ -119,12 +119,14 @@ export function formatGameRichText(
     result += plainMarkup(dropUnclosedPlain(normalized.slice(offset, match.index)), options);
     if (match[1]) {
       const content = match[2];
+      const color = /^(red|green|blue|orange|purple)$/i.test(match[1]) ? match[1].toLowerCase() : "";
+      const body = plainMarkup(content, options);
       result +=
         /^biaoti$/i.test(match[1])
-          ? `<strong>${plainMarkup(content, options)}</strong>`
+          ? `<strong>${body}</strong>`
           : /^LblRed14$/i.test(match[1]) || (/\d/.test(content) && /^[\s\d+\-.,/%()sсекx×]+$/i.test(content))
-          ? plainMarkup(content, options)
-          : `<span class="sim-keyword-hl">${plainMarkup(content, options)}</span>`;
+          ? color ? `<span data-game-color="${color}">${body}</span>` : body
+          : `<span class="sim-keyword-hl"${color ? ` data-game-color="${color}"` : ""}>${body}</span>`;
     } else if (match[3]) {
       result += safeHref(match[3])
         ? `<a href="${escapeHtml(match[3])}">${escapeHtml(match[4])}</a>`

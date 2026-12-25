@@ -1,0 +1,20 @@
+[
+  {
+    "character": "wrenna",
+    "weapon": "WeaponLottery_BN_1",
+    "matrix": "ArtifactLottery_BN_1",
+    "weaponId": "Wrenna_Thu",
+    "suit": "suit_SSR71",
+    "openingDay": "2026-10-20",
+    "end": "2026-11-23T21:00:00Z"
+  },
+  {
+    "character": "harly",
+    "weapon": "WeaponLottery_PYT_1",
+    "matrix": "ArtifactLottery_PYT_1",
+    "weaponId": "Painter_Fire",
+    "suit": "suit_SSR72",
+    "openingDay": "2026-11-24",
+    "end": "2027-01-04T21:00:00Z"
+  }
+]

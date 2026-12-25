@@ -308,18 +308,18 @@ export const MatrixDetailModal: React.FC<MatrixDetailModalProps> = ({
                 const effectTitle = strings.pieceSet.replace("{count}", String(pieceCount));
 
                 // Find effect text for current selected star
-                let effectText = isRu
+                let effectText = effect.rich || (isRu
                   ? effect.desc_ru || effect.text_ru || effect.desc || effect.name_ru || ""
-                  : effect.desc_en || effect.text_en || effect.desc || effect.name_en || "";
+                  : effect.desc_en || effect.text_en || effect.desc || effect.name_en || "");
 
                 if (Array.isArray(effect.stars) && effect.stars.length > 0) {
                   const starObj =
                     effect.stars.find((s) => s.star === selectedStar) ||
                     effect.stars[effect.stars.length - 1];
                   if (starObj) {
-                    effectText = isRu
+                    effectText = starObj.rich || (isRu
                       ? starObj.text_ru || starObj.html_ru || starObj.text || effectText
-                      : starObj.text_en || starObj.html_en || starObj.text || effectText;
+                      : starObj.text_en || starObj.html_en || starObj.text || effectText);
                   }
                 }
 

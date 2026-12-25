@@ -1,4 +1,5 @@
-import {Inject,Injectable,Optional} from '@nestjs/common';
+import {rankingResultKey} from './result-version';
+import {Inject,Injectable,Logger,Optional} from '@nestjs/common';
 import type {PrismaClient} from '@prisma/client';
 import {randomUUID} from 'node:crypto';
 import {readFile,statfs} from 'node:fs/promises';
@@ -6,13 +7,19 @@ import {PRISMA} from '../../database/database.module';
 import {LocalRankingReadService} from '../projection/local-ranking-read.service';
 import {projectionInteger} from '../projection/projection-config';
 import type {RankingQuery} from '../ranking.service';
-import {computeVersionKey} from './compute-contract';
 import {RankingComputeClient} from './ranking-compute-client';
 
 type Target=RankingQuery&{board?:'players'|'gear'};
-type State={revision:string|null;completed_revision:string|null;cursor:number;last_daily:string|null};
+type State={revision:string|null;completed_revision:string|null;cursor:number;last_daily:string|null;retry_indices:number[];pass_day:string|null};
 @Injectable()
 export class DistributedWarmupService {
+  private readonly logger=new Logger(DistributedWarmupService.name);
+  private nextWarning=0;
+  private warn(message:string) {
+    if(Date.now()<this.nextWarning)return;
+    this.nextWarning=Date.now()+300_000;
+    this.logger.warn(message);
+  }
   private timer:NodeJS.Timeout|null=null;
   private busy=false;
   private stopped=false;
@@ -21,7 +28,7 @@ export class DistributedWarmupService {
   private readonly lease=randomUUID();
   private readonly consumer=process.env.PROJECTION_CONSUMER_ID;
   private readonly batch=projectionInteger(process.env,'RANKING_WARMUP_BATCH',4,1,20);
-  private readonly maxTargets=projectionInteger(process.env,'RANKING_WARMUP_MAX_TARGETS',600,1,2000);
+  private readonly maxTargets=projectionInteger(process.env,'RANKING_WARMUP_MAX_TARGETS',1400,1,2000);
   private readonly timeBudget=projectionInteger(process.env,'RANKING_WARMUP_BUDGET_MS',30_000,1000,60_000);
   private readonly stats={completed:0,failed:0,paused:0,lastRevision:'',cursor:0};
   constructor(@Inject(RankingComputeClient) private readonly client:RankingComputeClient,
@@ -67,10 +74,10 @@ export class DistributedWarmupService {
       await this.core.$executeRaw`INSERT INTO ranking_warmup_state(consumer_id) VALUES (${this.consumer}) ON CONFLICT DO NOTHING`;
       const [state]=await this.core.$queryRaw<State[]>`UPDATE ranking_warmup_state SET lease_id=${this.lease}::uuid,lease_until=clock_timestamp()+interval '300 seconds'
         WHERE consumer_id=${this.consumer} AND (lease_until IS NULL OR lease_until<clock_timestamp() OR lease_id=${this.lease}::uuid)
-        RETURNING revision,completed_revision,cursor,last_daily`;
+        RETURNING revision,completed_revision,cursor,last_daily,retry_indices,pass_day`;
       if(!state)return;
       const version=await this.version();
-      const revision=computeVersionKey(version);
+      const revision=rankingResultKey(version);
       const now=new Date();
       if(now.getUTCHours()<3||(now.getUTCHours()===3&&now.getUTCMinutes()<1))now.setUTCDate(now.getUTCDate()-1);
       const today=now.toISOString().slice(0,10);
@@ -78,25 +85,34 @@ export class DistributedWarmupService {
       const daily=process.env.RANKING_NIGHTLY_WARMUP_ENABLED!=='false'&&state.last_daily!==today;
       const opportunity=process.env.RANKING_OPPORTUNISTIC_WARMUP_ENABLED!=='false'&&state.completed_revision!==revision;
       if(!daily&&!opportunity&&!this.forced)return;
-      const targets=this.targets('full').filter(q=>!q.q).slice(0,this.maxTargets);
-      let cursor=state.revision===revision?state.cursor:0;
+      const planned=this.targets('full').filter(q=>!q.q);
+      if(planned.length>this.maxTargets)this.warn(`Ranking warmup capped at ${this.maxTargets} of ${planned.length} targets`);
+      const targets=planned.slice(0,this.maxTargets);
+      const resume=state.revision===revision&&(!daily||state.pass_day===today);
+      let cursor=resume?state.cursor:0;
+      const retries=resume?state.retry_indices.filter(i=>i>=0&&i<targets.length):[];
+      const attempts=Math.min(this.batch,Math.max(0,targets.length-cursor)+retries.length);
       this.forced=false;
-      for(let n=0;cursor<targets.length&&n<this.batch&&Date.now()-started<this.timeBudget;n++) {
+      for(let n=0;n<attempts&&Date.now()-started<this.timeBudget;n++) {
         if(this.stopped||!await this.idle()){this.stats.paused++;break;}
         const current=await this.version();
-        if(computeVersionKey(current)!==revision)break;
-        const {board='players',...query}=targets[cursor]!;
-        const outcome=await this.client.warm(board,query,version);
-        if(outcome!=='accepted'){if(outcome==='paused')this.stats.paused++;else this.stats.failed++;break;}
-        cursor++;this.stats.completed++;
+        if(rankingResultKey(current)!==revision)break;
+        const index=cursor<targets.length?cursor++:retries.shift()!;
+        const {board='players',...query}=targets[index]!;
+        const outcome=await this.client.warm(board,query,version).catch(()=>'unavailable');
+        if(outcome==='accepted'){this.stats.completed++;continue;}
+        retries.push(index);
+        if(outcome==='paused')this.stats.paused++;else this.stats.failed++;
+        this.warn(`Ranking warmup deferred target ${index} (${board}, ${outcome}), last daily pass ${state.last_daily??'none'}`);
       }
-      const done=cursor>=targets.length;
+      const done=cursor>=targets.length&&!retries.length;
       await this.core.$executeRaw`UPDATE ranking_warmup_state SET revision=${revision},cursor=${done?0:cursor},
+        retry_indices=${retries}::integer[],pass_day=${today},
         completed_revision=CASE WHEN ${done} THEN ${revision} ELSE completed_revision END,
         last_daily=CASE WHEN ${done&&daily} THEN ${today} ELSE last_daily END,updated_at=clock_timestamp()
         WHERE consumer_id=${this.consumer} AND lease_id=${this.lease}::uuid`;
       this.stats.lastRevision=revision;this.stats.cursor=cursor;
-    } catch {this.stats.failed++;}
+    } catch {this.stats.failed++;this.warn('Ranking warmup could not advance its checkpoint');}
     finally {
       await this.core.$executeRaw`UPDATE ranking_warmup_state SET lease_until=NULL WHERE consumer_id=${this.consumer} AND lease_id=${this.lease}::uuid`.catch(()=>undefined);
       this.busy=false;

@@ -32,6 +32,7 @@ export default defineConfig({
       "@/app": path.resolve(import.meta.dirname, "apps/web/src/app"),
       "@tof-hub/contracts": path.resolve(import.meta.dirname, "packages/contracts/src"),
       "@tof-hub/game-assets": path.resolve(import.meta.dirname, "packages/game-assets/src"),
+      "@tof-hub/game-domain/src": path.resolve(import.meta.dirname, "packages/game-domain/src"),
       "@tof-hub/game-domain": path.resolve(import.meta.dirname, "packages/game-domain/src"),
       "@tof-hub/i18n": path.resolve(import.meta.dirname, "packages/i18n/src"),
       "@tof-hub/config": path.resolve(import.meta.dirname, "packages/config/src"),

@@ -3,11 +3,12 @@ import {
   getRoleLabel,
   type RoleLabelForm,
 } from '@tof-hub/game-domain';
-import type { Locale } from '@tof-hub/i18n';
+import { translateUiText, type Locale } from '@tof-hub/i18n';
 
 export interface ComboWordLabels {
   comboWordAttack: string;
   comboWordHold: string;
+  comboWordHoldAttack: string;
   comboWordJump: string;
   comboWordDodge: string;
   comboWordDodgeForward: string;
@@ -29,17 +30,16 @@ export function getRoleLabelText(
 }
 
 export function localizeComboStep(step: string, locale: Locale, words: ComboWordLabels): string {
-  if (locale !== 'ru') return step;
   const table: Record<string, string> = {
     attack: words.comboWordAttack,
     'normal attack': words.comboWordAttack,
     hold: words.comboWordHold,
-    'hold attack': words.comboWordHold,
+    'hold attack': words.comboWordHoldAttack,
     jump: words.comboWordJump,
     air: words.comboWordJump,
     dodge: words.comboWordDodge,
     'dodge forward': words.comboWordDodgeForward,
     'dodge back': words.comboWordDodgeBack,
   };
-  return table[step.toLowerCase().trim()] || step;
+  return table[step.toLowerCase().trim()] || translateUiText(step, locale);
 }

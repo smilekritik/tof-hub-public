@@ -6,6 +6,7 @@ import { TransparencyCheckerboard } from '@tof-hub/ui';
 import type { ArtCardItemProps } from './types';
 import { cleanArtTitle, formatFileSize, getArtCategoryBadge } from './constants';
 import styles from './arts.module.css';
+import badges from '../common/catalog-badges.module.css';
 
 export const ArtCardItem: React.FC<ArtCardItemProps> = ({
   artwork,
@@ -80,7 +81,7 @@ export const ArtCardItem: React.FC<ArtCardItemProps> = ({
         {/* Top-right: Category Badge */}
         <div className={styles.previewLabels}>
           <span className={`${styles.catBadge} ${styles[`catBadge--${badgeInfo.variant}`] || ''}`}>{badgeInfo.text}</span>
-          {artwork.isNew && <span className={`${styles.catBadge} ${styles.newBadge}`}>{strings.tabNew}</span>}
+          {artwork.isNew && <span className={badges.newBadge}>{strings.tabNew}</span>}
         </div>
 
         {/* Bottom-right: File Size Badge */}

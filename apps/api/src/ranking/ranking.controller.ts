@@ -19,8 +19,8 @@ function checkAdminKey(providedKey: string | undefined): boolean {
 @Controller('ranking')
 export class RankingController {
   constructor(
-    private readonly ranking:RankingService,
-    private readonly inspect:InspectImportService,
+    @Inject(RankingService) private readonly ranking:RankingService,
+    @Inject(InspectImportService) private readonly inspect:InspectImportService,
     @Optional() @Inject(RankingCacheService) private readonly cache:RankingCacheService|null=null,
     @Optional() @Inject(RankingCacheWarmupService) private readonly warmup:RankingCacheWarmupService|null=null,
     @Optional() @Inject(LocalRankingReadService) private readonly localRead:LocalRankingReadService|null=null,
@@ -56,9 +56,9 @@ export class RankingController {
     return this.warmup?.triggerWarmup('manual-api', mode, true) ?? null;
   }
 
-  @Get('gear') @Header('Cache-Control','public, max-age=60')
+  @Get('gear') @Header('Cache-Control','no-store')
   gear(@Query() query:Record<string,unknown>) {return this.ranking.gear(parseRankingQuery(query));}
-  @Get('players') @Header('Cache-Control','public, max-age=60')
+  @Get('players') @Header('Cache-Control','no-store')
   players(@Query() query:Record<string,unknown>) {return this.ranking.players(parseRankingQuery(query));}
   /** Read-only batched identity lookup; historical raid observations are never rewritten. */
   @Post('player-names') @Header('Cache-Control','no-store')

@@ -29,6 +29,23 @@ function fixture() {
   return { root, write, pool, loc };
 }
 describe('Sequential raw identity pipeline', () => {
+  it('uses the descriptive actor and its guide photo even when the variant filename differs', () => {
+    const f = fixture();
+    f.write('Resources/FB/BigSecret/BOSS/FutureVariant.json', [{Name:'Default__FutureVariant_C', Properties:{
+      DescriptiveName:{TableId:'ST_actorname', Key:'ExactParent'}, SurvivalGuideID:'Guide_Exact',
+    }}]);
+    f.write('Resources/CoreBlueprints/DataTable/SurvivalGuideDataTable.json', [{Rows:{guide_exact:{
+      GuideName:{Key:'ExactParent'}, PictureNodeArray:[
+        {Title:{Key:'Different'}, Photo:{AssetPathName:'/Game/Other.Other'}},
+        {Title:{Key:'ExactParent'}, Photo:{AssetPathName:'/Game/Resources/UI/Scenery/monster/photo.photo'}},
+      ],
+    }}}]);
+    f.write('Resources/UI/Scenery/monster/photo.png', {});
+    expect(createSeqIdentityResolver(f.root, f.loc)('endless_special_boss_36')).toMatchObject({
+      enemyNameEn:'Future boss', enemyCode:'ExactParent',
+      portrait:'/datamine/shared/media/Hotta/Content/Resources/UI/Scenery/monster/photo.webp',
+    });
+  });
   it('resolves a future stage through exact class inheritance, preserving source rows', () => {
     const f = fixture();
     f.write('Resources/FB/BigSecret/BOSS/FutureVariant.json', [{ Type: 'BlueprintGeneratedClass', Super: { ObjectPath: '/Game/Resources/CoreBlueprints/Character/Monster/ExactParent.ExactParent_C' } }]);

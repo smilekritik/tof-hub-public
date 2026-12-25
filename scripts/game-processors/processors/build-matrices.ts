@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ImageCopier from './image-copier';
 import { createLocalizationResolver, cleanHtmlTags } from './localization-resolver';
-import { CANONICAL_SLUG_MAP, resolveElements, resolveWeaponRole } from './build-simulacra';
+import { CANONICAL_SLUG_MAP, loadSimulacraStringTables, resolveElements, resolveWeaponRole } from './build-simulacra';
 
 function readJsonFile(filePath) {
   if (!fs.existsSync(filePath)) return null;
@@ -211,14 +211,8 @@ function parseRichTextSegments(rawText) {
       } else {
         segments.push({ t: 'keyword', s: tagContent });
       }
-    } else if (tagName === 'blue') {
-      segments.push({ t: 'keyword', s: tagContent });
-    } else if (['orange', 'purple', 'red', 'green'].includes(tagName)) {
-      if (isNumericContent(tagContent)) {
-        segments.push({ t: 'num', s: tagContent });
-      } else {
-        segments.push({ t: 'keyword', s: tagContent });
-      }
+    } else if (['blue', 'orange', 'purple', 'red', 'green'].includes(tagName)) {
+      segments.push({ t: tagName, s: tagContent });
     } else {
       if (isNumericContent(tagContent)) {
         segments.push({ t: 'num', s: tagContent });
@@ -303,6 +297,9 @@ function segmentsToHtml(segments) {
       .replace(/"/g, '&quot;');
     if (seg.t === 'num') {
       return `<span class="mx-num">${safeStr}</span>`;
+    }
+    if (['blue', 'orange', 'purple', 'red', 'green'].includes(seg.t)) {
+      return `<span class="mx-${seg.t}">${safeStr}</span>`;
     }
     if (seg.t === 'keyword') {
       return `<span class="mx-kw">${safeStr}</span>`;
@@ -512,7 +509,8 @@ function buildMatricesDataset() {
     return null;
   }
 
-  const locResolver = createLocalizationResolver();
+  const {stringTableNamespaces} = loadSimulacraStringTables(rawDir, file => readJsonFile(path.join(rawDir, file)));
+  const locResolver = createLocalizationResolver(stringTableNamespaces);
   if (locEnRaw) locResolver.loadLocale('en', readJsonFile(locEnRaw));
   if (locRuRaw) locResolver.loadLocale('ru', readJsonFile(locRuRaw));
 

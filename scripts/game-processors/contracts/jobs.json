@@ -21,6 +21,9 @@
       ],
       "consumes": [
         "MappingItemId.json",
+        "ItemConfigs.json",
+        "Game/en/Game.json",
+        "Game/ru/Game.json",
         "ST_Item_Oversea.json",
         "ItemConfigs_OS.json",
         "ST_Item_MMO.json"
@@ -148,6 +151,7 @@
       ],
       "produces": [
         "seq/data/seq-boss-cache.json",
+        "seq/data/seq-identities.json",
         "seq/data/seq-stage-limit.txt"
       ],
       "consumes": [
@@ -172,6 +176,7 @@
         "fce/data/Filtered_Game_Unregistered.json",
         "fce/data/Filtered_Game_Unregistered_By_Boss.json",
         "fce/data/fce-unregistered-bosses.json",
+        "fce/data/fce-season-cards.json",
         "fce/data/fce-missing-boss-texts.json",
         "fce/data/fce-game-boss-catalog.json",
         "fce/docs/ALL_BOSSES_TEXTS.md",

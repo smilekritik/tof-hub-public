@@ -1,0 +1,9 @@
+{
+  "section": "Datamine",
+  "tag": "FEATURE",
+  "href": "/datamine/fce/?mode=mmo",
+  "text": {
+    "en": "MMO boss cards show base stats for the final wave.",
+    "ru": "В карточках боссов MMO видны базовые характеристики последней волны."
+  }
+}

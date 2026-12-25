@@ -7,7 +7,8 @@ import { createMatrixTraitIconResolver } from '../../lib/matrix-trait-icon.cjs';
 export function normalizeCompDataset(
   legacySourceDir: string,
   canonicalMmo?: readonly any[],
-  mediaManifestPath?: string
+  mediaManifestPath?: string,
+  rawSourceDir?: string
 ): DatasetNormalizationResult {
   function resolveDataPath(...relCandidates: string[]): string {
     for (const rel of relCandidates) {
@@ -73,7 +74,7 @@ export function normalizeCompDataset(
       // Ignore malformed optional media manifests; missing icons use the legacy fallback.
     }
   }
-  const resolveMatrixTraitIcon = createMatrixTraitIconResolver(mediaAssets);
+  const resolveMatrixTraitIcon = createMatrixTraitIconResolver(mediaAssets, rawSourceDir);
 
   let rawCatalog: any = null;
 

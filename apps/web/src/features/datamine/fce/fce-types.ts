@@ -50,6 +50,13 @@ export interface FceBossItem {
     fields: {MaxHealth?: number};
     derived: {resistPct: Record<string, number | null>; finalCritDefPct: number | null};
   };
+  /** Exact MMO final-wave base row; not adjusted for player stats or combat intensity. */
+  mmo_last_phase?: {
+    phase: number;
+    level: number;
+    rowId: string;
+    fields: Record<'MaxHealth' | 'CommonAtkBase' | 'PhyDefBase' | 'FireDefBase' | 'IceDefBase' | 'ThunderDefBase' | 'SuperpowerDefBase' | 'FinalCritDef', number>;
+  };
   mechanics: FceMechanicItem[];
   ru_mechanics?: FceMechanicItem[];
   /** Per-culture in-game name and mechanic text from the game's own localization (see docs/pipeline.md). */

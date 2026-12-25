@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { publicDir } = require('../lib/site-paths.cjs');
+const { createMatrixTraitIconResolver } = require('../lib/matrix-trait-icon.cjs');
 const { SUPPORTED_LOCALES } = require('../../packages/i18n/src/constants.ts');
 const { RUNTIME_DATASETS } = require('../../packages/contracts/src/runtime-datasets.ts');
 
@@ -109,6 +110,8 @@ function projectRankingSource(data) {
 
 function buildRuntimeData(dataRoot = path.join(publicDir, 'game-data')) {
   const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const manifest = path.resolve(dataRoot, '../game-assets/media-manifest.json');
+  const portrait = createMatrixTraitIconResolver(fs.existsSync(manifest) ? read(manifest).assets : []);
   const growthFile = path.join(dataRoot, 'weapon-growth.json');
   const growth = fs.existsSync(growthFile) ? read(growthFile).weapons || {} : {};
   const sizes = [];
@@ -153,6 +156,13 @@ function buildRuntimeData(dataRoot = path.join(publicDir, 'game-data')) {
         ...sims.mmo.map(row=>({...previous.get(row.id),...row,server_mode:'mmo',weapon_icon:row.weapon_icon || row.icon || row.avatar})),
       ];
       const known = new Set((raw.relics || []).map(row=>row.id));
+      // Older materialized catalogs predate the media pass. Repair their runtime
+      // projection from the same converted textures used on the Tools page.
+      for (const sim of raw.simulacra ?? []) {
+        if (sim.trait_icon) continue;
+        const icon = portrait(sim);
+        if (icon) sim.trait_icon = '/datamine/shared/media/' + icon;
+      }
       raw.relics = [...(raw.relics || []),...(relics.mmo || []).filter(row=>!known.has(row.id)).map(row=>({...row,server_mode:'mmo',icon:row.icon || row.item_icon || row.attack_icon || row.card_image || ''}))];
       const catalog = {...pick(raw,['generatedAt','totalSimulacra','totalMatrices','totalRelics','totalPets']), _runtime:1, _locale:locale};
       for (const [collection,fields] of Object.entries(COMP_FIELDS)) catalog[collection] = (raw[collection] || []).map(row=>pick(row,fields.split(' ')));

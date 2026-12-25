@@ -183,9 +183,31 @@ function createNameResolver(authoritativeNameMap, translationMap) {
   };
 }
 
+type ItemText = { TableId?: string; Namespace?: string; Key?: string };
+type ItemRefs = { general?: ItemText; mmo?: ItemText };
+type GameStrings = Record<string, Record<string, string>>;
+
+// Retain namespace boundaries. The same key can refer to different items in MMO.
+export function clientItemName(id: string, mode: 'gacha' | 'mmo', refs: ItemRefs | undefined, game: GameStrings) {
+  const text = mode === 'mmo' ? refs?.mmo ?? refs?.general : refs?.general;
+  const namespace = text?.TableId?.split('.').at(-1) ?? text?.Namespace;
+  const direct = namespace !== undefined && text?.Key ? game[namespace]?.[text.Key] : undefined;
+  const table = mode === 'mmo' ? game.ST_Item_MMO : game.ST_Item_Oversea;
+  const supplemental = table?.[id + '_name']?.trim();
+  return (mode === 'mmo' && !refs?.mmo && supplemental) || direct?.trim() || supplemental || '';
+}
+
+function localizedNames(row, sources, mode: 'gacha' | 'mmo') {
+  if (!sources?.games) return { name: row.name || '' };
+  const refs = sources.names.get(row.id);
+  const name = clientItemName(row.id, mode, refs, sources.games.en) || row.name || '';
+  return { name, name_ru: clientItemName(row.id, mode, refs, sources.games.ru) || name };
+}
+
 function buildItemConfigsLookup(rawDir, copier, enGame, ruGame, locResolver) {
   const lookup = new Map<any, any>();
   const sourceReports = [];
+  const names = new Map<string, ItemRefs>();
 
   const candidates = [
     {
@@ -371,6 +393,12 @@ function buildItemConfigsLookup(rawDir, copier, enGame, ruGame, locResolver) {
     for (const [itemId, row] of Object.entries(rows)) {
       const id = itemId.trim();
       if (!id) continue;
+      if (row.ItemName?.Key) {
+        const refs = names.get(id) ?? {};
+        if (src.modeScope === 'mmo') refs.mmo ??= row.ItemName;
+        else if (!src.isSecondary || !refs.general) refs.general = row.ItemName;
+        names.set(id, refs);
+      }
       const shard = FRAGMENT_ITEM_TYPE.test(String(row.ItemType || ""));
 
       const isExisting = lookup.has(id);
@@ -548,7 +576,7 @@ function buildItemConfigsLookup(rawDir, copier, enGame, ruGame, locResolver) {
     });
   }
 
-  return { lookup, sourceReports };
+  return { lookup, sourceReports, names };
 }
 
 function processGachaItems(rawDir, targetFile, projectRoot, fallbackTargetFile, itemConfigsLookup) {
@@ -730,7 +758,7 @@ function processGachaItems(rawDir, targetFile, projectRoot, fallbackTargetFile, 
   finalRows.forEach((row) => {
     payload[String(row.num)] = {
       id: row.id,
-      name: row.name || "",
+      ...localizedNames(row, itemConfigsLookup, "gacha"),
       original: row.original || "",
       rename: row.rename || "",
       ...(row.shard ? { shard: true } : {}),
@@ -1113,7 +1141,7 @@ function processMmoItems(rawDir, targetFile, projectRoot, fallbackTargetFile, it
   finalRows.forEach((row, index) => {
     payload[String(index + 1)] = {
       id: row.id,
-      name: row.name || "",
+      ...localizedNames(row, itemConfigsLookup, "mmo"),
       original: row.original || "",
       rename: row.rename || "",
       ...(row.shard ? { shard: true } : {}),
@@ -1179,15 +1207,13 @@ function main() {
 
   const enGameFile = path.join(rawDir, "Hotta", "Content", "Localization", "Game", "en", "Game.json");
   const ruGameFile = path.join(rawDir, "Hotta", "Content", "Localization", "Game", "ru", "Game.json");
-  const enGame = fs.existsSync(enGameFile) ? flattenLoc(readJsonFile(enGameFile)) : {};
-  const ruGame = fs.existsSync(ruGameFile) ? flattenLoc(readJsonFile(ruGameFile)) : {};
-
+  const games = { en: readJsonFile(enGameFile) || {}, ru: readJsonFile(ruGameFile) || {} };
   const locResolver = createLocalizationResolver();
-  if (fs.existsSync(enGameFile)) locResolver.loadLocale("en", readJsonFile(enGameFile));
-  if (fs.existsSync(ruGameFile)) locResolver.loadLocale("ru", readJsonFile(ruGameFile));
-
+  locResolver.loadLocale("en", games.en);
+  locResolver.loadLocale("ru", games.ru);
   const copier = new ImageCopier(rawDir, projectRoot);
-  const { lookup, sourceReports } = buildItemConfigsLookup(rawDir, copier, enGame, ruGame, locResolver);
+  const { lookup, sourceReports, names } = buildItemConfigsLookup(rawDir, copier, flattenLoc(games.en), flattenLoc(games.ru), locResolver);
+  const sources = { lookup, names, games };
 
   console.log("\n=================== ITEMS SOURCE BUILD REPORT ===================");
   console.table(sourceReports);
@@ -1199,12 +1225,12 @@ function main() {
   try {
     let gachaResult = null;
     if (!isMmoOnly) {
-      gachaResult = processGachaItems(rawDir, gachaTemp, projectRoot, gachaTarget, lookup);
+      gachaResult = processGachaItems(rawDir, gachaTemp, projectRoot, gachaTarget, sources);
       fs.mkdirSync(path.dirname(gachaTarget), { recursive: true });
       fs.renameSync(gachaTemp, gachaTarget);
     }
 
-    const mmoResult = processMmoItems(rawDir, mmoTemp, projectRoot, mmoTarget, lookup);
+    const mmoResult = processMmoItems(rawDir, mmoTemp, projectRoot, mmoTarget, sources);
     if (!mmoResult.preserved && fs.existsSync(mmoTemp)) {
       fs.renameSync(mmoTemp, mmoTarget);
     }

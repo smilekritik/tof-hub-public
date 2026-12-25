@@ -228,6 +228,7 @@ export const ru: Readonly<Record<string, string>> = {
  "Total resistance%": "Суммарное сопротивление%",
  "Enter values before the selected consumables. Their known stat bonuses are applied automatically. Resistance estimates use character level; enemy-level dependence is unconfirmed.": "Введите значения до выбранных расходников. Их известные бонусы к статам добавляются автоматически. Оценка сопротивлений использует уровень персонажа; зависимость от уровня врага не подтверждена.",
  "Attack": "Атака",
+ "Hold Attack": "Удерживать атаку",
  "Attack %": "Атака %",
  "Damage %": "Урон %",
  "Auto · first matching duo": "Авто · первое подходящее дуо",

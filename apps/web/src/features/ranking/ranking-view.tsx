@@ -76,7 +76,8 @@ function useCopy(locale:BuildLocale) {
 }
 function copyFor(locale:BuildLocale) {
   const t=localeText(locale);
-  return {t,
+  const [savedBeforeDate,savedAfterDate]=t('Showing results saved on {0}.','Показаны результаты, сохранённые {0}.').split('{0}');
+  return {t,savedBeforeDate,savedAfterDate,
     title:t('Gear and player ranking'),filters:t('Ranking filters'),board:t('Ranking'),role:t('Role'),dps:getPlayerRoleLabel('dps',locale),healer:getPlayerRoleLabel('healer',locale),tank:getPlayerRoleLabel('tank',locale),
     searchPlaceholder:t('Search player, UID, server or item…'),clearSearch:t('Clear search'),
     showing:t('Showing'),of:t('of'),items:t('items','вещей'),
@@ -847,7 +848,7 @@ export function RankingView({catalog,initial,initialSearch='',initialCompare}:{c
   const moreRef=useRef<HTMLDivElement>(null);
   const loadedCount=result?.key===key?result.response?.entries.length??0:0,boardTotal=result?.key===key?result.response?.total??loadedCount:0;
   const boardOverall=result?.key===key?result.response?.overall??boardTotal:0;
-  const canLoadMore=loadedCount>0&&loadedCount<boardTotal;
+  const canLoadMore=loadedCount>0&&loadedCount<boardTotal&&!result?.response?.snapshotAt;
 
 
   // While a search runs on the server, the same board stays on screen, narrowed locally.
@@ -1088,10 +1089,10 @@ export function RankingView({catalog,initial,initialSearch='',initialCompare}:{c
           onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void uploadPlayers(file,'build');}}/>
       </CatalogControls.Bottom>
     </CatalogControls>
-    {result?.key===key&&result.response?.updating&&<p className={styles.muted} role="status">
-      {copy.t('Rankings are being updated','Рейтинг обновляется')}{' '}
-      <Button size="sm" variant="ghost" onClick={()=>{responseCache.clear();setRankingAttempt(value=>value+1);}}>{copy.t('Refresh','Обновить')}</Button>
-    </p>}
+    {result?.key===key&&result.response?.updating&&<div className={styles.rankingNotice}>
+      <span role="status">{copy.t('The updated rankings are not ready yet.','Новый рейтинг пока не готов.')}{result.response.snapshotAt&&<> {copy.savedBeforeDate}<time dateTime={result.response.snapshotAt}>{new Date(result.response.snapshotAt).toLocaleString(locale,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}</time>{copy.savedAfterDate}</>}</span>
+      <Button size="sm" variant="ghost" onClick={()=>{responseCache.clear();setRankingAttempt(value=>value+1);}}>{copy.t('Check for updates','Проверить обновление')}</Button>
+    </div>}
     <section className={styles.board} aria-live="polite" aria-busy={loading}>
       <div className={styles.boardHead}>{!allTracks&&<TrackIcon track={track}/>}<h2>{query.dataset==='pioneer'?`${localeText(locale)('Pioneer')} · `:''}{allTracks?(query.board==='players'?(query.dataset==='pioneer'?copy.allServersElements:copy.allPlayersElements):copy.allElements):trackLabel(track,locale)}{query.board==='gear'&&query.slot?` · ${catalog.gear.find(item=>item.id===query.slot)?.name[locale]??''}`:''}</h2>
         {databaseEmpty&&!loading&&!query.dataset&&<Button size="sm" variant="ghost" aria-pressed={example} onClick={()=>{collapseAll();setExample(value=>!value);}}>{example?copy.hideExample:copy.showExample}</Button>}

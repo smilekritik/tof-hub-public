@@ -1,0 +1,9 @@
+{
+  "section": "Ranking",
+  "href": "/tools/ranking/",
+  "tag": "UI",
+  "text": {
+    "en": "Saved rankings show when they were last updated.",
+    "ru": "У сохранённого рейтинга указано время обновления."
+  }
+}

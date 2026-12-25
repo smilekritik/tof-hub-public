@@ -87,6 +87,8 @@ describe('RankingCacheWarmupService', () => {
     expect(mockRanking.gear).toHaveBeenCalledWith({track:'Volt',role:'healer',region:'PS',limit:100},{refresh:false});
     expect(mockRanking.players).toHaveBeenCalledWith({track:'all',role:'tank',limit:100},{refresh:false});
     expect(mockRanking.players).toHaveBeenCalledWith({track:'Volt',role:'tank',region:'PS',limit:100},{refresh:false});
+    expect(mockRanking.players).toHaveBeenCalledWith({track:'Volt',role:'healer',region:'PS',limit:100,verified:true},{refresh:false});
+    expect(mockRanking.gear).toHaveBeenCalledWith({track:'Volt',role:'healer',region:'PS',limit:100,verified:true},{refresh:false});
     expect(summary?.slowest).toHaveLength(5);
   });
 

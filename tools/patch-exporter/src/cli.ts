@@ -12,6 +12,7 @@ import {
   type ValidationReport,
 } from './validate';
 import type { ExportMode } from './selective-list';
+import { postExportStep } from './post-export-step';
 import { runAdvancedMultype } from './advanced-multype';
 import { runOneClick } from './run-command';
 
@@ -22,6 +23,7 @@ Tower of Fantasy Game Data Exporter CLI
 WORKFLOWS:
   0. One-click site update: game folder -> selective extraction -> processing -> release folder
      ToFExporter.exe [--game-path <dir>] [--raw <existing export>] [--baseline <manifest|public dir>]
+                             [--catalog-baseline <public dir>] [--allow-catalog-removals]
                              [--jobs N] [--extract-workers N] [--steps stage,processors,normalize,media,generators,locales,validate] [--zip] [--no-archive]
      Writes output/tof-update-<version>-<date>/ unpacked; --zip packs the same content as a ZIP instead.
 
@@ -379,6 +381,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
       aesKey: aesKey || undefined,
     });
 
+    const next = postExportStep(result.validationReport);
     console.log(`[SUCCESS] Extraction adapter completed in ${result.durationMs}ms.`);
     console.log(`  Output: ${result.outputDir}`);
     console.log(`  Requirements: ${result.validationReport.passedChecks}/${result.validationReport.totalChecks} checks passed.`);
@@ -386,7 +389,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     // Advanced mode is a raw-export analyzer. It deliberately bypasses site
     // materialization and deploy validation so it remains portable and never
     // depends on a previously built web application.
-    if (mode === 'AdvancedMultype') {
+    if (next === 'analyze') {
       const scanResult = await runAdvancedMultype({
         inputDir: result.outputDir,
         outputDir: path.join(result.outputDir, 'advanced-multype'),

@@ -82,6 +82,7 @@ export interface CosmeticItem {
 }
 
 export interface CosmeticsStrings {
+  newBadge: string;
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -148,12 +149,14 @@ export interface CosmeticsStrings {
 }
 
 export type CosmeticsCatalogViewProps = BaseCatalogViewProps<CosmeticsDataset> & {
+  newKeys?: string[];
   initialCategory?: CosmeticCategory | null;
   initialSearchQuery?: string;
   initialSort?: string | null;
 };
 
 export interface CosmeticCardItemProps {
+  newLabel?: string;
   item: CosmeticItem;
   strings: CosmeticsStrings;
   isRu: boolean;

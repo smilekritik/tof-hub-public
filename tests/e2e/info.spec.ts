@@ -512,3 +512,36 @@ test('Simulacra disclosures keep their height after closing and reopening',async
   await page.waitForTimeout(500);
   expect(Math.round(await item.evaluate(node=>node.getBoundingClientRect().height))).toBe(Math.round(original));
 });
+
+test('Cosmetics titles fit the preview and show only tracked additions in EN and RU', async ({page, context, baseURL, request}) => {
+  test.setTimeout(120000);
+  const journal = await (await request.get('/game-data/changelog/cosmetics.json')).json();
+  const latest = journal.batches.at(-1);
+  const series = (version: string | null) => version?.match(/^\d+\.\d+(?=\.|$)/)?.[0];
+  const active = new Set(journal.batches.slice(1).filter((b: {version: string | null}) =>
+    b === latest || (series(latest.version) && series(b.version) === series(latest.version))).flatMap((b: {keys: string[]}) => b.keys));
+  for (const [locale, width] of [['en', 1440], ['ru', 390]] as const) {
+    await context.addCookies([{name: 'tof_locale', value: locale, url: baseURL!}]);
+    await page.setViewportSize({width, height: 850});
+    const {items} = await (await request.get('/game-data/' + locale + '/runtime/cosmetics.json')).json();
+    for (const name of ['Evening Tide', 'Friend From Afar', 'Clock Wreath', 'Christmas Wishes', 'Snowy Night Smile Giftbox']) {
+      const item = items.find((row: {name_en?: string}) => row.name_en === name);
+      const title = locale === 'ru' ? item.name_ru || item.name : name;
+      await page.goto('/info/cosmetics/?q=' + encodeURIComponent(title));
+      const card = page.getByRole('button', {name: title, exact:true}).first();
+      const image = card.locator('img').last();
+      await expect(image).toBeVisible();
+      const size = await image.evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        const bounds = img.getBoundingClientRect(), stage = img.closest('article')!.firstElementChild!.getBoundingClientRect();
+        return {fit: getComputedStyle(img).objectFit, scale: Math.min(bounds.width, bounds.height) / Math.min(stage.width, stage.height),
+          inside: bounds.left >= stage.left && bounds.right <= stage.right + 1 && bounds.top >= stage.top && bounds.bottom <= stage.bottom + 1};
+      });
+      expect(size.fit).toBe('contain');
+      expect(size.inside).toBe(true);
+      if (item.category === 'titles') expect(size.scale).toBeGreaterThan(.65);
+      await expect(card.getByText(locale === 'ru' ? 'Новые' : 'New', {exact:true})).toHaveCount(active.has(item.category + ':' + item.id) ? 1 : 0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  }
+});

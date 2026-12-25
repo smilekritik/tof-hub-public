@@ -1,0 +1,11 @@
+# Reviewed non-credential game localization identifiers (raid tactics keys).
+# Each fingerprint applies only to the original commit, file, rule and line.
+65b479303b2834c100f4eadb83263e1b34ced3df:scripts/lib/raid-parameter-discovery.test.cjs:generic-api-key:111
+8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:9
+8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:29
+8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:49
+8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:69
+8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:88
+8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:128
+8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:196
+8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:226

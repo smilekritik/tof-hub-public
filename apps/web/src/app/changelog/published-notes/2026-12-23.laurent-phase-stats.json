@@ -1,0 +1,9 @@
+{
+  "section": "Datamine",
+  "tag": "FIX",
+  "href": "/datamine/fce/?boss=laurent",
+  "text": {
+    "en": "Laurent’s phase 5 resistances are now visible.",
+    "ru": "Добавлены сопротивления Лорана в пятой фазе."
+  }
+}

@@ -524,6 +524,15 @@ export interface HandbookTeamRaidData extends HandbookDataset {
       rewardPackIds: Record<string, unknown> | null;
       rewardDetails: {packId: string; roles: string[]; groups: {id: string; sequenceId: string | null; level: unknown; modifyNumRaw: number | null; modifyCountRaw: number | null; entries: {rowId: string; itemId: string; itemName: Localized; itemIcon: string | null; numberType: string; num: number | null; minNum: number | null; maxNum: number | null; weight: number | null; limitLevel: string; notBindPercent: number | null; sourcePath: string}[]}[]}[];
       availability: {activityType: string | null; openWeekDays: unknown[]; openAfterUtcTimes: unknown[]; timeWindowsRaw: {begin: string | null; beginRegionOverrides: unknown[]; end: string | null; endRegionOverrides: unknown[]; initValueRaw: unknown}[]} | null;
+      tactics?: {
+        guide?: number;
+        steps: {
+          key?: string;
+          action?: Localized;
+          risk?: 'lethal' | 'wipe';
+          parameters: {label: Localized; value: number; seconds: boolean}[];
+        }[];
+      };
       mechanics: {index: number; key: string; text: Localized; localization: unknown; localizationRef: {tableId: string | null; namespace: string | null; key: string}; source: {field: string; imageField: string}; icon: string | null; assetRef: string | null}[];
       source: Record<string, unknown> | null;
     }[];

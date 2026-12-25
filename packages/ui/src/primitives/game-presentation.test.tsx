@@ -53,6 +53,8 @@ describe("Shared game presentation", () => {
   it('formats epic expansion text and translated RU tags without exposing game markup', () => {
     const {container, rerender} = render(<GameRichText text={'<Blue>Base Stats</>: <Purple>ATK, HP</> (<red>4</>)'} />);
     expect(container.textContent).toBe('Base Stats: ATK, HP (4)');
+    expect(container.querySelector('[data-game-color="purple"]')?.textContent).toBe("ATK, HP");
+    expect(container.querySelector('[data-game-color="red"]')?.textContent).toBe("4");
     expect([...container.querySelectorAll('.sim-keyword-hl')].map(node => node.textContent)).toEqual(['Base Stats', 'ATK, HP']);
     rerender(<GameRichText rank={1} text={'<Синим>Наручи</>: <Синяя>Базовые параметры</>: <Оранжевая>АТК, ОЗ</> <зеленой>1%/2%/3%</> <красных>4</> <шужи>0,4%</> <Purple onclick="alert(1)">unsafe</> <unknown>literal</unknown>'} />);
     expect(container.textContent).toBe('Наручи: Базовые параметры: АТК, ОЗ 1%/2%/3% 4 0,4% <Purple onclick="alert(1)">unsafe</> <unknown>literal</unknown>');

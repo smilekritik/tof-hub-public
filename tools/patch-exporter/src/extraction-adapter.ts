@@ -70,7 +70,7 @@ function extractionWorkerCount(options: ExtractionAdapterOptions): number {
     throw new Error('Extraction workers must be an integer from 1 to 8.');
   }
   if (requested !== undefined) return requested;
-  if (options.customRulesPath || (options.mode !== 'Full' && options.mode !== 'Pic')) return 1;
+  if (options.customRulesPath || options.mode !== 'Pic') return 1;
   // Each instance independently mounts the game index and has its own
   // texture decoder and .NET worker pool.
   return Math.max(1, Math.min(2, Math.floor(os.availableParallelism() / 4), Math.floor(os.freemem() / (4 * 1024 ** 3))));
@@ -95,14 +95,62 @@ function moveExportedFiles(source: string, target: string, files: fs.Dirent[]): 
 export async function runExtractionAdapter(
   options: ExtractionAdapterOptions
 ): Promise<ExtractionAdapterResult> {
+  const workers = extractionWorkerCount(options);
+  const { canonicalOutput } = assertSafeInputOutputPaths(options.discovery.gamePath, options.outputDir);
+  if (options.mode !== 'Full') return extractOnce(options, canonicalOutput, workers);
+
+  // An old file must never satisfy a requirement for this run, even on a zero exit.
+  const parent = path.dirname(canonicalOutput);
+  fs.mkdirSync(parent, { recursive: true });
+  const attempt = async (count: number) => {
+    const scratch = fs.mkdtempSync(path.join(parent, '.extract-'));
+    try {
+      return await extractOnce(options, scratch, count, canonicalOutput);
+    } catch (error) {
+      fs.rmSync(scratch, { recursive: true, force: true });
+      throw error;
+    }
+  };
+  let result: ExtractionAdapterResult;
+  if (workers > 1) {
+    try {
+      result = await attempt(workers);
+      if (!result.success) {
+        fs.rmSync(result.outputDir, { recursive: true, force: true });
+        throw new Error(result.validationReport.results.filter(r => !r.found).map(r => r.label).join(', '));
+      }
+    } catch (error) {
+      console.warn('[EXTRACT] Parallel extraction incomplete. Retrying with one process.', String(error));
+      result = await attempt(1);
+    }
+  } else {
+    result = await attempt(1);
+  }
+  if (!result.success) return result;
+
+  const fresh = result.outputDir;
+  const configFilePath = path.join(canonicalOutput, '.config/current-export-run.json');
+  // Keep arbitrary prior output intact. Never recursively remove a caller-supplied directory.
+  const backup = fresh + '-previous';
+  const previous = fs.existsSync(canonicalOutput);
+  if (previous) fs.renameSync(canonicalOutput, backup);
+  try {
+    fs.renameSync(fresh, canonicalOutput);
+  } catch (error) {
+    if (previous) fs.renameSync(backup, canonicalOutput);
+    throw error;
+  }
+  if (previous) {
+    if (fs.readdirSync(backup).length === 0) fs.rmdirSync(backup);
+    else console.log('[EXTRACT] Previous raw export saved at', backup);
+  }
+  return { ...result, outputDir: canonicalOutput, configFilePath,
+    versionFile: path.join(canonicalOutput, 'export-version.json') };
+}
+
+async function extractOnce(options: ExtractionAdapterOptions, canonicalOutput: string, workers: number, destination = canonicalOutput): Promise<ExtractionAdapterResult> {
   const startTime = Date.now();
   const runner = options.processRunner ?? new DefaultProcessRunner();
-  const workers = extractionWorkerCount(options);
-  const { canonicalOutput } = assertSafeInputOutputPaths(
-    options.discovery.gamePath,
-    options.outputDir
-  );
-
   if (!fs.existsSync(canonicalOutput)) {
     fs.mkdirSync(canonicalOutput, { recursive: true });
   }
@@ -179,6 +227,7 @@ export async function runExtractionAdapter(
         if (result.status === 'rejected') throw result.reason;
         return result.value;
       });
+      if (options.mode === 'Full' && complete.some(shard => !shard.files.length)) throw new Error('Empty export partition.');
       // A shard can exit 0 on a fatal console error. Fresh output also
       // keeps a previous run's files from masking an empty worker.
       if (complete.some(({ files }) => files.length === 0)) {
@@ -193,6 +242,9 @@ export async function runExtractionAdapter(
     }
   } else {
     await exportWithConfig(configFilePath);
+    if (options.mode === 'Full' && fs.readdirSync(canonicalOutput).every(name => name === '.config')) {
+      throw new Error('UnrealExporter produced no files. Check its native console output.');
+    }
   }
 
   // Stamp the export only after extraction has succeeded.
@@ -214,10 +266,15 @@ export async function runExtractionAdapter(
 
   const validationReport = validateExportRequirements(canonicalOutput, options.mode, rulesConfig);
 
+  const reportedOutput = validationReport.valid ? destination : canonicalOutput;
+  validationReport.targetDir = reportedOutput;
+  if (reportedOutput !== canonicalOutput) {
+    fs.writeFileSync(configFilePath, JSON.stringify({ ...exporterConfig, OutputPath: reportedOutput }, null, 2));
+  }
   const reportTextLines = [
     `Tower of Fantasy Datamine Export Validation (${options.mode} Mode)`,
     `Timestamp: ${validationReport.timestamp}`,
-    `Target Directory: ${canonicalOutput}`,
+    `Target Directory: ${reportedOutput}`,
     `Status: ${validationReport.valid ? 'PASSED' : 'FAILED'} (${validationReport.passedChecks}/${validationReport.totalChecks} checks passed)`,
     '',
     ...validationReport.results.map((r) => `[${r.found ? 'OK' : 'MISSING'}] ${r.label}: ${r.detail}`),
@@ -242,7 +299,7 @@ export async function runExtractionAdapter(
     clientVersion: options.discovery.versionInfo.version,
     clientBranch: options.discovery.versionInfo.branch,
     clientName: options.discovery.versionInfo.clientName,
-    outputDir: canonicalOutput,
+    outputDir: reportedOutput,
     copiedMappingFiles,
     validationPassed: validationReport.valid,
     durationMs: Date.now() - startTime,

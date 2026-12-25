@@ -21,7 +21,7 @@ export class RankingResponseCache {
     const at = this.entries.get(key)?.at ?? Date.now();
     this.entries.delete(key);
     // The active board still displays all loaded rows; oversized lists are simply not retained after leaving it.
-    if (response.entries.length > MAX_ROWS) return;
+    if (response.snapshotAt || response.entries.length > MAX_ROWS) return;
     this.entries.set(key, { at, response });
     let rows = [...this.entries.values()].reduce((sum, entry) => sum + entry.response.entries.length, 0);
     while (rows > MAX_ROWS || this.entries.size > MAX_BOARDS) {

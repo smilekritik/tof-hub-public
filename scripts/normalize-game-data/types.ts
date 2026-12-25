@@ -103,6 +103,7 @@ export interface WishPoolCandidate {
   kind: 'weapon' | 'matrix';
   key: string;
   featuredItem: string;
+  featuredItems?: string[];
   maxUnluckyCount: number | null;
   voucherItem: string | null;
   awardPool: string | null;

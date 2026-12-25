@@ -9,8 +9,18 @@ describe('gateway cache and fallback',()=>{
   beforeEach(()=>{vi.stubEnv('RANKING_COMPUTE_ROLE','gateway');vi.stubEnv('APP_RELEASE','test');vi.stubEnv('PROJECTION_CONSUMER_ID','primary');});
   afterEach(()=>vi.unstubAllEnvs());
   function setup() {
-    const authority={consumer:version.consumer,generation:version.generation,fingerprint:version.fingerprint,coreRevision:'2',pioneerRevision:'0',completionRevision:'0'};
-    const core={$queryRaw:vi.fn(async()=>[{...authority}])};
+    const authority={visibilityRevision:'1',consumer:version.consumer,generation:version.generation,fingerprint:version.fingerprint,coreRevision:'2',pioneerRevision:'0',completionRevision:'0'};
+    const reserves=new Map<string,Uint8Array>();
+    const core={
+      $queryRaw:vi.fn(async(sql:TemplateStringsArray,key:string)=>{
+        if(sql[0].includes('FROM ranking_reserve'))return reserves.has(key)
+          ? [{payload:reserves.get(key),saved_at:new Date('2026-12-20T01:00Z')}] : [];
+        return [{...authority}];
+      }),
+      $executeRaw:vi.fn(async(_sql:TemplateStringsArray,key:string,_fp:string,_rev:string,payload:Uint8Array)=>{
+        reserves.set(key,payload);return 1;
+      }),
+    };
     const values=new Map<string,string|Buffer>();
     const cache=new RankingCacheService(core as never);
     Object.assign(cache,{isConnected:true,redis:{getBuffer:vi.fn(async(key:string)=>values.has(key)?Buffer.from(values.get(key)!):null),
@@ -20,8 +30,24 @@ describe('gateway cache and fallback',()=>{
     const local={enabled:true,expectedFingerprint:version.fingerprint,versionedSnapshot:vi.fn(async(work:(_tx:unknown,v:typeof version)=>unknown)=>work({},localVersion)),revision:vi.fn(async()=>`local:${version.generation}:3:${localVersion.coreRevision}`)};
     const gateway=new RankingGatewayService(cache,client as never,core as never,local as never);
     const fallback=vi.fn(async():Promise<ComputeResponse>=>({protocol:COMPUTE_PROTOCOL,board:'players',version:{...localVersion},result:{available:true,entries:[],total:2}}));
-    return {authority,core,cache,client,local,localVersion,gateway,fallback};
+    return {authority,core,cache,client,local,localVersion,gateway,fallback,values,reserves};
   }
+  it('reuses Redis after a site release, while checking the new worker and invalidating on a fresh revision',async()=>{
+    const x=setup();
+    await x.gateway.read('players',query,x.fallback);
+    vi.stubEnv('APP_RELEASE','site-update');
+    const next={...version,release:'site-update'};
+    x.client.version.mockResolvedValue(next);
+    const gateway=new RankingGatewayService(x.cache,x.client as never,x.core as never,x.local as never);
+    expect((await gateway.read('players',query,x.fallback))?.total).toBe(1);
+    expect(x.client.compute).toHaveBeenCalledOnce();
+    const changed={...next,coreRevision:'3'};
+    x.authority.coreRevision='3';
+    x.client.version.mockResolvedValue(changed);
+    x.client.compute.mockResolvedValue({protocol:COMPUTE_PROTOCOL,board:'players',version:changed,result:{available:true,entries:[],total:4}});
+    expect((await gateway.read('players',query,x.fallback))?.total).toBe(4);
+    expect(x.client.compute).toHaveBeenCalledTimes(2);
+  });
   it('serves a HIT without a remote probe, remote calculation or projection query',async()=>{
     const x=setup();
     expect((await x.gateway.read('players',query,x.fallback))?.total).toBe(1);
@@ -41,8 +67,48 @@ describe('gateway cache and fallback',()=>{
     expect((await x.gateway.read('players',query,x.fallback))?.total).toBe(1);
     expect(x.client.compute).toHaveBeenCalledOnce();expect(x.fallback).not.toHaveBeenCalled();
     x.authority.coreRevision='4';
-    await expect(x.gateway.read('players',query,x.fallback)).rejects.toThrow('Secondary ranking compute is unavailable');
+    expect(await x.gateway.read('players',query,x.fallback)).toMatchObject({total:1,updating:true,snapshotAt:'2026-12-20T01:00:00.000Z'});
     expect(x.fallback).not.toHaveBeenCalled();
+  });
+  it('keeps verified results after Redis loss, isolating all filters and preferring live recovery',async()=>{
+    vi.stubEnv('RANKING_SECONDARY_ONLY','true');
+    const x=setup(),verified={...query,verified:true};
+    expect(await x.gateway.warm('players',verified,version)).toEqual({accepted:true});
+    x.values.clear();
+    x.client.compute.mockResolvedValue(null as never);
+    expect(await x.gateway.read('players',verified,x.fallback)).toMatchObject({updating:true,total:1});
+    for(const filter of [{verified:false},{region:'EU'},{dataset:'pioneer' as const},{q:'test'},{offset:50},{role:'tank' as const}]) {
+      await expect(x.gateway.read('players',{...verified,...filter},x.fallback)).rejects.toThrow('unavailable');
+    }
+    await expect(x.gateway.read('gear',verified,x.fallback)).rejects.toThrow('unavailable');
+    expect(x.fallback).not.toHaveBeenCalled();
+    x.client.compute.mockResolvedValue({protocol:COMPUTE_PROTOCOL,board:'players',version,result:{available:true,entries:[],total:2}});
+    expect(await x.gateway.read('players',verified,x.fallback)).toEqual({available:true,entries:[],total:2});
+    expect(x.reserves.size).toBe(1);
+  });
+  it('fills an empty reserve from current Redis without recomputing after migration',async()=>{
+    vi.stubEnv('RANKING_SECONDARY_ONLY','true');
+    const x=setup(),filtered={...query,track:'Volt',role:'healer' as const,region:'PS',verified:true};
+    await x.gateway.read('players',filtered,x.fallback);
+    x.reserves.clear();
+    x.client.compute.mockResolvedValue(null as never);
+    expect(await x.gateway.warm('players',filtered,version)).toEqual({accepted:true});
+    expect(x.client.compute).toHaveBeenCalledOnce();
+    x.values.clear();
+    expect(await x.gateway.read('players',filtered,x.fallback)).toMatchObject({available:true,updating:true,total:1});
+  });
+  it('does not return a reserve if visibility changes while it is being decoded',async()=>{
+    vi.stubEnv('RANKING_SECONDARY_ONLY','true');
+    const x=setup();
+    await x.gateway.read('players',query,x.fallback);
+    x.values.clear(); x.client.compute.mockResolvedValue(null as never);
+    const read=x.cache.readReserve.bind(x.cache);
+    vi.spyOn(x.cache,'readReserve').mockImplementation(async(...args)=>{
+      const result=await read(...args);
+      x.authority.visibilityRevision='2'; x.authority.coreRevision='3';
+      return result;
+    });
+    await expect(x.gateway.read('players',query,x.fallback)).rejects.toThrow('visibility changed');
   });
   it('cannot reuse an old source version after an import; requires caught-up fallback',async()=>{
     const x=setup();await x.gateway.read('players',query,x.fallback);x.authority.coreRevision='4';

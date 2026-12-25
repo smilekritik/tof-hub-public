@@ -8,7 +8,7 @@
     "bundle": "tsx scripts/build-bundle.ts",
     "build": "tsx scripts/build-bundle.ts",
     "package": "tsx scripts/package.ts",
-    "typecheck": "tsc --noEmit && tsc -p ../../scripts/game-processors/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.pipeline.json && tsc -p ../../scripts/game-processors/tsconfig.json",
     "pipeline": "tsx --tsconfig tsconfig.pipeline.json scripts/pipeline.ts",
     "apply-update": "tsx scripts/apply-update.ts"
   },

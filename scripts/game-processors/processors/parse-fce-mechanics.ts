@@ -1,6 +1,7 @@
 import { readGameSourceFileSync } from './game-source-reader';
 import fs from 'node:fs';
 import path from 'node:path';
+import {createBossGuide} from './boss-guide';
 
 function readJsonFile(filePath) {
   if (!fs.existsSync(filePath)) {
@@ -447,7 +448,108 @@ function writeBossCardDrafts({ fceDir, docsDir, completeCatalog, catalogByNumber
   return drafts;
 }
 
-function processFceMechanics(rawDir, projectRoot) {
+// A presentation accent derived from visible pixels, never a gameplay attribute.
+async function portraitAccent(file: string) {
+  const sharp = require(process.env.TOF_SHARP_MODULE || require.resolve('sharp', {paths: [path.resolve('apps/web')]}));
+  const pixels = await sharp(file).resize(48, 48, {fit: 'inside'}).ensureAlpha().raw().toBuffer();
+  const buckets = new Map<number, number[]>();
+  for (let i = 0; i < pixels.length; i += 4) {
+    const [r, g, b, a] = pixels.subarray(i, i + 4);
+    const saturation = Math.max(r, g, b) - Math.min(r, g, b);
+    if (a < 160 || saturation < 30) continue;
+    const key = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5);
+    const bin = buckets.get(key) || [0, 0, 0, 0];
+    bin[0] += saturation;
+    bin[1] += r * saturation;
+    bin[2] += g * saturation;
+    bin[3] += b * saturation;
+    buckets.set(key, bin);
+  }
+  const best = [...buckets.values()].sort((a, b) => b[0] - a[0])[0];
+  if (!best) return '#ffffff';
+  const rgb = best.slice(1).map(channel => channel / best[0]);
+  const lift = Math.max(0, 214 - Math.max(...rgb));
+  return '#' + rgb.map(channel => Math.round(channel + lift).toString(16).padStart(2, '0')).join('');
+}
+
+// Outside the current rotation only accept a complete, unambiguous actor family.
+// The full text report and drafts still cover other naming schemes.
+function catalogSkills(enData) {
+  const groups = new Map<string, Map<number, string>>();
+  for (const key of Object.keys(enData.Voidbuffdes || {})) {
+    const parts = key.match(/^(boss(?:_hum)?_\d+)_0?([1-5])_des$/i);
+    if (!parts) continue;
+    const actor = parts[1].toLowerCase();
+    const phase = Number(parts[2]);
+    const group = groups.get(actor) || new Map();
+    group.set(phase, group.has(phase) ? null : key);
+    groups.set(actor, group);
+  }
+  return [...groups].filter(([, phases]) => phases.size >= 4 && [...phases.values()].every(Boolean))
+    .map(([actor, phases]) => ({actor, refs: [...phases].sort(([a], [b]) => a - b)
+      .map(([, Key]) => ({Key, TableId: 'Voidbuffdes'}))}));
+}
+
+export async function addSeasonCards({rawDir, fceDir, bossCatalog, registeredNumbers, enData, ruData}) {
+  const file = 'Hotta/Content/Resources/CoreBlueprints/DataTable/BorderWarSeasonDataTable.json';
+  const seasons = readRows(path.join(rawDir, file));
+  const guide = createBossGuide(rawDir);
+  const generated = [];
+  const skipped = [];
+  const seen = new Set<string>();
+  const rotation = Object.keys(seasons).sort((a,b) => Number(b) - Number(a)).flatMap(season =>
+    (seasons[season].BorderWarAllBossList || []).map((encounter, slot) => {
+      const waves = encounter.AllChallengeWaves || [];
+      const actors = new Set<string>(waves.map(w => w.AttributeID?.replace(/^(boss(?:_hum)?_\d+)_\d+$/i, '$1').toLowerCase()));
+      const refs = waves.flatMap(wave => wave.BossSkillInfo || []).map(skill => skill.SkillDec).filter(ref => ref?.Key);
+      return {season, slot: slot + 1, map: encounter.BorderWarMapName, level: waves[0]?.BossLevel,
+        actor: [...actors][0], conflict: actors.size !== 1, refs};
+    }));
+  const catalog = catalogSkills(enData).map(group => ({...group, season: null, slot: null, map: undefined, level: undefined, conflict: false}));
+  for (const {season, slot, map, level, actor, conflict, refs} of [...rotation, ...catalog]) {
+    const num = extractBossNumber(actor);
+    if (num === null || registeredNumbers.has(num) || seen.has(actor)) continue;
+    seen.add(actor);
+    const origin = {season, slot, map, actor};
+    const reject = (reason: string) => skipped.push({...origin, reason});
+    if (conflict || !/^boss(?:_hum)?_\d+$/.test(actor)) { reject('conflicting wave actors'); continue; }
+    const skills = new Map<string, any>(refs.map(ref => [ref.Key, ref]));
+    const text = (data, ref) => data?.[ref.TableId?.split('.').pop()]?.[ref.Key]?.trim();
+    const mechanics = [...skills.values()].map((ref, index) => ({
+      key: ref.Key, namespace: ref.TableId?.split('.').pop(), index: String(index + 1), html: text(enData, ref),
+    }));
+    if (!mechanics.length || mechanics.some(m => !m.html)) { reject('missing localized mechanics'); continue; }
+    const matches = bossCatalog.bosses.filter(b => b.bossId.toLowerCase() === actor);
+    const photo = guide(undefined, actor);
+    const key = matches[0]?.bossId || photo?.name.Key;
+    const name = enData.ST_actorname?.[key];
+    const images = new Set(matches.map(b => b.imageMain).filter(Boolean));
+    const main = images.size === 1 ? [...images][0] as string : undefined;
+    const png = main && fs.existsSync(path.join(rawDir, main)) ? main : photo?.png;
+    if (!name || !png || !fs.existsSync(path.join(rawDir, png))) { reject('missing actor name or portrait'); continue; }
+    const slug = actor.replaceAll('_', '-');
+    const target = path.join(fceDir, 'bosses', slug + '.json');
+    if (fs.existsSync(target)) { reject('existing slug'); continue; }
+    const art = '/datamine/shared/media/' + png.replace(/\.png$/i, '.webp');
+    const card = {
+      slug, boss_id: key, boss_num: num, ladder_key: map,
+      ladder_level: level, art, preview: art, art_object_position: 'center center',
+      name_color: await portraitAccent(path.join(rawDir, png)),
+      en: {name, mechanics},
+      ru: {name: ruData?.ST_actorname?.[key] || name, mechanics: [...skills.values()].map((ref, i) =>
+        ({...mechanics[i], html: text(ruData, ref) || mechanics[i].html}))},
+      autoGenerated: true,
+    };
+    fs.writeFileSync(target, JSON.stringify(card, null, 2) + '\n');
+    registeredNumbers.add(num);
+    const {autoGenerated, ...editable} = card;
+    generated.push({...origin, slug, key, png, skills: [...skills.keys()], name, color: card.name_color, editable});
+  }
+  fs.writeFileSync(path.join(fceDir, 'fce-season-cards.json'), JSON.stringify({file, generated, skipped}, null, 2));
+  return generated;
+}
+
+async function processFceMechanics(rawDir, projectRoot) {
   if (!projectRoot || !fs.existsSync(path.join(projectRoot, "datamine"))) {
     projectRoot = resolveProjectRoot();
   }
@@ -511,6 +613,7 @@ function processFceMechanics(rawDir, projectRoot) {
     const boss = readJsonFile(path.join(curatedBossDir, file));
     const num = extractBossNumber(boss && boss.boss_id);
     if (num !== null) registeredNumbers.add(num);
+    if (Number.isInteger(boss?.monster_row_number)) registeredNumbers.add(boss.monster_row_number);
     if (boss && boss.en && Array.isArray(boss.en.mechanics)) {
       for (const m of boss.en.mechanics) {
         if (m.key && m.html && !enEntries[m.key]) {
@@ -527,6 +630,7 @@ function processFceMechanics(rawDir, projectRoot) {
     }
   }
 
+  await addSeasonCards({rawDir, fceDir, bossCatalog, registeredNumbers, enData, ruData});
   const filteredGameEnPath = path.join(fceDir, "Filtered_Game.json");
   const filteredGameRuPath = path.join(fceDir, "Filtered_Game_ru.json");
 
@@ -722,11 +826,11 @@ function resolveProjectRoot() {
 function main() {
   const projectRoot = resolveProjectRoot();
   const rawDir = resolveRawDir(projectRoot);
-  processFceMechanics(rawDir, projectRoot);
+  return processFceMechanics(rawDir, projectRoot);
 }
 
 if (require.main === module) {
-  main();
+  main().catch(error => { console.error(error); process.exitCode = 1; });
 }
 
 export {

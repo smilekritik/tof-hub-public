@@ -358,6 +358,18 @@
 .game-rich-text .game-range-dim {
   color: #64748b;
 }
+[data-game-color="red"] { --game-tone: #ff7979; }
+[data-game-color="green"] { --game-tone: #43d5af; }
+[data-game-color="blue"] { --game-tone: var(--sim-blue, var(--info-link, #2ba6df)); }
+[data-game-color="orange"] { --game-tone: #ffb061; }
+[data-game-color="purple"] { --game-tone: #cc98ff; }
+span[data-game-color],
+.game-rich-text [data-game-color],
+[data-game-color] .sim-num-hl,
+.game-rich-text [data-game-color] a {
+  color: var(--game-tone);
+  font-weight: 600;
+}
 .game-rich-text a {
   color: var(--info-link, #2ba6df);
   font-weight: 600;

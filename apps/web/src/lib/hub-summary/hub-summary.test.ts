@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { gameAsset } from '@tof-hub/game-assets';
 import type { HubSummary } from './types';
 
 // Invariants of the generated hub summary (scripts/generators/build-hub-summary.cjs).
@@ -36,7 +37,21 @@ describe('hub summary data', () => {
   });
 
   it('keeps every FCE boss for the hub picker in ladder order', () => {
-    expect(summary.datamine.fce.bosses).toHaveLength(summary.datamine.counts.fce);
+    const dataRoot = path.join(publicDir, 'game-data');
+    const {standard} = JSON.parse(readFileSync(path.join(dataRoot, 'fce-cards.json'), 'utf8')) as {
+      standard: Array<{slug: string; order: number; displayWebpUrl?: string; art?: string; preview?: string}>;
+    };
+    const orderedSlugs = standard.sort((a, b) => a.order - b.order).map(boss => boss.slug);
+    expect(summary.datamine.counts.fce).toBe(orderedSlugs.length);
+    expect(summary.datamine.fce.bosses.map(boss => boss.slug)).toEqual(orderedSlugs);
+    const runtime = JSON.parse(readFileSync(path.join(dataRoot, 'runtime/hub-summary.json'), 'utf8')) as HubSummary;
+    expect(runtime.datamine.fce).toEqual(summary.datamine.fce);
+    expect(runtime.datamine.counts.fce).toBe(orderedSlugs.length);
+    const mainHub = JSON.parse(readFileSync(path.join(dataRoot, 'main-hub.json'), 'utf8'));
+    const runtimeMainHub = JSON.parse(readFileSync(path.join(dataRoot, 'runtime/main-hub.json'), 'utf8'));
+    expect(runtimeMainHub).toEqual(mainHub);
+    const latest = standard.at(-1)!;
+    expect(mainHub.art.datamine).toBe(gameAsset(latest.displayWebpUrl || latest.art || latest.preview || ''));
     expect(summary.datamine.fce.bosses.every((boss) => boss.mechanic.en)).toBe(true);
   });
 

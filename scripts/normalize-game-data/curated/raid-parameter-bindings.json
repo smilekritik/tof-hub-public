@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "bindings": [
+    {
+      "variant": "Team8P_10_D_II",
+      "bossIds": [
+        "boss_hum_067_Team8P"
+      ],
+      "key": "C5BF31344DF88241F0ECEA988414939A",
+      "digest": "dcbbcde0831c269c",
+      "parameters": [
+        {
+          "source": "CoreBlueprints/Character/Monster/Boss_hum_067/Team8P/Boss067Team8PDataTable.json",
+          "kind": "curve",
+          "row": "FireRingPeriod",
+          "unit": "seconds",
+          "label": {
+            "en": "Fire ring interval",
+            "ru": "Интервал огненных колец"
+          }
+        }
+      ]
+    },
+    {
+      "variant": "Team8P_10_D_II",
+      "bossIds": [
+        "boss_hum_067_Team8P"
+      ],
+      "key": "DCB11F59424A95EB7C68018ECBCB4715",
+      "digest": "355d61d5be506c24",
+      "parameters": [
+        {
+          "source": "CoreBlueprints/Character/Monster/Boss_hum_067/Team8P/Boss067Team8PDataTable.json",
+          "kind": "curve",
+          "row": "IceDropPeriod",
+          "unit": "seconds",
+          "label": {
+            "en": "Ice drop interval",
+            "ru": "Интервал падения льда"
+          }
+        }
+      ]
+    },
+    {
+      "variant": "Team8P_10_D_II",
+      "bossIds": [
+        "boss_hum_067_Team8P"
+      ],
+      "key": "DDBEB9094ADF873A775E118C8334F921",
+      "digest": "244480ef71f804cb",
+      "parameters": [
+        {
+          "source": "CoreBlueprints/Character/Monster/Boss_hum_067/Team8P/Boss067Team8PDataTable.json",
+          "kind": "curve",
+          "row": "ThuLinePeriod",
+          "unit": "seconds",
+          "label": {
+            "en": "Lightning interval",
+            "ru": "Интервал молний"
+          }
+        }
+      ]
+    },
+    {
+      "variant": "Team8P_22_D_II",
+      "bossIds": [
+        "Boss_hum_089_Team8P_II"
+      ],
+      "key": "BA82E68D4E2DC9891F89EA8C9C0E7D5B",
+      "digest": "11bdc18d1abc0547",
+      "parameters": [
+        {
+          "source": "Abilities/NPC/Boss_hum_089/Team8P/Sun/GE_boss_089_T8P_Sun_Mark.json",
+          "kind": "duration",
+          "unit": "seconds",
+          "label": {
+            "en": "Mark",
+            "ru": "Метка"
+          }
+        }
+      ]
+    },
+    {
+      "variant": "Team8P_22_D_II",
+      "bossIds": [
+        "Boss_hum_089_Team8P_II"
+      ],
+      "key": "3BB0A222477A412E392758A53C6BE434",
+      "digest": "27b3061b6deb878f",
+      "parameters": [
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_089/Boss_089_T8P.json",
+          "kind": "curve",
+          "row": "MoonPlayerBuffTime",
+          "unit": "seconds",
+          "label": {
+            "en": "Moon effect",
+            "ru": "Эффект луны"
+          }
+        },
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_089/Boss_089_T8P.json",
+          "kind": "curve",
+          "row": "MoonPlayerBuffWaitTime",
+          "unit": "seconds",
+          "label": {
+            "en": "Delay",
+            "ru": "Задержка"
+          }
+        },
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_089/Boss_089_T8P.json",
+          "kind": "curve",
+          "row": "MoonPlayerCheckTime",
+          "unit": "seconds",
+          "label": {
+            "en": "Check interval",
+            "ru": "Интервал проверки"
+          }
+        }
+      ]
+    },
+    {
+      "variant": "Team8P_22_D_II",
+      "bossIds": [
+        "Boss_hum_089_Team8P_II"
+      ],
+      "key": "585BAFE4435D50D3A00302916D69AAFB",
+      "digest": "495763cf9976bbcc",
+      "parameters": [
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_089/Boss_089_T8P.json",
+          "kind": "curve",
+          "row": "StarPrepTime",
+          "unit": "seconds",
+          "label": {
+            "en": "Preparation",
+            "ru": "Подготовка"
+          }
+        },
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_089/Boss_089_T8P.json",
+          "kind": "curve",
+          "row": "StarAttackPerid",
+          "unit": "seconds",
+          "label": {
+            "en": "Strike interval",
+            "ru": "Интервал ударов"
+          }
+        },
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_089/Boss_089_T8P.json",
+          "kind": "curve",
+          "row": "StarMarkTime",
+          "unit": "seconds",
+          "label": {
+            "en": "Mark",
+            "ru": "Метка"
+          }
+        }
+      ]
+    },
+    {
+      "variant": "Team8P_22_D_II",
+      "bossIds": [
+        "Boss_hum_089_Team8P_II"
+      ],
+      "key": "1BF21B8348681E4E6FB98493A9EB6411",
+      "digest": "802c96ff83e70306",
+      "parameters": [
+        {
+          "source": "Abilities/NPC/Boss_hum_089/Team8P/Q4/Buff_boss_089_T8P_Q4_PlayerMark.json",
+          "kind": "duration",
+          "unit": "seconds",
+          "label": {
+            "en": "Mark",
+            "ru": "Метка"
+          }
+        },
+        {
+          "source": "Abilities/NPC/Boss_hum_089/Team8P/Q4/Buff_boss_089_T8P_Q4_PlayerMark.json",
+          "kind": "stackLimit",
+          "unit": "count",
+          "label": {
+            "en": "Stack cap",
+            "ru": "Предел зарядов"
+          }
+        }
+      ]
+    },
+    {
+      "variant": "Team8P_23_D_II",
+      "bossIds": [
+        "Boss_hum_091_Team8P_II"
+      ],
+      "key": "DCA6998C46DA4D79EA1215A528E361A7",
+      "digest": "0b67e163aa93599d",
+      "parameters": [
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_091/Team8P/Boss091Team8PEffectFigure.json",
+          "kind": "curve",
+          "row": "Boss091_Act11_FirstChangeElementTime",
+          "unit": "seconds",
+          "label": {
+            "en": "First change",
+            "ru": "Первая смена"
+          }
+        },
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_091/Team8P/Boss091Team8PEffectFigure.json",
+          "kind": "curve",
+          "row": "Boss091_Act11_ChangeElementTime",
+          "unit": "seconds",
+          "label": {
+            "en": "Change interval",
+            "ru": "Интервал смены"
+          }
+        }
+      ]
+    },
+    {
+      "variant": "Team8P_23_D_II",
+      "bossIds": [
+        "Boss_hum_091_Team8P_II"
+      ],
+      "key": "0D9D08334778C7A04E1E59A31E852FF9",
+      "digest": "1f9013b8b52f074d",
+      "parameters": [
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_091/Team8P/Boss091Team8PEffectFigure.json",
+          "kind": "curve",
+          "row": "Boss091_PlayerElement_Duration",
+          "unit": "seconds",
+          "label": {
+            "en": "Elemental power",
+            "ru": "Стихийная энергия"
+          }
+        },
+        {
+          "source": "CoreBlueprints/Character/Monster/boss_hum_091/Team8P/Boss091Team8PEffectFigure.json",
+          "kind": "curve",
+          "row": "Boss091_PlayerElement_InteractDuration",
+          "unit": "seconds",
+          "label": {
+            "en": "Interaction window",
+            "ru": "Окно взаимодействия"
+          }
+        }
+      ]
+    }
+  ]
+}

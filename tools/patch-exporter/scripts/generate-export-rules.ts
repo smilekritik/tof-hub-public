@@ -175,11 +175,22 @@ function main(): void {
   }
 
   const rules: Array<{ category: string; pattern: string; type: 'json' | 'png'; required: boolean; why?: string; smallMode?: boolean }> = [];
+  // An additive refresh preserves the traced baseline and its ordering.
+  if (refreshDeclared) rules.push(...config.rules);
+  // Match distinctive artwork families even when the client moves them outside NewGgy.
+  for (const name of ['huodongZH2_.*bg.*', 'UI_BBJHHD_Bkg.*']) {
+    const pattern = `Hotta/Content/Resources/UI/.*/${name}\\.uasset:png`;
+    if (!rules.some(rule => rule.pattern === pattern)) rules.push({
+      category: 'textures', pattern, type: 'png', required: false, why: 'season and event backgrounds in new UI folders',
+    });
+  }
   if (localization) {
-    rules.push({ category: 'localization', pattern: 'Hotta/Content/Localization/Game/[^/]+/Game\\.locres:json', type: 'json', required: true });
+    const pattern = 'Hotta/Content/Localization/Game/[^/]+/Game\\.locres:json';
+    if (!rules.some(rule => rule.pattern === pattern)) rules.push({ category: 'localization', pattern, type: 'json', required: true });
   }
   for (const root of RECURSIVE_ROOTS) {
-    rules.push({ category: 'tree', pattern: `${escape(root.root)}/.*\\.uasset:${root.type}`, type: root.type, required: false, why: root.why, ...(root.smallMode ? { smallMode: true } : {}) });
+    const pattern = `${escape(root.root)}/.*\\.uasset:${root.type}`;
+    if (!rules.some(rule => rule.pattern === pattern)) rules.push({ category: 'tree', pattern, type: root.type, required: false, why: root.why, ...(root.smallMode ? { smallMode: true } : {}) });
   }
   for (const type of ['json', 'png'] as const) {
     for (const dir of [...dirs[type]].sort()) {
@@ -190,10 +201,6 @@ function main(): void {
   }
 
   const requiredSet = new Set(required.map((file) => file.toLowerCase()));
-  // A declaration-only refresh adds coverage; only an actual trace may prune it.
-  if (refreshDeclared) {
-    for (const rule of config.rules) if (!rules.some(candidate => candidate.pattern === rule.pattern)) rules.push(rule);
-  }
   const keptRequirements = refreshDeclared ? config.requirements : config.requirements.filter((req: { paths?: string[] }) =>
     (req.paths ?? []).some((p) => requiredSet.has(p.toLowerCase()) || !p.includes('/')),
   );

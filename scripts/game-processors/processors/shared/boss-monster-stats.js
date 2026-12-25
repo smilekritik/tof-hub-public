@@ -64,21 +64,35 @@ function lastPhaseStats(bossNumber, tables) {
   return null;
 }
 
-/**
- * Fallback for bosses whose card number does not name their monster rows (Valkyrie: card `boss_hum_032`, ladder
- * waves `bjzq_3_1`…`bjzq_3_5`): the exact BorderWar wave attribute IDs of the boss's ladder entry, highest
- * trailing phase number.
- */
+// The ladder determines the final wave, not the highest row that happens to exist in the export.
 function lastPhaseStatsByAttributeIds(attributeIds, tables) {
-  const wanted = new Map((attributeIds || []).map((id) => [String(id).toLowerCase(), id]));
+  const finalId = attributeIds?.at(-1);
+  if (typeof finalId !== 'string' || !finalId) return null;
   for (const table of tables) {
-    const phases = Object.entries(table.rows).flatMap(([rowId, fields]) => {
-      const match = rowId.match(/_0*(\d)$/);
-      return match && wanted.has(rowId.toLowerCase()) && fields && typeof fields === 'object' ? [{ phase: Number(match[1]), rowId, fields }] : [];
-    }).sort((a, b) => b.phase - a.phase);
-    if (phases[0]) return { phase: phases.length, rowPhase: phases[0].phase, joinMethod: 'ladder-attribute-id', ...statRow(phases[0].rowId, phases[0].fields, table) };
+    const rows = Object.entries(table.rows).filter(([id]) => id.toLowerCase() === finalId.toLowerCase());
+    if (rows.length !== 1) continue;
+    const [rowId, fields] = rows[0];
+    if (!fields || typeof fields !== 'object') continue;
+    const suffix = rowId.match(/_(\d+)$/);
+    return { phase: attributeIds.length, rowPhase: suffix ? Number(suffix[1]) : null,
+      joinMethod: 'ladder-attribute-id', ...statRow(rowId, fields, table) };
   }
   return null;
 }
 
-module.exports = { MONSTER_OVERSEAS_RELATIVE, MONSTER_SHARED_RELATIVE, loadMonsterTables, deriveBossStats, statRow, lastPhaseStats, lastPhaseStatsByAttributeIds };
+const MONSTER_MMO_RELATIVE = 'Hotta/Content/Resources/CoreBlueprints/DataTable_MMO/DT_MonsterStaticData_MMO.json';
+
+// MMO values are the base attributes of the exact final wave, without an assumed combat formula.
+function mmoFinalBaseStats(attributeIds, level, rows) {
+  const finalId = attributeIds?.at(-1);
+  if (typeof finalId !== 'string' || !finalId || !Number.isFinite(level) || level <= 0) return null;
+  const matches = Object.entries(rows).filter(([id]) => id.toLowerCase() === finalId.toLowerCase());
+  if (matches.length !== 1) return null;
+  const [rowId, row] = matches[0];
+  const keys = ['MaxHealth', 'CommonAtkBase', ...Object.values(RESIST_FIELDS), 'FinalCritDef'];
+  if (!row || !keys.every(key => Number.isFinite(row[key]))) return null;
+  return { phase: attributeIds.length, level, rowId, sourcePath: MONSTER_MMO_RELATIVE,
+    fields: Object.fromEntries(keys.map(key => [key, row[key]])) };
+}
+
+module.exports = { MONSTER_MMO_RELATIVE, mmoFinalBaseStats, MONSTER_OVERSEAS_RELATIVE, MONSTER_SHARED_RELATIVE, loadMonsterTables, deriveBossStats, statRow, lastPhaseStats, lastPhaseStatsByAttributeIds };

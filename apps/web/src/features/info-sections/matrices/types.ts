@@ -20,6 +20,7 @@ export interface MatrixSlotPiece {
 }
 
 export interface MatrixStarEffect {
+  rich?: string;
   star: number;
   cs_score?: number;
   buff_id?: string | null;
@@ -33,6 +34,7 @@ export interface MatrixStarEffect {
 }
 
 export interface MatrixSetEffect {
+  rich?: string;
   piece_count?: number;
   count?: number;
   name?: string;

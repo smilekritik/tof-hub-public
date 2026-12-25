@@ -17,6 +17,16 @@ const result = normalizeWishBannersDataset(
   simulacra.items ?? [],
   rawGameDir,
 );
+const poolsPath = path.join(path.dirname(outputPath), 'wish-import-pools.json');
+const prior = fs.existsSync(poolsPath) ? JSON.parse(fs.readFileSync(poolsPath, 'utf8')) as typeof result.importPools : [];
+const pools = result.importPools.slice();
+if (!rawGameDir) {
+  // A schedule-only run cannot rediscover unscheduled blueprints.
+  const replaced = new Set([...pools, ...(result.materialized.en as {raw_banner_codes: string[]}[])].flatMap(b => b.raw_banner_codes));
+  pools.push(...prior.filter(b => !b.raw_banner_codes.some(code => replaced.has(code))));
+}
+fs.writeFileSync(poolsPath, JSON.stringify(pools, null, 2) + '\n');
+if (process.argv.includes('--pools-only')) process.exit(0);
 type BannerPatch = {
   id: string;
   raw_banner_codes?: string[];

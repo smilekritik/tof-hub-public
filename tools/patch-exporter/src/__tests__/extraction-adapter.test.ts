@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { runExtractionAdapter } from '../extraction-adapter';
 import { MockProcessRunner } from '../process-runner';
+import { loadExportRules } from '../selective-list';
 import type { GameDiscoveryResult } from '../discovery';
 
 test('Extraction Adapter: orchestrates UnrealExporter with MockProcessRunner without launching game', async () => {
@@ -138,7 +139,53 @@ test('an empty shard cannot validate against old output after an empty fallback'
     }), /UnrealExporter produced no files/);
     assert.equal(runner.invocations.length, 3);
     assert.equal(fs.readFileSync(path.join(outputDir, 'export-version.json'), 'utf8'), 'previous');
-    assert.deepEqual(fs.readdirSync(path.join(outputDir, '.config')), ['current-export-run.json']);
+    assert.deepEqual(fs.readdirSync(outputDir), ['export-version.json']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Full retries nonempty incomplete partitions without mixing old, failed and successful files', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'extract-incomplete-'));
+  try {
+    const gamePath = path.join(root, 'game');
+    const outputDir = path.join(root, 'raw');
+    const rules = loadExportRules();
+    fs.mkdirSync(gamePath);
+    const populate = (dir: string) => {
+      for (const file of [...rules.requirements.map(r => r.paths[0]),
+        ...rules.imageRequirementGroups.map(group => path.join(group.relativePath, 'sample.png'))]) {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        fs.writeFileSync(path.join(dir, file), '{}');
+      }
+    };
+    populate(outputDir);
+    fs.writeFileSync(path.join(outputDir, 'old.png'), 'old');
+    const runner = new MockProcessRunner({ handlers: [{
+      match: () => true,
+      result: (_, [config]) => {
+        const { OutputPath } = JSON.parse(fs.readFileSync(config, 'utf8'));
+        if (config.endsWith('current-export-run.json')) populate(OutputPath);
+        else fs.writeFileSync(path.join(OutputPath, path.basename(config)), 'partial');
+        return { exitCode: 0 };
+      },
+    }] });
+    const result = await runExtractionAdapter({
+      discovery: {
+        gamePath, paksDir: gamePath, configDir: null, mappingFiles: [], sourceType: 'explicit_argument',
+        versionInfo: {
+          version: '1.0', appVersion: '', section: '', branch: '', clientName: '', clientNameRu: '',
+          hash: '', sourceFile: '', lastUpdate: '', lastUpdateIso: '',
+        },
+      },
+      outputDir, mode: 'Full', workers: 2, processRunner: runner,
+    });
+    assert.equal(runner.invocations.length, 3);
+    assert.equal(result.success, true);
+    assert.equal(result.validationReport.targetDir, outputDir);
+    assert.equal(fs.existsSync(path.join(outputDir, 'old.png')), false);
+    assert.equal(fs.existsSync(path.join(outputDir, 'shard-1.json')), false);
+    assert.equal(JSON.parse(fs.readFileSync(result.configFilePath, 'utf8')).OutputPath, outputDir);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

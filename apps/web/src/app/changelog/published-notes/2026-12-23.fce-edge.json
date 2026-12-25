@@ -1,0 +1,9 @@
+{
+  "section": "Datamine",
+  "tag": "FIX",
+  "href": "/datamine/fce/",
+  "text": {
+    "en": "Removed a thin bright line along the right edge of boss cards while artwork loads.",
+    "ru": "Убрали светлую полоску справа на карточках боссов при загрузке иллюстраций."
+  }
+}

@@ -20,7 +20,6 @@ import type {
   ItemsSortDirection,
 } from './items-types';
 import { ITEMS_COPY } from './items-copy';
-import { mergeItemsData } from './items-data';
 import {
   filterItemRows,
   sortItemRows,
@@ -174,7 +173,9 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
   const tableWrapRef = useRef<HTMLDivElement>(null);
 
   // Client Dataset Store for dynamically fetched datasets
-  const [dynamicDatasets, setDynamicDatasets] = useState<Partial<Record<ItemsMode, ItemRow[]>>>({});
+  const [gachaDatasets, setGachaDatasets] = useState<Partial<Record<Locale, ItemRow[]>>>({});
+  const gachaRows = gachaDatasets[currentLocale];
+  const serverData = (!initialLocale || currentLocale === initialLocale) && initialData && Object.keys(initialData).length ? initialData : null;
   const [mmoDatasets, setMmoDatasets] = useState<Partial<Record<Locale, ItemRow[]>>>({});
   const mmoRows = mmoDatasets[currentLocale];
   const headerInset = useSiteHeaderInset(mode === 'mmo' && Boolean(mmoRows));
@@ -193,11 +194,8 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
   // Base items per mode
   const currentRows = useMemo(() => {
     if (mode === 'mmo') return mmoRows ?? [];
-    if (dynamicDatasets[mode] && dynamicDatasets[mode]!.length > 0) {
-      return dynamicDatasets[mode]!;
-    }
-    return mergeItemsData(initialData, mode);
-  }, [initialData, mode, dynamicDatasets, mmoRows]);
+    return serverData ? normalizeItemRows(serverData) : gachaRows ?? [];
+  }, [serverData, mode, gachaRows, mmoRows]);
 
   // The Renamed chip only exists where the curated rename table actually matched rows.
   const showRenamedFilter = useMemo(
@@ -209,45 +207,15 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
   // ?mode=mmo link must not pay for the gacha payload before the mmo one.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (mode !== 'gacha' || dynamicDatasets.gacha || initialData) return;
-
-    // Fetch full Gacha dataset if available
-    const gachaUrls = [
+    if (mode === 'mmo' ? mmoRows : serverData || gachaRows) return;
+    const controller = new AbortController();
+    const setDatasets = mode === 'mmo' ? setMmoDatasets : setGachaDatasets;
+    const urls = mode === 'gacha' ? [
       `/game-data/${currentLocale}/runtime/items.json`,
       `/game-data/${currentLocale}/datamine/items.json`,
-      `/datamine/items/data/merged_mapping_with_original.json`,
-    ];
-
-    const tryFetch = async (urls: string[], targetMode: ItemsMode) => {
-      for (const url of urls) {
-        try {
-          const res = await fetch(url);
-          if (res.ok) {
-            const data = await res.json();
-            if (data && typeof data === 'object' && Object.keys(data).length > 0) {
-              const itemsMap = data.items && Array.isArray(data.items)
-                ? Object.fromEntries(data.items.map((it: any, idx: number) => [String(it.num || idx + 1), it]))
-                : data;
-              const rows = mergeItemsData(itemsMap, targetMode);
-              if (rows.length > 0) {
-                setDynamicDatasets((prev) => ({ ...prev, [targetMode]: rows }));
-                return;
-              }
-            }
-          }
-        } catch {}
-      }
-    };
-
-    tryFetch(gachaUrls, 'gacha');
-  }, [currentLocale, mode, dynamicDatasets.gacha]);
-
-  // When mode switches to MMO, attempt fetch of MMO data if not already loaded
-  useEffect(() => {
-    if (mode !== 'mmo' || mmoRows) return;
-    const controller = new AbortController();
-
-    const mmoUrls = [
+      '/game-data/en/runtime/items.json',
+      '/datamine/items/data/merged_mapping_with_original.json',
+    ] : [
       `/game-data/${currentLocale}/runtime/items-mmo.json`,
       `/game-data/${currentLocale}/datamine/items-mmo.json`,
       '/game-data/en/runtime/items-mmo.json',
@@ -257,7 +225,7 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
     ];
 
     (async () => {
-      for (const url of mmoUrls) {
+      for (const url of urls) {
         try {
           const res = await fetch(url, {signal: controller.signal});
           if (res.ok) {
@@ -268,7 +236,7 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
                 : data;
               const rows = normalizeItemRows(itemsMap);
               if (rows.length > 0) {
-                if (!controller.signal.aborted) setMmoDatasets((prev) => ({...prev, [currentLocale]: rows}));
+                if (!controller.signal.aborted) setDatasets((prev) => ({...prev, [currentLocale]: rows}));
                 return;
               }
             }
@@ -277,10 +245,10 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
           if (controller.signal.aborted) return;
         }
       }
-      if (!controller.signal.aborted) setMmoDatasets((prev) => ({...prev, [currentLocale]: []}));
+      if (!controller.signal.aborted) setDatasets((prev) => ({...prev, [currentLocale]: []}));
     })();
     return () => controller.abort();
-  }, [mode, mmoRows, currentLocale]);
+  }, [mode, mmoRows, gachaRows, serverData, currentLocale]);
 
   const isInitialMount = useRef(true);
   const prevFilterState = useRef({ filter, search, mode, tradeFilter });

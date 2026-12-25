@@ -330,6 +330,8 @@ model ProjectionConsumer {
 
 /// Resumable background cache warmup; contains no upload payload or user data.
 model RankingWarmupState {
+  retryIndices Int[] @default([]) @map("retry_indices")
+  passDay String? @map("pass_day")
   consumerId String @id @map("consumer_id")
   revision String?
   completedRevision String? @map("completed_revision")
@@ -340,6 +342,16 @@ model RankingWarmupState {
   updatedAt DateTime @default(dbgenerated("clock_timestamp()")) @map("updated_at") @db.Timestamptz(6)
   consumer ProjectionConsumer @relation(fields:[consumerId],references:[id],onDelete:Restrict,onUpdate:NoAction)
   @@map("ranking_warmup_state")
+}
+
+model RankingReserve {
+  boardKey String @id @map("board_key")
+  fingerprint String
+  visibility String
+  pioneerRevision String @map("pioneer_revision")
+  savedAt DateTime @default(dbgenerated("clock_timestamp()")) @map("saved_at") @db.Timestamptz(6)
+  payload Bytes
+  @@map("ranking_reserve")
 }
 
 /// Immutable after its creating transaction commits. Sequence order is only a scan order.

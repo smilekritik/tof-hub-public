@@ -164,6 +164,11 @@
       "required": true
     },
     {
+      "path": "seq/data/seq-identities.json",
+      "producer": "build-seq-data.js",
+      "required": true
+    },
+    {
       "path": "seq/data/seq-boss-cache.json",
       "producer": "build-seq-data.js",
       "required": true
@@ -207,6 +212,11 @@
       "path": "fce/data/Filtered_Game_Unregistered_By_Boss_ru.json",
       "producer": "parse-fce-mechanics.js",
       "required": false
+    },
+    {
+      "path": "fce/data/fce-season-cards.json",
+      "producer": "parse-fce-mechanics.js",
+      "required": true
     },
     {
       "path": "fce/data/fce-unregistered-bosses.json",

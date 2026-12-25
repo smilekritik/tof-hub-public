@@ -427,47 +427,47 @@ export const SimulacraHeroCard: React.FC<SimulacraHeroCardProps> = ({
       {/* Hero Body */}
       <div className={styles.simCharHeroBody}>
         <div className={styles.simCharHeroHeader}>
-          <div className={styles.simCharHeroNameRow}>
+          <div className={styles.simCharHeroIdentity}>
             <h2 className={styles.simCharHeroName}>{charName}</h2>
-            {!isMmo && (
-              <div className={styles.simHeroPrimaryStats}>
-                <div
-                  className={`${styles.simHeroPrimaryStat} ${styles.simHeroPrimaryStatShatter}`}
-                >
-                  <span className={styles.simHeroPrimaryLabel}>{strings.statShatter}</span>
-                  <span className={styles.simStatBoxValWrap}>
-                    {shatterGrade && GRADE_ICONS[shatterGrade] && (
-                      <GameStatGrade
-                        className={styles.simStatGradeImg}
-                        grade={shatterGrade}
-                        title={fillText(localeText(locale)('Grade {0}'), [shatterGrade])}
-                      />
-                    )}
-                    <span className={`${styles.simStatBoxVal} ${styles.simHeroPrimaryValueShatter}`}>
-                      {String(shatterVal)}
-                    </span>
-                  </span>
-                </div>
-
-                <div className={`${styles.simHeroPrimaryStat} ${styles.simHeroPrimaryStatCharge}`}>
-                  <span className={styles.simHeroPrimaryLabel}>{strings.statCharge}</span>
-                  <span className={styles.simStatBoxValWrap}>
-                    {chargeGrade && GRADE_ICONS[chargeGrade] && (
-                      <GameStatGrade
-                        className={styles.simStatGradeImg}
-                        grade={chargeGrade}
-                        title={fillText(localeText(locale)('Grade {0}'), [chargeGrade])}
-                      />
-                    )}
-                    <span className={`${styles.simStatBoxVal} ${styles.simHeroPrimaryValueCharge}`}>
-                      {String(chargeVal)}
-                    </span>
-                  </span>
-                </div>
-              </div>
-            )}
+            <div className={styles.simCharHeroWeaponName}>{weaponName}</div>
           </div>
-          <div className={styles.simCharHeroWeaponName}>{weaponName}</div>
+          {!isMmo && (
+            <div className={styles.simHeroPrimaryStats}>
+              <div
+                className={`${styles.simHeroPrimaryStat} ${styles.simHeroPrimaryStatShatter}`}
+              >
+                <span className={styles.simHeroPrimaryLabel}>{strings.statShatter}</span>
+                <span className={styles.simStatBoxValWrap}>
+                  {shatterGrade && GRADE_ICONS[shatterGrade] && (
+                    <GameStatGrade
+                      className={styles.simStatGradeImg}
+                      grade={shatterGrade}
+                      title={fillText(localeText(locale)('Grade {0}'), [shatterGrade])}
+                    />
+                  )}
+                  <span className={`${styles.simStatBoxVal} ${styles.simHeroPrimaryValueShatter}`}>
+                    {String(shatterVal)}
+                  </span>
+                </span>
+              </div>
+
+              <div className={`${styles.simHeroPrimaryStat} ${styles.simHeroPrimaryStatCharge}`}>
+                <span className={styles.simHeroPrimaryLabel}>{strings.statCharge}</span>
+                <span className={styles.simStatBoxValWrap}>
+                  {chargeGrade && GRADE_ICONS[chargeGrade] && (
+                    <GameStatGrade
+                      className={styles.simStatGradeImg}
+                      grade={chargeGrade}
+                      title={fillText(localeText(locale)('Grade {0}'), [chargeGrade])}
+                    />
+                  )}
+                  <span className={`${styles.simStatBoxVal} ${styles.simHeroPrimaryValueCharge}`}>
+                    {String(chargeVal)}
+                  </span>
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Base / Max Stats Grid */}

@@ -17,6 +17,7 @@ import { reconcileOowEnemyPngDownloads, validateOowEffectCatalogMedia } from './
 import { prepareLocalizationSources, publishLocaleProjection, writeLocalizationManifest, type LocalizationSource } from './localization';
 import { SUPPORTED_LOCALES } from '../../../packages/i18n/src/constants';
 import {readArtworkHistory} from '../../../scripts/normalize-game-data/artwork-history';
+import {writeArtworkReview} from './artwork-review';
 
 type WishBannerAssetRow = { assets?: Record<string, string | null> };
 type WishPoolCandidate = {
@@ -581,11 +582,8 @@ export async function runLocaleProjections(
 export async function finalizeLocaleOutputs(options: PipelineOptions, stageDir: string, publicDir: string, reportsDir: string, env: NodeJS.ProcessEnv): Promise<void> {
   const gameData = path.join(publicDir, 'game-data');
   await runGeneratorSteps(options, POST_LOCALE_GENERATORS, generatorEnvironment(options, stageDir, publicDir, env));
-  const runtimeModule = await import('../../../scripts/lib/pipeline-api.cjs');
-  runtimeModule.buildRuntimeData(gameData);
   const localizationFile = path.join(gameData, 'localization-manifest.json');
   const locales: string[] = fs.existsSync(localizationFile) ? JSON.parse(fs.readFileSync(localizationFile, 'utf8')).availableLocales ?? [] : [];
-  for (const locale of locales) copyTree(path.join(gameData, locale), path.join(publicDir, locale));
   copyTree(path.join(gameData, 'tools', 'data'), path.join(publicDir, 'tools', 'data'));
   if (fs.existsSync(path.join(gameData, 'comp.json'))) fs.copyFileSync(path.join(gameData, 'comp.json'), path.join(publicDir, 'comp.json'));
   const manifestFile = path.join(gameData, 'release-manifest.json');
@@ -594,6 +592,10 @@ export async function finalizeLocaleOutputs(options: PipelineOptions, stageDir: 
     manifest.locales = locales;
     fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
   }
+  // Publish the same locale list in the runtime manifest and the full manifest.
+  const runtimeModule = await import('../../../scripts/lib/pipeline-api.cjs');
+  runtimeModule.buildRuntimeData(gameData);
+  for (const locale of locales) copyTree(path.join(gameData, locale), path.join(publicDir, locale));
   if (fs.existsSync(localizationFile)) fs.copyFileSync(localizationFile, path.join(reportsDir, 'localization-manifest.json'));
 }
 
@@ -774,6 +776,8 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
   const reportsDir = path.join(options.outDir, 'pre-release');
   fs.mkdirSync(publicDir, { recursive: true });
   fs.mkdirSync(reportsDir, { recursive: true });
+  // Only include evidence from this export, even when generators are skipped or partial.
+  fs.rmSync(path.join(reportsDir, 'raid-parameter-discovery.json'), { force: true });
   if (!steps.has('normalize')) {
     fs.rmSync(path.join(reportsDir, 'wish-unmapped-pools.json'), { force: true });
     fs.rmSync(path.join(reportsDir, 'wish-artwork-candidates'), { recursive: true, force: true });
@@ -785,6 +789,7 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
     UV_THREADPOOL_SIZE: process.env.UV_THREADPOOL_SIZE || String(cpuCount()),
     // Raw-only generator scans, shared by the base run and every locale lane.
     TOF_GENERATOR_CACHE_DIR: path.resolve(options.workDir, 'generator-cache'),
+    TOF_ARTWORK_DECISIONS: path.resolve(options.workDir, 'artwork-decisions.json'),
     // Raw-only processor scans valid for this run only (the raw export cannot change mid-run): computed by the
     // base pass, reused by every locale lane. A resumed run without the processors step recomputes them.
     TOF_RUN_CACHE_DIR: path.resolve(options.workDir, 'run-cache'),
@@ -833,6 +838,9 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
   let mediaChecked = false;
   await timed('stage', () => prepareStage(options, stageDir));
   await timed('processors', () => runProcessors(options, stageDir, env));
+  if (steps.has('processors')) {
+    await writeArtworkReview(path.join(stageDir, 'info/arts/data'), options.rawDir, reportsDir, options.locations.sharpModule);
+  }
   await timed('normalize', () => normalize(options, stageDir, publicDir, reportsDir));
   // Media runs before the generators (some verify the textures they reference exist) and
   // once more after them for the textures only the tool data references; the WebP cache
@@ -871,6 +879,8 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
     [path.join(stageDir, 'info', 'arts', 'data', 'artworks-new.json'), 'new-artworks.json'],
     [path.join(stageDir, 'info', 'simulacra', 'data', 'asset-binding-coverage.json'), 'character-art-bindings.json'],
     [path.join(stageDir, 'datamine', 'fce', 'data', 'fce-unregistered-bosses.json'), 'fce-unregistered-bosses.json'],
+    [path.join(stageDir, 'datamine', 'fce', 'data', 'fce-season-cards.json'), 'fce-season-cards.json'],
+    [path.join(stageDir, 'datamine', 'seq', 'data', 'seq-identities.json'), 'seq-identities.json'],
     [path.join(stageDir, 'datamine', 'fce', 'docs', 'ALL_BOSSES_TEXTS.md'), 'fce-all-bosses.md'],
     [path.join(stageDir, 'datamine', 'fce', 'docs', 'NEW_BOSSES_TEXTS.md'), 'fce-new-bosses.md'],
     [path.join(stageDir, 'datamine', 'fce', 'docs', 'BOSS_CARD_DRAFTS.md'), 'fce-boss-card-drafts.md'],

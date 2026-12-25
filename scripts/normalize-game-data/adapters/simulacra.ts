@@ -417,12 +417,14 @@ export function normalizeSimulacraDataset(legacySourceDir: string, rawSourceDir?
           star: adv.star ?? 0,
           name: advNames.en,
           description: advDescs.en,
+          ...(adv.rich_en ? { rich: adv.rich_en } : {}),
           multipliers: deepClone(adv.multipliers || {}),
         });
         advancementsRu.push({
           star: adv.star ?? 0,
           name: advNames.ru,
           description: advDescs.ru,
+          ...(adv.rich_ru ? { rich: adv.rich_ru } : {}),
           multipliers: deepClone(adv.multipliers || {}),
         });
       }

@@ -7,7 +7,7 @@ import { useI18n } from '@/lib/i18n';
 import { EncounterChoice, ExportButton, MediaLightbox, setStoredServerMode } from '@tof-hub/ui';
 import { PillSwitcher } from '@/components/pill-switcher/pill-switcher';
 import { gameAsset } from '@tof-hub/game-assets';
-import { BossDefenses, BossStatsToggle, useBossStatsVisible } from '../components/boss-defenses';
+import { BossBaseStats, BossDefenses, BossStatsToggle, useBossStatsVisible } from '../components/boss-defenses';
 import type { FceViewProps, FceMode, FceBossItem, FceMechanicItem } from './fce-types';
 import { FCE_COPY } from './fce-copy';
 import { mergeFceData, getDefaultBossSlug, toBossUrlHash, resolveBossSlugFromHash } from './fce-data';
@@ -499,7 +499,7 @@ export function FceView({ initialData, initialCards, initialMode, initialBoss, s
 
             </div>
           ) : (
-            <EncounterChoices label={translateUiText('Boss Selector', activeLocale)} selectedKey={selectedSlug} layout="columns">
+            <EncounterChoices label={translateUiText('Boss Selector', activeLocale)} selectedKey={selectedSlug} layout="columns" className={styles.bossChoices}>
                   {bosses.map((boss) => {
                     const isActive = boss.slug === selectedSlug;
                     const bName = bossDisplayName(boss, currentLocale);
@@ -538,6 +538,15 @@ export function FceView({ initialData, initialCards, initialMode, initialBoss, s
                   hpIcon={statIcons?.hp}
                   critIcon={statIcons?.crit}
                   data={{resistPct: activeBoss.last_phase.derived.resistPct, finalCritDefPct: activeBoss.last_phase.derived.finalCritDefPct, maxHealth: activeBoss.last_phase.fields.MaxHealth ?? null}}
+                />}
+
+                {statsVisible && mode === 'mmo' && activeBoss.mmo_last_phase && <BossBaseStats
+                  className={styles.cardDefenses}
+                  style={{'--fce-copy-width': `${activeBoss.copy_width ?? 1300}px`} as React.CSSProperties}
+                  label={displayName}
+                  data={activeBoss.mmo_last_phase}
+                  hpIcon={statIcons?.hp}
+                  critIcon={statIcons?.crit}
                 />}
 
                 {/* Left Mechanics Copy */}
@@ -628,9 +637,9 @@ export function FceView({ initialData, initialCards, initialMode, initialBoss, s
         <MediaLightbox
           isOpen={artOpen}
           onClose={() => setArtOpen(false)}
-          src={bossArtSrc}
+          src={gameAsset(activeBoss?.displayWebpUrl || activeBoss?.art || '', 'png')}
           webpSrc={bossArtSrc}
-          showPngDownload={false}
+          downloadPngLabel={isRu ? 'Скачать PNG' : translateUiText('Download PNG', currentLocale)}
           downloadWebpLabel={isRu ? 'Скачать WebP' : translateUiText('Download WebP', currentLocale)}
           title={displayName}
           alt={displayName}
@@ -642,7 +651,7 @@ export function FceView({ initialData, initialCards, initialMode, initialBoss, s
       {/* Floating Download Button (Fixed to bottom-right of viewport, matching legacy) */}
       {activeBoss && (
         <div ref={exportBarRef} className={styles.exportBar}>
-          {activeBoss.last_phase && mode !== 'mmo' && <BossStatsToggle visible={statsVisible} onToggle={toggleStats} />}
+          {(mode === 'mmo' ? activeBoss.mmo_last_phase : activeBoss.last_phase) && <BossStatsToggle visible={statsVisible} onToggle={toggleStats} />}
           <ExportButton
             aria-label={copy.downloadAria}
             busy={isRendering}

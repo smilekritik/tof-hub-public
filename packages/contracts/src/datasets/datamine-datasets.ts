@@ -191,6 +191,19 @@ export const SeqCacheDatasetSchema = z.object({
   meta: z.record(z.string(), z.unknown()).optional(),
   rows: z.record(z.string(), z.number()).optional(),
   stages: z.array(SeqStageRawSchema),
+  roomCounts: z.object({ frost: z.number().int().nonnegative(), flame: z.number().int().nonnegative(),
+    volt: z.number().int().nonnegative(), physical: z.number().int().nonnegative(), altered: z.number().int().nonnegative() }).partial().optional(),
+  alteredRounds: z.array(z.object({
+    round: z.number().int().positive(),
+    waves: z.array(z.object({
+      poolId: z.string(),
+      enemies: z.array(z.object({
+        attributeId: z.string(), classPath: z.string(), count: z.number().int().nullable(),
+        nameEn: z.string().nullable(), nameRu: z.string().nullable(),
+        maxHealth: z.number().nullable(), atk: z.number().nullable(),
+      })),
+    })),
+  })).optional(),
 }).passthrough();
 
 // ==========================================

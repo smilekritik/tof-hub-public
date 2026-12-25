@@ -54,11 +54,16 @@ export type CaptureOrigin='legacy'|'live'|'test'|'unknown';
  */
 export function resolveCaptureScan<Scan extends CaptureSession|undefined>(scan:Scan):Scan {
   const install=scan?.install,channel=install?.launcherBranch??'';
-  if(!scan||!install||install.status!=='conflict'||!/^HTIntl[A-Za-z]{1,32}$/.test(channel)||channel==='HTIntlPTR'||install.appId!=='1000129'||install.cdn!=='global'
+  const global=/^HTIntl[A-Za-z]{1,32}$/.test(channel)&&channel!=='HTIntlPTR'&&install?.appId==='1000129'&&install.cdn==='global';
+  // 2.3.1 exported Taiwan Steam as an unresolved launcher-only conflict.
+  const taiwanSteam=channel==='HTTwOBSteam'&&install?.appId==='2000003'&&install.cdn==='taiwan'
+    &&install.distribution==='unknown'&&scan?.environment==='unknown';
+  if(!scan||!install||install.status!=='conflict'||(!global&&!taiwanSteam)
     ||!/^OBPC_\d+(?:_\d+)*$/.test(install.resourceBranch??'')||install.reasons.length!==1
     ||install.reasons[0]!==`launcher channel ${channel} contradicts the resource branch`
     ||scan.distribution||scan.environment==='test')return scan;
-  return {...scan,install:{...install,status:'verified',distribution:'global-live',reasons:[]},distribution:'global-live',
+  const distribution=taiwanSteam?'taiwan-live':'global-live';
+  return {...scan,install:{...install,status:'verified',distribution,reasons:[]},distribution,
     ...(scan.environment==='unknown'?{environment:'live',environmentSource:'verified-rule'}:{})};
 }
 /** Legacy exports keep their existing behavior; new unresolved or unfinished captures are view-only. */

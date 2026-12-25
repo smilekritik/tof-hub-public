@@ -814,6 +814,20 @@ function toPascalCase(str) {
   return (str || '').split(/[_ -]+/).map(s => s.charAt(0).toUpperCase() + s.slice(1)).join('');
 }
 
+// Keep explicit client colors in presentation fields only. Formula matching,
+// search and changelog comparisons continue to consume plain text.
+export function coloredDescription(raw: string | undefined) {
+  if (!raw || !/<(?:red|green|blue|orange|purple)>/i.test(raw)) return '';
+  let found = false;
+  const text = raw.replace(/<(red|green|blue|orange|purple)>([^<]*?)<\/(?:\1)?>|<[^>]*>/gi,
+    (_, tag, content) => {
+      if (!tag) return '';
+      found = true;
+      return '<' + tag.toLowerCase() + '>' + content + '</>';
+    });
+  return found ? text.replace(/\\n|\r\n/g, '\n').trim() : '';
+}
+
 function resolveAdvancement({
   locResolver,
   fam,
@@ -877,15 +891,14 @@ function resolveAdvancement({
 
     if (starRow?.RemouldDetail?.Key) {
       const rKey = starRow.RemouldDetail.Key;
-      const resEn = locResolver.resolve(starRow.RemouldDetail, { locale: 'en' });
-      const resRu = locResolver.resolve(starRow.RemouldDetail, { locale: 'ru', fallbackLocale: 'en' });
+      const resEn = locResolver.resolve(starRow.RemouldDetail, { locale: 'en', clean: false });
+      const resRu = locResolver.resolve(starRow.RemouldDetail, { locale: 'ru', fallbackLocale: 'en', clean: false });
       const tEn = cleanHtmlTags(resEn?.text);
-      const tRu = cleanHtmlTags(resRu?.text || tEn);
       if (tEn && tEn.toLowerCase() !== 'none' && tEn !== '无' && tEn.toLowerCase() !== 'нет') {
         chosenKey = rKey;
         chosenNs = starRow.RemouldDetail.TableId || 'WeaponUpgradeStarData';
-        rawTextEn = tEn;
-        rawTextRu = tRu;
+        rawTextEn = resEn.text;
+        rawTextRu = resRu?.text || rawTextEn;
       }
     }
   }
@@ -1000,7 +1013,7 @@ function resolveAdvancement({
   const tipRow = chosenKey && tipsByDescKey ? tipsByDescKey.get(chosenKey.toLowerCase()) : null;
   const descParams = (starRowParams && starRowParams.length > 0) ? starRowParams : (tipRow?.DescParam || []);
 
-  function formatAdvDesc(desc) {
+  function formatAdvDesc(desc, colored = false) {
     if (!desc || typeof desc !== 'string') return '';
     let formatted = desc.replace(/\{(\d+)\}(%?)/g, (match, p1, pct) => {
       const idx = parseInt(p1, 10);
@@ -1067,7 +1080,7 @@ function resolveAdvancement({
       }
     });
 
-    formatted = cleanHtmlTags(formatted).trim();
+    formatted = colored ? coloredDescription(formatted) : cleanHtmlTags(formatted).trim();
     formatted = formatted.replace(/\{[0-9]+\}%?/g, '—').replace(/\{[^{}]*\}/g, '—');
     return formatted;
   }
@@ -1089,6 +1102,8 @@ function resolveAdvancement({
     desc_en: descEn,
     desc_ru: descRu,
     multipliers,
+    rich_en: formatAdvDesc(rawTextEn, true) || undefined,
+    rich_ru: formatAdvDesc(rawTextRu, true) || undefined,
     key: chosenKey,
     namespace: chosenNs,
     isGeneric: false
@@ -3039,7 +3054,7 @@ function localizeCuratedPassives(passives: any[], en: any, ru: any, culture: boo
 }
 
 /** Read original StringTables as source text, then replace by exact translated namespace/key. */
-export function loadSimulacraLocalization(archiveReader, rawDir) {
+export function loadSimulacraStringTables(rawDir: string, readTable: (file: string) => any) {
   const sourceStrings = {};
   const stringTableNamespaces = new Map<string, string>();
   for (const relative of [
@@ -3052,7 +3067,7 @@ export function loadSimulacraLocalization(archiveReader, rawDir) {
     for (const file of fs.readdirSync(directory, {recursive: true})) {
       if (typeof file !== 'string' || !file.endsWith('.json')) continue;
       const sourcePath = `${relative}/${file.replace(/\\/g, '/')}`;
-      const exported = archiveReader.findAndRead([sourcePath])?.data;
+      const exported = readTable(sourcePath);
       for (const item of Array.isArray(exported) ? exported : [exported]) {
         const table = item?.StringTable;
         if (table?.TableNamespace && table.KeysToEntries) {
@@ -3065,6 +3080,12 @@ export function loadSimulacraLocalization(archiveReader, rawDir) {
       }
     }
   }
+  return {sourceStrings, stringTableNamespaces};
+}
+
+export function loadSimulacraLocalization(archiveReader, rawDir) {
+  const {sourceStrings, stringTableNamespaces} = loadSimulacraStringTables(rawDir,
+    file => archiveReader.findAndRead([file])?.data);
   const enRes = archiveReader.findAndRead(['Hotta/Content/Localization/Game/en/Game.json', 'en/Game.json']);
   const ruRes = archiveReader.findAndRead(['Hotta/Content/Localization/Game/ru/Game.json', 'ru/Game.json']);
   const zhRes = archiveReader.findAndRead(['Hotta/Content/Localization/Game/zh-CN/Game.json', 'zh-CN/Game.json']);
@@ -3962,6 +3983,8 @@ function buildSimulacraDataset() {
         name_ru: adv.name_ru,
         desc_en: adv.desc_en,
         desc_ru: adv.desc_ru,
+        rich_en: adv.rich_en,
+        rich_ru: adv.rich_ru,
         multipliers: adv.multipliers
       });
     }
@@ -4448,8 +4471,12 @@ function buildSimulacraDataset() {
       const descDisplayEn = formatSkillDescription(sDescEn, { id: actionBase, name_en: sNameEn, parameters: matchedTips }, efRows);
       const descDisplayRu = formatSkillDescription(sDescRu, { id: actionBase, name_en: sNameRu || sNameEn, parameters: matchedTips }, efRows);
 
+      const richEn = coloredDescription(foundDesc?.textEn);
+      const richRu = coloredDescription(foundDesc?.textRu || foundDesc?.textEn);
       discoveredSkills.push({
         id: actionBase,
+        ...(richEn && cleanHtmlTags(richEn) === sDescEn ? { rich_en: richEn, rich_display_en: formatSkillDescription(richEn, { id: actionBase, name_en: sNameEn, parameters: matchedTips }, efRows) } : {}),
+        ...(richRu && cleanHtmlTags(richRu) === sDescRu ? { rich_ru: richRu, rich_display_ru: formatSkillDescription(richRu, { id: actionBase, name_en: sNameRu || sNameEn, parameters: matchedTips }, efRows) } : {}),
         name_en: sNameEn,
         name_ru: sNameRu,
         desc_en: cleanHtmlTags(sDescEn),
@@ -4521,9 +4548,9 @@ function buildSimulacraDataset() {
 
       // Strict FText localization resolution
       const nameEnRes = locResolver.resolve(geRow.Name, { locale: 'en' });
-      const descEnRes = locResolver.resolve(geRow.Desc, { locale: 'en' });
+      const descEnRes = locResolver.resolve(geRow.Desc, { clean: false, locale: 'en' });
       const nameRuRes = locResolver.resolve(geRow.Name, { locale: 'ru', fallbackLocale: 'en' });
-      const descRuRes = locResolver.resolve(geRow.Desc, { locale: 'ru', fallbackLocale: 'en' });
+      const descRuRes = locResolver.resolve(geRow.Desc, { clean: false, locale: 'ru', fallbackLocale: 'en' });
 
       let sNameEn = cleanHtmlTags(nameEnRes?.text);
       let sDescEn = cleanHtmlTags(descEnRes?.text);
@@ -4632,8 +4659,12 @@ function buildSimulacraDataset() {
       const descDisplayEn = formatSkillDescription(sDescEn, { id: rowKey, name_en: sNameEn, parameters: matchedTips }, efRows, geRow.DescParam);
       const descDisplayRu = formatSkillDescription(sDescRu, { id: rowKey, name_en: sNameRu || sNameEn, parameters: matchedTips }, efRows, geRow.DescParam);
 
+      const richEn = coloredDescription(descEnRes?.text);
+      const richRu = coloredDescription(descRuRes?.text || descEnRes?.text);
       discoveredSkills.push({
         id: rowKey,
+        ...(richEn && cleanHtmlTags(richEn) === sDescEn ? { rich_en: richEn, rich_display_en: formatSkillDescription(richEn, { id: rowKey, name_en: sNameEn, parameters: matchedTips }, efRows, geRow.DescParam) } : {}),
+        ...(richRu && cleanHtmlTags(richRu) === sDescRu ? { rich_ru: richRu, rich_display_ru: formatSkillDescription(richRu, { id: rowKey, name_en: sNameRu || sNameEn, parameters: matchedTips }, efRows, geRow.DescParam) } : {}),
         name_en: sNameEn,
         name_ru: sNameRu,
         desc_en: cleanHtmlTags(sDescEn),

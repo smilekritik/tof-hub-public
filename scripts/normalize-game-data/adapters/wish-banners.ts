@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { buildImportPools } from './wish-import-pools';
 import { gameLocalizationLocale } from '../../game-processors/processors/game-source-reader';
 import path from 'node:path';
 import { loadSharp } from '../../_shared/sharp';
@@ -293,6 +294,7 @@ function readLotteryCodes(rawGameDir: string | undefined): WishPoolCandidate[] {
       kind,
       key: key.toLowerCase(),
       featuredItem: featured[0],
+      featuredItems: featured.every(id => typeof id === 'string') ? featured : [],
       maxUnluckyCount: typeof properties.MaxUnluckyCount === 'number' ? properties.MaxUnluckyCount : null,
       voucherItem: typeof voucherItem === 'string' ? voucherItem : null,
       awardPool: typeof awardPool === 'string' ? awardPool : null,
@@ -330,7 +332,17 @@ function attachLotteryCodes<T extends { raw_banner_codes: string[] }>(
       continue;
     }
 
-    const banner = rows[0] as T & { banner_type?: string; weapon_id?: string; matrix_id?: string };
+    const banner = rows[0] as T & { banner_type?: string; weapon_id?: string; matrix_id?: string; featured_ssr?: string[] };
+    const rewards = code.featuredItems?.map(id => id.toLowerCase()) ?? [];
+    const expected = code.kind === 'weapon' ? [code.key]
+      : [1,2,3,4].map(slot => code.key.replace(/^suit_/, 'matrix_') + '_' + slot);
+    if (codes.filter(c => c.recordName === code.recordName).length !== 1 ||
+        rewards.length !== expected.length || !expected.every(id => rewards.includes(id)) ||
+        banner.featured_ssr?.length !== 1 || banner.featured_ssr[0].toLowerCase() !== code.key) {
+      invalidMappings.add(code.recordName);
+      unmapped.push({...code, mappingIssue: 'ambiguous code or inconsistent featured reward set'});
+      continue;
+    }
     const expectedTrack = code.kind === 'weapon' ? 'weapon' : 'matrix';
     const expectedItem = code.kind === 'weapon' ? banner.weapon_id : banner.matrix_id;
     const itemMatches = typeof expectedItem === 'string'
@@ -359,7 +371,7 @@ export function normalizeWishBannersDataset(
   publicDir = path.resolve(__dirname, '../../../apps/web/public'),
   simulacra: readonly SimulacraRecord[] = [],
   rawGameDir?: string,
-): DatasetNormalizationResult & { titleArtJobs: WishTitleArtJob[]; unmappedLotteryCodes: WishPoolCandidate[] } {
+): DatasetNormalizationResult & { titleArtJobs: WishTitleArtJob[]; unmappedLotteryCodes: WishPoolCandidate[]; importPools: ReturnType<typeof buildImportPools> } {
   const titleArtJobs: WishTitleArtJob[] = [];
   const attached = attachLotteryCodes(readSource(legacySourceDir)
     .map((banner) => normalizeBanner(banner, publicDir, simulacra, rawGameDir, titleArtJobs))
@@ -372,6 +384,7 @@ export function normalizeWishBannersDataset(
     materialized: { en: banners, ru: banners },
     counts: { total: banners.length },
     titleArtJobs,
+    importPools: buildImportPools(simulacra, attached.unmapped, banners),
     unmappedLotteryCodes: attached.unmapped,
   };
 }

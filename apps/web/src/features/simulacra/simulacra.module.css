@@ -820,6 +820,43 @@
   grid-row: 1 / span 2;
 }
 
+.simDetailError {
+  grid-column: 2 / -1;
+  grid-row: 1;
+  align-self: start;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.875rem 1.25rem;
+  padding: 1.25rem;
+  background: var(--sim-surface, rgba(18, 22, 34, 0.85));
+  border: 1px solid var(--sim-border, rgba(255, 255, 255, 0.08));
+  border-radius: 0.875rem;
+}
+
+.simDetailError > div {
+  flex: 1 1 22rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.simDetailError h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.simDetailError p {
+  margin: 0.375rem 0 0;
+  color: var(--sim-text-sub, #a2b0c6);
+  font-size: 0.875rem;
+  text-wrap: pretty;
+}
+
 .simDetailColMid {
   grid-column: 2;
   grid-row: 1;
@@ -848,6 +885,7 @@
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto;
   }
+  .simDetailError,
   .simDetailColLeft {
     grid-column: 1 / -1;
     grid-row: auto;
@@ -1048,6 +1086,7 @@
 }
 
 .simCharHeroBody {
+  container-type: inline-size;
   padding: 0.75rem 0.875rem 0.875rem;
   display: flex;
   flex-direction: column;
@@ -1056,31 +1095,33 @@
 
 .simCharHeroHeader {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.simCharHeroNameRow {
-  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
+.simCharHeroIdentity {
+  flex: 1 1 min-content;
+  min-width: min(7rem, 27%);
+  overflow-wrap: anywhere;
+}
+
 .simHeroPrimaryStats {
   display: inline-flex;
-  align-items: center;
-  gap: 0;
-  flex-shrink: 0;
-  transform: translateY(0.5rem);
+  align-items: stretch;
+  min-inline-size: min-content;
+  max-inline-size: 70%;
 }
 
 .simHeroPrimaryStat {
   display: inline-flex;
-  align-items: baseline;
-  gap: 0.375rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  gap: 0.125rem 0.375rem;
   position: relative;
-  padding: 0.1875rem 0.625rem;
+  padding: 0.1875rem 0.375rem;
   white-space: nowrap;
 }
 
@@ -1128,7 +1169,8 @@
 
 .simCharHeroName {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: clamp(1.125rem, 5.25cqi, 1.35rem);
+  hyphens: auto;
   font-weight: 800;
   color: #ffffff;
   letter-spacing: -0.01em;
@@ -1250,6 +1292,42 @@
 .simHeroPrimaryStat .simHeroPrimaryValueCharge {
   color: inherit;
 }
+
+@container (max-width: 24rem) {
+  .simCharHeroHeader {
+    gap: 0.5rem;
+  }
+
+  .simHeroPrimaryStat,
+  .simHeroPrimaryStat .simStatBoxValWrap {
+    gap: 0.2rem;
+  }
+
+  .simHeroPrimaryStat {
+    padding-inline: 0.4rem;
+  }
+
+  .simHeroPrimaryStat::after {
+    inset-inline: 0.4rem;
+  }
+
+  .simHeroPrimaryStat:last-child {
+    padding-right: 0;
+  }
+
+  .simHeroPrimaryStat:last-child::after {
+    right: 0;
+  }
+
+  .simHeroPrimaryStat .simStatGradeImg {
+    height: 1.125rem;
+  }
+
+  .simHeroPrimaryLabel {
+    letter-spacing: normal;
+  }
+}
+
 
 .simStatBoxShatter .simStatBoxVal {
   color: #f59e0b;
@@ -3976,6 +4054,11 @@ details[open] > .simPassiveSummary .simPassiveIndicator {
   color: var(--sim-blue, #2ba6df);
   text-decoration-color: rgba(43, 166, 223, 0.45);
   text-underline-offset: 0.125rem;
+}
+
+.simulacraContainer :global([data-game-color] a.sim-keyword-link),
+.simDetailContainer :global([data-game-color] a.sim-keyword-link) {
+  color: inherit;
 }
 
 .simulacraContainer :global(a.sim-keyword-link),

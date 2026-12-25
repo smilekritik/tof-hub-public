@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cache } from 'react';
+import {newCosmeticKeys, type CosmeticJournal} from '@tof-hub/game-domain/src/cosmetic-discoveries';
 import { FALLBACK_LOCALE } from '@tof-hub/i18n';
 import type {
   ReleaseManifest,
@@ -96,8 +97,35 @@ export async function loadServerSimulacra(
   options?: ServerGameDataOptions
 ): Promise<SimulacraDataset> {
   const data = await loadServerGameData<SimulacraDataset>(locale, 'simulacra', options);
-  return data && !(data as any)._runtime ? withWeaponGrowth(data, options?.dataRoot) : data;
+  if (!data) return data;
+  const result = (data as any)._runtime ? data : withWeaponGrowth(data, options?.dataRoot);
+  const history = readSimulacraHistory(options?.dataRoot);
+  if (!history) return result;
+  const attach = (items: SimulacraDataset['items'], edition: 'gacha' | 'mmo') =>
+    items.map(item => {
+      const records = history[edition + ':' + item.id];
+      if (!Array.isArray(records)) return item;
+      const earlier = Array.isArray(item.changelogs) ? item.changelogs : [];
+      return { ...item, changelogs: [...records, ...earlier] };
+    });
+  return {
+    ...result,
+    items: result.items && attach(result.items, 'gacha'),
+    gacha: result.gacha && attach(result.gacha, 'gacha'),
+    mmo: result.mmo && attach(result.mmo, 'mmo'),
+  };
 }
+
+const readSimulacraHistory = cache((root?: string): Record<string, unknown[]> | null => {
+  const file = resolveServerChangelogPath('simulacra-history', root);
+  if (!fs.existsSync(file)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    console.warn('Unable to read simulacra history', error);
+    return null;
+  }
+});
 
 const readWeaponGrowth = cache((dataRoot?: string): Record<string, unknown> => {
   const filePath = path.join(getServerGameDataRoot(dataRoot), 'weapon-growth.json');
@@ -179,6 +207,17 @@ export async function loadServerCosmetics(
   options?: ServerGameDataOptions
 ): Promise<CosmeticsDataset> {
   return loadServerGameData<CosmeticsDataset>(locale, 'cosmetics', options);
+}
+
+export async function loadServerNewCosmeticKeys(data: CosmeticsDataset | null, dataRoot?: string) {
+  try {
+    const journal: CosmeticJournal = JSON.parse(await readChangelogFileCached('cosmetics', dataRoot));
+    const rows = (data as {items?: {category: string; id: string}[]} | null)?.items ?? [];
+    return newCosmeticKeys(rows, journal);
+  } catch {
+    // Old or incomplete releases still display the gallery, without unverified labels.
+    return [];
+  }
 }
 
 /**

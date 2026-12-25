@@ -2915,6 +2915,20 @@
       "type": "json",
       "required": false,
       "why": "UI_Main_01 base material cooked parameter defaults for sticker/avatar material chains"
+    },
+    {
+      "category": "textures",
+      "pattern": "Hotta/Content/Resources/UI/.*/huodongZH2_.*bg.*\\.uasset:png",
+      "type": "png",
+      "required": false,
+      "why": "season and event backgrounds in new UI folders"
+    },
+    {
+      "category": "textures",
+      "pattern": "Hotta/Content/Resources/UI/.*/UI_BBJHHD_Bkg.*\\.uasset:png",
+      "type": "png",
+      "required": false,
+      "why": "season and event backgrounds in new UI folders"
     }
   ],
   "requirements": [
@@ -3071,6 +3085,19 @@
       "label": "Calculator: crit formula",
       "paths": [
         "Hotta/Content/Resources/Abilities/DataTables/CritFormula.json"
+      ]
+    },
+    {
+      "label": "Matrices: pieces",
+      "paths": [
+        "Hotta/Content/ResourcesOverSea/CoreBlueprints/DataTable/Weapon/StaticMatrixData_Overseas.json",
+        "Hotta/Content/Resources/CoreBlueprints/DataTable/WeaponData/WeaponMatrix/StaticMatrixData.json"
+      ]
+    },
+    {
+      "label": "Simulacra: imitation bindings",
+      "paths": [
+        "Hotta/Content/Resources/CoreBlueprints/DataTable/Fashion/DT_Imitation.json"
       ]
     },
     {

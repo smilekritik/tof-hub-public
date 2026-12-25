@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EmptyState, EncounterChoice, ExportButton, GameRichText, MediaLightbox, ModeSwitcher } from '@tof-hub/ui';
 import type { RaidRankingDataset } from '@tof-hub/game-domain';
+import { getLanguageMenuLocale, localizedUi } from '@tof-hub/i18n';
 import { gameAsset } from '@tof-hub/game-assets';
 import { PillSwitcher } from '@/components/pill-switcher/pill-switcher';
 import type { HandbookMmoRaidData, HandbookTeamRaidData, Localized } from '../contracts/handbook';
@@ -85,12 +86,32 @@ const SCENE_HEIGHT = 1080;
  * PNG export (shared FCE renderer, 4K) matches what is on screen. Mechanics
  * shrink their type size until they fit the scene.
  */
-function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, art, artTitle, background, fileName, nameColor, windows, rewards, defenses, critIcon, hpIcon }: {
+function fitRaidCard(card: HTMLElement) {
+  const copy = card.querySelector<HTMLElement>(`.${raidStyles.cardCopy}`);
+  if (!copy) return;
+  let size = 40;
+  card.style.setProperty('--raid-copy-size', `${size}px`);
+  while (copy.scrollHeight > copy.clientHeight && size > 15) {
+    size -= 1;
+    card.style.setProperty('--raid-copy-size', `${size}px`);
+  }
+  // Long names wrap to at most two lines inside their column, then shrink.
+  const label = card.querySelector<HTMLElement>(`.${raidStyles.bossName} > span`);
+  let scale = 1;
+  card.style.setProperty('--raid-name-scale', '1');
+  while (label && scale > 0.4 && (label.scrollWidth > label.clientWidth || label.offsetHeight > 200)) {
+    scale -= 0.05;
+    card.style.setProperty('--raid-name-scale', scale.toFixed(2));
+  }
+}
+
+function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, tactics, art, artTitle, background, fileName, nameColor, windows, rewards, defenses, critIcon, hpIcon }: {
   eyebrow: string;
   title: string;
   bosses: string[];
   facts?: {label: string; value: ReactNode}[];
-  mechanics: {index: number; text: Localized; icon: string | null}[];
+  tactics?: HandbookTeamRaidData['raids'][number]['variants'][number]['tactics'];
+  mechanics: {index: number; key?: string; text: Localized; icon: string | null}[];
   art: string | null | undefined;
   artTitle: string;
   background: string | null | undefined;
@@ -107,7 +128,17 @@ function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, art, artTit
   critIcon?: string | null;
   hpIcon?: string | null;
 }) {
-  const { locale, t, name } = useHandbookText();
+  const { locale, t, name, num } = useHandbookText();
+  const culture = getLanguageMenuLocale(locale);
+  const secondsFormat = new Intl.NumberFormat(locale, {style: 'unit', unit: 'second', unitDisplay: 'short'});
+  const rows = mechanics.map(mechanic => ({
+    icon: mechanic.icon,
+    description: localizedUi(mechanic.text, culture),
+    step: mechanic.key ? tactics?.steps.find(step => step.key === mechanic.key) : undefined,
+  })).filter(row => !tactics || row.description || row.step);
+  for (const step of tactics?.steps ?? []) {
+    if (!step.key) rows.push({icon: null, description: null, step});
+  }
   const { visible: statsVisible, toggle: toggleStats } = useBossStatsVisible();
   const now = useNow();
   const windowLabels = useWindowLabels();
@@ -119,8 +150,6 @@ function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, art, artTit
   const viewportRef = useRef<HTMLDivElement>(null);
   const exportBarRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
-  const copyRef = useRef<HTMLDivElement>(null);
-  const nameRef = useRef<HTMLSpanElement>(null);
   const bossLabel = bosses.join(' · ');
   // Keep numbered names plain even when localization inflects the surrounding words
   // ("Дурной глаз № 5" → "Дурного глаза № 5"). Derive designations from the names.
@@ -150,23 +179,16 @@ function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, art, artTit
   }, []);
 
   useLayoutEffect(() => {
-    const copy = copyRef.current, card = cardRef.current;
-    if (!copy || !card) return;
-    let size = 40;
-    card.style.setProperty('--raid-copy-size', `${size}px`);
-    while (copy.scrollHeight > copy.clientHeight && size > 15) {
-      size -= 1;
-      card.style.setProperty('--raid-copy-size', `${size}px`);
-    }
-    // Long names wrap to at most two lines inside their column, then shrink.
-    const label = nameRef.current;
-    let scale = 1;
-    card.style.setProperty('--raid-name-scale', '1');
-    while (label && scale > 0.4 && (label.scrollWidth > label.clientWidth || label.offsetHeight > 200)) {
-      scale -= 0.05;
-      card.style.setProperty('--raid-name-scale', scale.toFixed(2));
-    }
-  }, [mechanics, title, bossLabel, locale]);
+    const card = cardRef.current;
+    if (!card) return;
+    const update = () => {
+      if (card.offsetWidth === SCENE_WIDTH) fitRaidCard(card);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [mechanics, tactics, title, bossLabel, locale]);
 
   const download = async () => {
     if (!cardRef.current || rendering) return;
@@ -174,7 +196,7 @@ function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, art, artTit
     try {
       // The boss name (any script) names the file; the raid/stage ID is only the fallback.
       const slug = bossLabel.toLocaleLowerCase(locale).normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
-      await exportCardPng(cardRef.current, `raid-${slug || fileName}-${locale}.png`, {rootClassName: raidStyles.exportRoot, backgroundColor: '#c9d6ee'});
+      await exportCardPng(cardRef.current, `raid-${slug || fileName}-${locale}.png`, {rootClassName: raidStyles.exportRoot, backgroundColor: '#c9d6ee', prepare: fitRaidCard});
     } catch (error) {
       console.error('[Raids] Export failed:', error);
       alert(t('Could not render the PNG.', 'Не удалось создать PNG.'));
@@ -183,13 +205,13 @@ function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, art, artTit
     }
   };
 
-  return <div ref={shellRef} className={raidStyles.cardShell}>
+  return <div ref={shellRef} className={raidStyles.cardShell} data-tactics={tactics ? '' : undefined}>
     <div ref={viewportRef} className={raidStyles.cardViewport}>
       <article ref={cardRef} className={raidStyles.card} aria-label={title}
         style={{'--raid-name-color': nameColor, ...(background ? {'--raid-card-bg': `url("${gameAsset(background)}")`} : {})} as CSSProperties}>
         <div className={raidStyles.cardBackdrop} />
         <div className={raidStyles.cardWash} />
-        <div ref={copyRef} className={raidStyles.cardCopy}>
+        <div className={raidStyles.cardCopy}>
           <div className={raidStyles.titlePlate}>
             <p className={raidStyles.eyebrow}>{eyebrow}</p>
             <div className={raidStyles.titleRow}>
@@ -198,16 +220,30 @@ function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, art, artTit
             </div>
           </div>
           {facts?.length ? <dl className={raidStyles.facts}>{facts.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl> : null}
-          {mechanics.length ? <ol className={raidStyles.mechanics} aria-label={t('Instance mechanics', 'Механики инстанса')}>{mechanics.map((mechanic, position) => <li key={mechanic.index}>
-            <span className={raidStyles.mechanicIcon}>{mechanic.icon ? <img src={gameAsset(mechanic.icon)} alt="" /> : <b>{position + 1}</b>}</span>
-            <GameRichText className={raidStyles.mechanicText} plainTerms={plainTerms} text={name(mechanic.text, t('Description unavailable in localization', 'Описание отсутствует в локализации'))} />
-          </li>)}</ol> : <p className={raidStyles.mechanicsEmpty}>{t('No mechanics are configured for this difficulty in the available client data.', 'В доступных данных клиента для этой сложности механики не заданы.')}</p>}
+          {rows.length ? <ol className={raidStyles.mechanics} aria-label={t('Instance mechanics', 'Механики инстанса')}>
+            {rows.map(({icon, description, step}, index) => <li key={step?.key ?? index} data-risk={step?.risk}>
+              <span className={raidStyles.mechanicIcon}>{icon ? <img src={gameAsset(icon)} alt="" /> : <b>{index + 1}</b>}</span>
+              <div>
+                {(description || !step) && <GameRichText className={raidStyles.mechanicText} plainTerms={plainTerms}
+                  text={description || t('Description unavailable in localization', 'Описание отсутствует в локализации')} />}
+                {step && (step.action || step.risk) && <div className={raidStyles.action}>
+                  {step.risk && <strong>{step.risk === 'wipe' ? t('Wipe', 'Вайп') : t('Lethal', 'Смертельно')}</strong>}
+                  {step.action && localizedUi(step.action, culture)}
+                </div>}
+                {step && step.parameters.length > 0 && <div className={raidStyles.timings}>
+                  {step.parameters.map(({label, value, seconds}) => <span key={label.en}>
+                    {name(label)} <b>{seconds ? secondsFormat.format(value) : num(value)}</b>
+                  </span>)}
+                </div>}
+              </div>
+            </li>)}
+          </ol> : <p className={raidStyles.mechanicsEmpty}>{t('No mechanics are configured for this difficulty in the available client data.', 'В доступных данных клиента для этой сложности механики не заданы.')}</p>}
         </div>
         <figure className={raidStyles.cardVisual}>
           {art ? <button type="button" className={raidStyles.artButton} aria-label={t('Open boss artwork', 'Открыть иллюстрацию босса')} onClick={() => setLightbox(true)}>
             <img key={art} src={gameAsset(art)} alt={bossLabel || title} />
           </button> : <div className={raidStyles.artEmpty}>{t('Artwork is not in the current export', 'Иллюстрации нет в текущем экспорте')}</div>}
-          <figcaption className={raidStyles.bossName}><span ref={nameRef}>{bossLabel || t('Boss name unavailable', 'Имя босса недоступно')}</span></figcaption>
+          <figcaption className={raidStyles.bossName}><span>{bossLabel || t('Boss name unavailable', 'Имя босса недоступно')}</span></figcaption>
         </figure>
         <div className={raidStyles.cardCorner}>
           <div className={raidStyles.cardTopRow}>
@@ -336,12 +372,26 @@ export function RaidsView({ originalData, mmoData, critIcon, hpIcon, selection, 
     const artwork = raid.variants.find(variant => variant.artwork?.thumbnail || variant.artwork?.title)?.artwork;
     return [raid.id, artwork?.thumbnail ?? artwork?.title ?? null];
   }));
-  if (activeServer === 'mmo') return <MmoRaidsContent data={mmoData} selection={selection} header={header} serverReady={ready} background={background} raidArt={raidArt} />;
+  if (activeServer === 'mmo') return <MmoRaidsContent catalog={originalData} data={mmoData} selection={selection} header={header} serverReady={ready} background={background} raidArt={raidArt} />;
   if (activeTab === 'comparison') return <div className={`${styles.page} ${raidStyles.page} info-ui`} data-encounter-ready={ready && tabReady}>{header()}<RaidRankingComparison data={rankingData} raids={originalData?.raids} error={rankingError} initial={selection} /></div>;
   return <OriginalRaidsContent data={originalData} selection={selection} header={header} ready={ready} critIcon={critIcon} hpIcon={hpIcon} ranking={activeTab === 'ranking'} rankingData={rankingData} rankingError={rankingError} />;
 }
 
-function MmoRaidsContent({ data, selection, header, serverReady, background, raidArt }: {data: HandbookMmoRaidData | null; selection?: {stage?: string}; header: (controls?: ReactNode) => ReactNode; serverReady: boolean; background: string | null | undefined; raidArt: Record<string, string | null>}) {
+function TacticsSource({guide}: {guide?: number}) {
+  const { t } = useHandbookText();
+  if (!guide) return null;
+  return <details className={`${styles.details} ${raidStyles.technical}`}>
+    <summary>{t('Tactics source', 'Источник тактики')}</summary>
+    <p className={styles.note}>
+      {t('Community tips for the Original server', 'Советы сообщества для сервера Original')} ·{' '}
+      <a className={raidStyles.guideSource} href={`https://tof-odougubako.raindrop.jp/headhunting/${guide}`} target="_blank" rel="noopener noreferrer">
+        幻塔お道具箱 ↗
+      </a>
+    </p>
+  </details>;
+}
+
+function MmoRaidsContent({ catalog, data, selection, header, serverReady, background, raidArt }: {catalog: HandbookTeamRaidData | null; data: HandbookMmoRaidData | null; selection?: {stage?: string}; header: (controls?: ReactNode) => ReactNode; serverReady: boolean; background: string | null | undefined; raidArt: Record<string, string | null>}) {
   const text = useHandbookText();
   const { t, name, num } = text;
   // The newest stage (highest number) is the default.
@@ -350,6 +400,17 @@ function MmoRaidsContent({ data, selection, header, serverReady, background, rai
   const stage = data?.stages.find(entry => entry.id === stageId) ?? firstStage;
   const stat = (value: number | null | undefined) => value == null ? '—' : num(value);
   if (!data || !stage) return <div className={`${styles.page} ${raidStyles.page}`}>{header()}<EmptyState title={t('No MMO raids available', 'Рейды MMO недоступны')} /></div>;
+  // MMO lacks localization keys. Reuse only matching guide observations, never Original client timers.
+  const original = catalog?.raids.flatMap(raid => raid.variants).find(variant => variant.id === stage.id);
+  const plain = (text: string | null | undefined) => text?.replace(/<[^>]*>|\s/g, '');
+  const mechanics = stage.mechanics.map(mechanic => {
+    const description = plain(mechanic.text.en);
+    const matches = description ? original?.mechanics.filter(row => plain(row.text.en) === description) : [];
+    return {...mechanic, key: matches?.length === 1 ? matches[0].key : undefined};
+  });
+  const guide = original?.tactics?.guide;
+  const steps = original?.tactics?.steps.filter(step => step.action && step.key && mechanics.some(row => row.key === step.key))
+    .map(step => ({...step, parameters: []})) ?? [];
   const stageNumbers = [...new Set(data.stages.map(entry => entry.stageNumber))].sort((a, b) => (a ?? 0) - (b ?? 0));
   const change = (values: Partial<Pick<Stage, 'stageNumber' | 'floorEnum' | 'difficultyEnum'>>) => {
     const requested = { ...stage, ...values };
@@ -389,7 +450,7 @@ function MmoRaidsContent({ data, selection, header, serverReady, background, rai
       </EncounterChoices>
     </section>
     <RaidCard eyebrow={`${t('Stage', 'Этап')} ${stat(stage.stageNumber)} · ${difficultyLabel(stage.difficultyEnum)} · ${floorLabel(stage.floorEnum)}`}
-      title={title} bosses={stage.bosses.map(boss => name(boss.name, boss.id))} mechanics={stage.mechanics}
+      title={title} bosses={stage.bosses.map(boss => name(boss.name, boss.id))} mechanics={mechanics} tactics={guide && steps.length ? {guide, steps} : undefined}
       art={stage.stageImages.title} artTitle={title} background={background} fileName={stage.id}
       nameColor={RAID_NAME_COLORS[stage.id.replace(/_D(?:_II)?$/, '')] ?? DEFAULT_RAID_NAME_COLOR}
       windows={schedules.map(entry => ({key: entry.id, begin: entry.beginRaw, end: entry.endRaw}))} rewards={rewards}
@@ -410,6 +471,7 @@ function MmoRaidsContent({ data, selection, header, serverReady, background, rai
       <HandbookTable caption={t('Reward quantity source fields', 'Исходные поля количества наград')} columns={[{label: t('Group', 'Группа')}, {label: 'ModifyNum'}, {label: 'ModifyCount'}, {label: t('Item', 'Предмет')}, {label: 'Sequence Num'}]} rows={(['normal', 'poor', 'display'] as const).flatMap(kind => stage.rewards[kind].flatMap(group => group.items.map((item, index) => ({key: `${kind}-${group.id}-${index}`, cells: [`${kind} · ${group.id}`, stat(group.modifyNum), stat(group.modifyCount), name(item.name, item.id), stat(item.count)]}))))} />
       <p className={styles.note}>{t('Schedule variants without a serialized stage row', 'Варианты расписания без сериализованной строки этапа')}: {data.scheduleVariantIdsWithoutStageRows.join(', ') || '—'}</p>
     </details>
+    {steps.length > 0 && <TacticsSource guide={guide} />}
   </div>;
 }
 
@@ -493,7 +555,7 @@ function OriginalRaidsContent({ data, selection, header, ready, critIcon, hpIcon
     </section>}
     {ranking ? <RaidRankingPanel data={rankingData ?? null} error={rankingError} raidId={raid.id} title={title} initial={selection} /> : <>
     <RaidCard eyebrow={`${t('Challenge', 'Испытание')} · ${t('Raid', 'Рейд')} ${stat(raid.index)}${seasonIndex < 0 ? '' : ` · ${t('Season', 'Сезон')} ${stat(seasonIndex)}`}`}
-      title={title} bosses={variantBosses} mechanics={variant.mechanics} art={variant.artwork?.title} artTitle={title} background={data.presentation?.cardBackground?.url} fileName={variant.id}
+      title={title} bosses={variantBosses} mechanics={variant.mechanics} tactics={variant.tactics} art={variant.artwork?.title} artTitle={title} background={data.presentation?.cardBackground?.url} fileName={variant.id}
       nameColor={RAID_NAME_COLORS[raid.id] ?? DEFAULT_RAID_NAME_COLOR} windows={availability}
       defenses={challengeDefenses(raid, variant.bossIds)} critIcon={critIcon} hpIcon={hpIcon} />
     {(raid.guides.length > 0 || raid.bossTips.length > 0 || challengeRules) && <details className={`${styles.details} ${raidStyles.technical}`}>
@@ -541,6 +603,7 @@ function OriginalRaidsContent({ data, selection, header, ready, critIcon, hpIcon
         })]}))} />}
       {data.catalogCoverage.unsupportedTeam8pIds.length > 0 && <p className={styles.note}>{t('Unclassified Team8P keys', 'Не классифицированные ключи Team8P')}: {data.catalogCoverage.unsupportedTeam8pIds.join(', ')}</p>}
     </details>
+    <TacticsSource guide={variant.tactics?.guide} />
     </>}
   </div>;
 }

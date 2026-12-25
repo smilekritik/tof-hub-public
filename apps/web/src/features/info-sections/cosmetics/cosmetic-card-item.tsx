@@ -6,11 +6,13 @@ import { gameAsset } from "@tof-hub/game-assets";
 import type { CosmeticCardItemProps } from "./types";
 import { getCosmeticCategoryTone, getItemCategory, normalizeQuality } from "./constants";
 import styles from "./cosmetics.module.css";
+import badges from "../common/catalog-badges.module.css";
 
 export const CosmeticCardItem: React.FC<CosmeticCardItemProps> = ({
   item,
   strings,
   isRu,
+  newLabel,
   onClick,
 }) => {
   // Free chat stickers have no item name; their localized chat-panel group is the only game label.
@@ -170,6 +172,8 @@ export const CosmeticCardItem: React.FC<CosmeticCardItemProps> = ({
         ) : (
           <span className={styles.fallbackEmoji} role="img" aria-label={strings.imageUnavailable}>{fallbackEmoji}</span>
         )}
+
+        {newLabel && <span className={[badges.newBadge, styles.discoveryLabel].join(" ")}>{newLabel}</span>}
 
         {/* Mount movement chip */}
         {isMount && mountTypeLabel && (

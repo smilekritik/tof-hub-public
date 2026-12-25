@@ -57,6 +57,30 @@ the Arts adapter writes the journal and item metadata into generated locale
 catalogs. The existing runtime generator consumes those catalogs. A source
 inventory or a current game-data snapshot is supplied separately from source.
 
+### Raid effect parameters
+
+Handbook follows boss, ability and effect references from the Original Challenge
+catalog. An effect can supply a duration in seconds, a period in seconds or a
+stack limit. The site adds a number only when it can match the raid variant,
+boss and mechanic row unambiguously. Similar names, a timing declaration or a
+value found in the same boss folder are not enough. Existing reviewed bindings
+remain separate; Original values are never used to fill MMO or Normal raids.
+
+Run `node scripts/generators/build-handbook.cjs --raid-parameters-only` against
+an existing Handbook catalog to inspect the findings without changing that catalog.
+The report is outside the web root: `pre-release/raid-parameter-discovery.json`
+beside a staged `public/`, or `ignore/raid-parameter-discovery.json` in a checkout.
+It identifies source files, rows and evidence gaps. When only normalized JSON is
+available, missing raw evidence yields no new timings. `--check` writes nothing.
+
+To approve a reviewed candidate, record its exact Challenge variant ID, boss-ID
+set, mechanic localization key and English text digest alongside the source field,
+unit and display label in `scripts/normalize-game-data/curated/raid-parameter-bindings.json`.
+Keep the evidence connecting that field to the mechanic with the change. The
+catalog reads the number from the export: do not enter the timer itself in the
+registry. If the identity, text or source no longer matches, the next report
+flags the binding rather than retaining an old number.
+
 ## Running it
 
 ### Windows: from an installed game

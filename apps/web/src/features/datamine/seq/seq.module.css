@@ -586,3 +586,6 @@
     width: min(15.625rem, calc(100vw - 1.25rem));
   }
 }
+
+.roomCounts { display: flex; flex-wrap: wrap; gap: .25rem .8rem; margin: .45rem 0 0; color: var(--dm-muted); font-size: .8125rem; }
+.roomCounts b { color: var(--dm-text-strong); font-variant-numeric: tabular-nums; }

@@ -58,7 +58,7 @@ export function destroyExportScene(): void {
 export async function exportCardPng(
   sourceCard: HTMLElement,
   fileName: string,
-  {rootClassName = styles.fceExportRoot, backgroundColor = '#dfe5f5'}: {rootClassName?: string; backgroundColor?: string} = {},
+  {rootClassName = styles.fceExportRoot, backgroundColor = '#dfe5f5', prepare}: {rootClassName?: string; backgroundColor?: string; prepare?: (card: HTMLElement) => void} = {},
 ): Promise<void> {
   const snapshot = await loadDomSnapshot();
   const exportRoot = buildExportScene(sourceCard, rootClassName);
@@ -66,6 +66,7 @@ export async function exportCardPng(
     await waitForDomSnapshotAssets(exportRoot);
     const exportCard = exportRoot.firstElementChild as HTMLElement | null;
     if (!exportCard) throw new Error('Card is not rendered yet');
+    prepare?.(exportCard);
     // Browser-native rendering (SVG foreignObject): every modern CSS
     // feature paints exactly as on screen, at print pixel ratio.
     const dataUrl = await snapshot.toPng(exportCard, {

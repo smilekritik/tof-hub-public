@@ -1,17 +1,27 @@
+const fs = require('node:fs');
 const path = require('node:path');
 
 /**
  * Build a deterministic resolver for circular character portraits from the
- * exporter media manifest. Returns a WebP path relative to the game-assets root.
+ * raw export or converted media manifest. Returns a WebP path relative to the game-assets root.
  */
-function createMatrixTraitIconResolver(assets) {
+function createMatrixTraitIconResolver(assets, rawRoot) {
   const exported = new Map();
 
-  for (const asset of Array.isArray(assets) ? assets : []) {
-    if (asset?.status !== 'converted' || typeof asset.relativePath !== 'string') continue;
+  // Normalization precedes conversion. Resolve from this patch so the media
+  // exporter sees the references even when there is no previous manifest.
+  const folder = 'Hotta/Content/Resources/Icon/Matrix';
+  const dir = rawRoot && path.join(rawRoot, folder);
+  const paths = dir && fs.existsSync(dir)
+    ? fs.readdirSync(dir, {withFileTypes: true})
+        .filter(file => file.isFile() && /\.png$/i.test(file.name))
+        .map(file => folder + '/' + file.name)
+    : (Array.isArray(assets) ? assets : [])
+        .filter(asset => asset?.status === 'converted' && typeof asset.relativePath === 'string')
+        .map(asset => asset.relativePath.replace(/\\/g, '/'));
 
-    const relativePath = asset.relativePath.replace(/\\/g, '/');
-    if (!/^Hotta\/Content\/Resources\/Icon\/Matrix\//i.test(relativePath)) continue;
+  for (const relativePath of paths) {
+    if (!/^Hotta\/Content\/Resources\/Icon\/Matrix\/[^/]+\.(png|webp)$/i.test(relativePath)) continue;
 
     const stem = path.posix.basename(relativePath).replace(/\.(?:png|webp)$/i, '').toLowerCase();
     if (!stem) continue;
