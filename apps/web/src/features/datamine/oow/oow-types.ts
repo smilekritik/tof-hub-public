@@ -189,4 +189,7 @@ export interface OowViewProps {
   initialTab?: OowTab | null;
   initialSeason?: number | null;
   initialFloor?: number | null;
+  initialMob?: string | null;
+  initialFloors?: OowFloor[];
+  initialLangQuery?: string;
 }

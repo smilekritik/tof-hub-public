@@ -773,3 +773,19 @@
     min-width: 0;
   }
 }
+
+/* Only neutral surfaces of the genuine Relics native CSS. Retains every original card/hover/outline/text/semantic badge rule. */
+.relicCard{background:#14161c!important;}
+.relicCard :global(.sim-grid-card__art-box){background:#101218!important;}
+.relicCard :global(.sim-grid-card__info){background:#14161c!important;}
+:global(.info-ui) .relicPassiveBadge[data-passive-type="def"],.relicModalPassiveBadge[data-passive-type="def"]{background:#101218!important;}
+.modalArtStage{background:radial-gradient(circle at center,rgba(20,22,28,.5) 0%,rgba(16,18,24,.9) 100%);}
+.skillSlotBox{background:#101218;}
+.sectionCard{background:#101218;}
+.starItem,.starItemPassive{background:#14161c;}
+.relicDetailModal{background-color:#101218;box-shadow:0 1.5rem 3.75rem rgba(0,0,0,.85),0 0 1.875rem rgba(0,0,0,0);}
+.relicModalHeader{background-color:#14161c;}
+.relicModalBody{background-color:#101218;}
+.relicModalSkillBadge{background:#101218;}
+.relicModalBody .sectionCard{background:#101218;}
+.relicModalBody .starItem,.relicModalBody .starItemPassive{background:#14161c;}

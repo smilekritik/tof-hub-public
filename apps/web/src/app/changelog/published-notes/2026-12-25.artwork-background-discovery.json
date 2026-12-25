@@ -1,0 +1,9 @@
+{
+  "section": "Info",
+  "tag": "FEATURE",
+  "href": "/info/arts/",
+  "text": {
+    "en": "Artwork scans now recognize more background families, preserve previously approved originals and flag uncertain images for review.",
+    "ru": "Сканирование артов распознаёт больше семейств фоновых изображений, сохраняет ранее одобренные оригиналы и отправляет сомнительные изображения на проверку."
+  }
+}

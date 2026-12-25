@@ -1,0 +1,9 @@
+{
+  "section": "Bygone",
+  "tag": "FIX",
+  "href": "/datamine/bygone/",
+  "text": {
+    "en": "Bygone marks historical enemy lineups as estimates and no longer fills missing floor data from an older patch.",
+    "ru": "В Былом фантазме архивные составы противников помечены как оценки, а пропущенные данные этажей больше не подставляются из старого патча."
+  }
+}

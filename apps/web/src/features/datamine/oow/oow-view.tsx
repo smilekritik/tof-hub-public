@@ -1,6 +1,6 @@
 'use client';
 
-import { localized, translateUiText} from '@tof-hub/i18n';
+import { localized, translateUiText, normalizeLocale} from '@tof-hub/i18n';
 import { fillText, localeText } from '@/lib/i18n/text';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useI18n } from '@/lib/i18n';
@@ -9,6 +9,7 @@ import { gameAsset } from '@tof-hub/game-assets';
 import { getElementLabel } from '@tof-hub/game-domain';
 import { CatalogSearch, Collapsible, Lightbox, setStoredServerMode, SortListbox } from '@tof-hub/ui';
 import { PillSwitcher } from '@/components/pill-switcher/pill-switcher';
+import { useSiteHeaderInset } from '@/components/site-shell/use-site-header-inset';
 import type {
   OowViewProps,
   OowMode,
@@ -23,7 +24,7 @@ import type {
   OowFloor,
   OowSeasonSummary,
 } from './oow-types';
-import { OOW_COPY, type OowCopyTable } from './oow-copy';
+import { OOW_COPY } from './oow-copy';
 import {
   getSeasonsList,
   getBuffsDictionary,
@@ -42,6 +43,7 @@ import {
 } from './oow-domain';
 import { getBaselineBosses } from '../fce/fce-data';
 import { renderFceMechanicText } from '../fce/fce-rich-text';
+import { readOowSelection, selectOowSeason, findOowEnemy, oowLink, oowMobKey, oowPrimaryClick } from './oow-selection';
 import { downloadSvgAsPng, downloadCsv } from './oow-export';
 import { DatamineTabs } from '../components';
 import { EnemyLineupCard } from '../components/enemy-lineup-card';
@@ -95,139 +97,9 @@ function formatSeasonDayRange(startDate: string | undefined, startDay: number, e
   return startDay === endDay ? format(start) : `${format(start)} – ${format(end)}`;
 }
 
-function enemyKindClass(enemy: OowEnemy): 'boss' | 'elite' | 'normal' {
-  const identity = `${enemy.codeName || ''} ${enemy.bossId || ''} ${enemy.monsterType || ''} ${enemy.normalizedMonsterClass || ''} ${enemy.monsterClass || ''} ${enemy.blueprint || ''}`;
-  if (enemy.enemyKind === 'boss' || /boss/i.test(identity)) return 'boss';
-  if (enemy.enemyKind === 'elite' || /elite/i.test(identity) || enemy.hp >= 50_000_000) return 'elite';
-  return 'normal';
-}
+import { enemyKindClass, getEnemyStatBadges, buildWaveGroups, buildFloorBuffCards } from './oow-floor-presentation';
 
-function enemySingleHp(enemy: OowEnemy): number {
-  if (enemy.hp > 0) return enemy.hp;
-  return enemy.count > 0 ? enemy.combinedHp / enemy.count : enemy.combinedHp;
-}
-
-function formatEnemyAtk(atk: number, numLocale: string = 'en-US'): string {
-  const millions = atk / 1000;
-  return millions >= 1000 ? Math.round(millions).toLocaleString(numLocale) : millions >= 100 ? millions.toFixed(1) : millions.toFixed(2);
-}
-
-function formatEnemyShield(value: unknown, numLocale: string = 'en-US'): string {
-  const armor = typeof value === 'number' ? value : Number(value || 0);
-  if (!Number.isFinite(armor) || armor <= 0) return '';
-  if (armor >= 1e6) return `${(armor / 1e6).toFixed(1)}M`;
-  if (armor >= 1000) return `${(armor / 1000).toLocaleString(numLocale)}K`;
-  return Math.round(armor).toLocaleString(numLocale);
-}
-
-function formatEnemyDefense(enemy: OowEnemy, shieldPrefix: string, critResPrefix: string, numLocale: string = 'en-US'): string {
-  const armor = formatEnemyShield(enemy.stats?.ArmorBase ?? enemy.stats?.Armor, numLocale);
-  const crit = Number(enemy.stats?.FinalCritDef ?? enemy.stats?.CritDef ?? 0);
-  const parts = [armor ? `${shieldPrefix} ${armor}` : '', crit > 0 ? `${critResPrefix} ${Math.round(crit * 100)}%` : ''].filter(Boolean);
-  return parts.join(' · ');
-}
-
-function getEnemyStatBadges(enemy: OowEnemy, shieldPrefix: string, critResPrefix: string, numLocale: string = 'en-US'): Array<{ tone: 'atk' | 'armor' | 'crit'; text: string }> {
-  const atk = formatEnemyAtk(enemy.atk, numLocale);
-  const armor = formatEnemyShield(enemy.stats?.ArmorBase ?? enemy.stats?.Armor, numLocale);
-  const crit = Number(enemy.stats?.FinalCritDef ?? enemy.stats?.CritDef ?? 0);
-  const items: Array<{ tone: 'atk' | 'armor' | 'crit'; text: string }> = [{ tone: 'atk', text: `ATK ${atk}M` }];
-  if (armor) items.push({ tone: 'armor', text: `${shieldPrefix} ${armor}` });
-  if (crit > 0) items.push({ tone: 'crit', text: `${critResPrefix} ${Math.round(crit * 100)}%` });
-  return items;
-}
-
-function buildWaveGroups(enemies: OowEnemy[]): Array<{ wave: number; enemies: OowEnemy[] }> {
-  const waveMap = new Map<number, OowEnemy[]>();
-  enemies.forEach((enemy) => {
-    const wave = enemy.wave || 1;
-    const list = waveMap.get(wave) || [];
-    list.push(enemy);
-    waveMap.set(wave, list);
-  });
-  return [...waveMap.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([wave, waveEnemies]) => ({
-      wave,
-      enemies: waveEnemies.slice().sort((a, b) => {
-        const aBoss = enemyKindClass(a) === 'boss';
-        const bBoss = enemyKindClass(b) === 'boss';
-        if (aBoss !== bBoss) return aBoss ? -1 : 1;
-        return enemySingleHp(b) - enemySingleHp(a);
-      }),
-    }));
-}
-
-type FloorBuffCard = {
-  id: string;
-  name: string;
-  description: string;
-  icon?: string | null;
-  badge: string;
-  kind: 'drop' | 'mutator' | 'affix';
-  slot?: string;
-  slotLabel?: string;
-};
-
-function buildFloorBuffCards(
-  floor: OowFloor,
-  dictionary: Map<string, { nameEn?: string; nameRu?: string; descEn?: string; descRu?: string; icon?: string | null; probabilityPercent?: number; slot?: string; slotLabelEn?: string; slotLabelRu?: string; buffType?: string }>,
-  isRu: boolean,
-  copy: OowCopyTable,
-): FloorBuffCard[] {
-  const cards: FloorBuffCard[] = [];
-  const seen = new Set<string>();
-  const dropInfo = new Map<string, { probabilityPercent?: number }>();
-  const rawDropBuffs = Array.isArray(floor.dropBuffs) ? floor.dropBuffs : [];
-
-  rawDropBuffs.forEach((raw) => {
-    const record = typeof raw === 'object' && raw !== null ? raw as Record<string, unknown> : null;
-    const id = typeof raw === 'string' ? raw : String(record?.id || '');
-    if (!id) return;
-    dropInfo.set(id, {
-      probabilityPercent: typeof record?.probabilityPercent === 'number' ? record.probabilityPercent : undefined,
-    });
-  });
-
-  const add = (raw: unknown, kind: FloorBuffCard['kind']) => {
-    if (!raw || typeof raw !== 'object') return;
-    const record = raw as Record<string, unknown>;
-    const id = String(record.id || '');
-    if (!id || /immuneeverything/i.test(id) || seen.has(id)) return;
-    seen.add(id);
-    const fromDictionary = dictionary.get(id) || {};
-    const name = String((isRu ? record.nameRu : record.nameEn) || (isRu ? fromDictionary.nameRu : fromDictionary.nameEn) || id);
-    const description = String((isRu ? record.descRu : record.descEn) || (isRu ? fromDictionary.descRu : fromDictionary.descEn) || '');
-    const icon = String(record.icon || fromDictionary.icon || '') || null;
-    const slotSource = String(record.slot || fromDictionary.slot || record.buffType || fromDictionary.buffType || '');
-    const slot = slotSource.match(/(?:type[_ ]?)([1-6])$/i)?.[1] || '';
-    const slotLabel = String((isRu ? record.slotLabelRu : record.slotLabelEn) || (isRu ? fromDictionary.slotLabelRu : fromDictionary.slotLabelEn) || (slot ? copy.slotTypeFallback.replace('{slot}', slot) : ''));
-    const probability = typeof record.probabilityPercent === 'number'
-      ? record.probabilityPercent
-      : dropInfo.get(id)?.probabilityPercent ?? fromDictionary.probabilityPercent;
-    const badge = kind === 'drop'
-      ? `${copy.badgeDrop}${probability != null ? `: ${probability.toFixed(2)}%` : ''}`
-      : kind === 'mutator'
-        ? copy.badgeMutator
-        : copy.badgeAffix;
-    cards.push({ id, name, description, icon, badge, kind, slot, slotLabel });
-  };
-
-  const stageMutators = Array.isArray((floor as Record<string, unknown>).stageMutators)
-    ? (floor as Record<string, unknown>).stageMutators as unknown[]
-    : [];
-  stageMutators.forEach((item) => add(item, dropInfo.has(String((item as Record<string, unknown>)?.id || '')) ? 'drop' : 'mutator'));
-  rawDropBuffs.forEach((item) => {
-    if (typeof item === 'string') {
-      const data = dictionary.get(item);
-      add({ id: item, ...data }, 'drop');
-    } else add(item, 'drop');
-  });
-  floor.enemies.forEach((enemy) => (enemy.inherentBuffs || []).forEach((item) => add(item, dropInfo.has(item.id) ? 'drop' : 'affix')));
-  return cards;
-}
-
-export function OowView({ initialSummary, initialEffectCatalog, initialBossCards, initialMode, initialTab, initialSeason, initialFloor }: OowViewProps) {
+export function OowView({ initialSummary, initialEffectCatalog, initialBossCards, initialMode, initialTab, initialSeason, initialFloor, initialMob, initialFloors, initialLocale, initialLangQuery }: OowViewProps) {
   const { locale: activeLocale } = useI18n();
   const currentLocale = activeLocale;
   const copy = localized(OOW_COPY, currentLocale);
@@ -251,7 +123,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   const [railCollapsed, setRailCollapsed] = useState<boolean>(false);
 
   // Table Filters & Units
-  const [filter, setFilter] = useState<OowFilter>('ramp');
+  const [filter, setFilter] = useState<OowFilter>(initialFloor != null && initialFloor < (initialMode === 'mmo' ? 25 : 17) ? 'all' : 'ramp');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [hpUnit, setHpUnit] = useState<OowHpUnit>('G');
   const [expandedFloor, setExpandedFloor] = useState<number | null>(initialFloor ?? null);
@@ -261,25 +133,9 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   const [compareSeasonNum, setCompareSeasonNum] = useState<number>(0);
 
   // Modals & Popups
-  const [modalEnemy, setModalEnemy] = useState<OowEnemy | null>(null);
+  const [modalId, setModalId] = useState<string | null>(initialMob ?? null);
   const [zoomImg, setZoomImg] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const updateEnemyModal = useCallback((enemy: OowEnemy | null) => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const mobId = enemy ? String(enemy.key || enemy.codeName || enemy.bossId || '') : '';
-      if (mobId) params.set('mob', mobId);
-      else params.delete('mob');
-      const query = params.toString();
-      window.history.replaceState(
-        window.history.state,
-        '',
-        `${window.location.pathname}${query ? `?${query}` : ''}`,
-      );
-    }
-    setModalEnemy(enemy);
-  }, []);
-  const closeEnemyModal = useCallback(() => updateEnemyModal(null), [updateEnemyModal]);
 
   // Charts
   const [chartMode, setChartMode] = useState<OowChartMode>('ehp');
@@ -301,9 +157,43 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   const [diffFloorSearch, setDiffFloorSearch] = useState<number | null>(null);
   const [diffFilter, setDiffFilter] = useState<OowFilter>('ramp');
 
-  // Loaded Floors for the active season
-  const [floors, setFloors] = useState<OowFloor[]>([]);
+  // The server supplies collapsed table rows and the exact linked floor. Use
+  // them immediately while the complete season shard loads for interaction.
+  const seasonKey = `${mode}:${seasonNum}:${normalizeLocale(currentLocale)}`;
+  const seedKey = `${initialMode ?? 'standard'}:${initialSeason ?? 0}:${normalizeLocale(initialLocale ?? currentLocale)}`;
+  const failedSeason = useRef<string | null>(null);
+  const pendingFloorLink = useRef<{key: string; href: string} | null>(null);
+  const [loadedSeason, setLoadedSeason] = useState<{key: string; floors: OowFloor[]} | null>(null);
+  const seedMatches = seasonKey === seedKey;
+  const fullSeasonReady = loadedSeason?.key === seasonKey;
+  const floors = fullSeasonReady ? loadedSeason.floors : seedMatches ? initialFloors ?? [] : [];
+  const detailedFloors = fullSeasonReady ? floors : seedMatches ? floors.filter(floor => floor.floor === initialFloor) : [];
+  const modalMatch = findOowEnemy(detailedFloors, expandedFloor, modalId);
+  const modalEnemy = modalMatch?.enemy ?? null;
+  const modalHeaderInset = useSiteHeaderInset(Boolean(modalEnemy));
   const [chartFloors, setChartFloors] = useState<Record<string, OowFloor[]>>({});
+
+  const linkSearch = initialLangQuery ? new URLSearchParams({lang: initialLangQuery}).toString() : '';
+  const syncUrl = useCallback(
+    (nextMode: OowMode, nextSeason: number, nextTab: OowTab, floor: number | null, mob: string | null = null, replace = false) => {
+      if (typeof window === 'undefined') return;
+      const url = oowLink(nextMode, nextSeason, nextTab, floor, mob, window.location.search);
+      if (url === window.location.pathname + window.location.search && !window.location.hash) return;
+      // Legacy hash links are read below; new shares use an indexable query.
+      if (replace) window.history.replaceState(window.history.state, '', url);
+      else window.history.pushState(window.history.state, '', url);
+    }, []
+  );
+
+  const updateEnemyModal = (enemy: OowEnemy, floor: number) => {
+    setModalId(oowMobKey(enemy));
+    setExpandedFloor(floor);
+    syncUrl(mode, seasonNum, tab, floor, oowMobKey(enemy));
+  };
+  const closeEnemyModal = useCallback(() => {
+    setModalId(null);
+    syncUrl(mode, seasonNum, tab, expandedFloor, null, true);
+  }, [mode, seasonNum, tab, expandedFloor, syncUrl]);
 
   // Seasons list
   const seasons: OowSeasonSummary[] = useMemo(
@@ -377,7 +267,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
       return;
     }
 
-    const fallbackSeason = getLiveSeasonNumber(seasons) ?? seasons[seasons.length - 1].season;
+    const fallbackSeason = selectOowSeason(initialSummary, mode, null);
     if (!seasons.some((season) => season.season === seasonNum)) {
       setSeasonNum(fallbackSeason);
     }
@@ -388,7 +278,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
       const valid = active.filter((season) => seasons.some((item) => item.season === season));
       return valid.length > 0 ? valid : seasons.slice(-4).map((season) => season.season);
     });
-  }, [seasons, seasonNum, compareSeasonNum]);
+  }, [seasons, seasonNum, compareSeasonNum, initialSummary, mode]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || seasons.length === 0 || !seasonNum) return;
@@ -396,142 +286,97 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
     return () => window.cancelAnimationFrame(frame);
   }, [railCollapsed, seasonNum, seasons, scrollRailToSeason]);
 
-  // Read URL parameters on mount & on popstate, plus Escape key modal dismiss
+  // The SSR seed already parsed the query. Only the legacy fragment needs
+  // a mount-time read; browser Back/Forward restore all URL selections.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-
-    function parseAndApplyParams() {
-      // State is seeded from the server-parsed URL, so only correct when
-      // the live URL disagrees (no extra season fetch for equal values).
-      const p = new URLSearchParams(window.location.search);
-      const m = p.get('mode');
-      if (m === 'mmo') setMode((prev) => (prev === 'mmo' ? prev : 'mmo'));
-      else setMode((prev) => (prev === 'standard' ? prev : 'standard'));
-
-      const s = parseInt(p.get('s') || '', 10);
-      if (!isNaN(s)) setSeasonNum((prev) => (prev === s ? prev : s));
-
-      const t = p.get('tab');
-      if (t === 'charts' || t === 'difficulty' || t === 'table') setTab((prev) => (prev === t ? prev : t));
-      else setTab((prev) => (prev === 'table' ? prev : 'table'));
-
-      const f = parseInt(p.get('floor') || '', 10);
-      if (!isNaN(f)) setExpandedFloor((prev) => (prev === f ? prev : f));
-      else setExpandedFloor((prev) => (prev === null ? prev : null));
-      if (!getOowMobLinkId(window.location.search, window.location.hash)) {
-        setModalEnemy((prev) => (prev ? null : prev));
-      }
+    function applyLocation() {
+      pendingFloorLink.current = null;
+      const query = readOowSelection(new URLSearchParams(window.location.search));
+      const nextMode = query.mode ?? 'standard';
+      const nextSeason = selectOowSeason(initialSummary, nextMode, query.s);
+      const valid = query.s == null || query.s === nextSeason;
+      const nextFloor = valid ? query.floor ?? null : null;
+      setMode(nextMode);
+      setSeasonNum(nextSeason);
+      setTab(query.tab ?? 'table');
+      setExpandedFloor(nextFloor);
+      setModalId(valid ? getOowMobLinkId(window.location.search, window.location.hash) : null);
+      setZoomImg(null);
+      if (nextFloor != null && nextFloor < (nextMode === 'mmo' ? 25 : 17)) setFilter('all');
     }
-
-    parseAndApplyParams();
-
-    function onPopState() {
-      parseAndApplyParams();
-      syncEnemyFromLocation();
-    }
-
-    function syncEnemyFromLocation() {
-      const mobId = getOowMobLinkId(window.location.search, window.location.hash);
-      if (!mobId) {
-        setModalEnemy(null);
-        return;
-      }
-      const linkedEnemy = floors
-        .flatMap((floor) => floor.enemies)
-        .find((enemy) => [enemy.key, enemy.codeName, enemy.bossId].some((value) => value === mobId));
-      if (linkedEnemy) setModalEnemy(linkedEnemy);
-    }
-
-    function onHashChange() { syncEnemyFromLocation(); }
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        if (zoomImg) {
-          e.preventDefault();
-          setZoomImg(null);
-        } else if (modalEnemy) {
-          e.preventDefault();
-          closeEnemyModal();
-        } else if (compareOpen) {
-          e.preventDefault();
-          setCompareOpen(false);
-        }
-      }
-    }
-
-    window.addEventListener('popstate', onPopState);
-    window.addEventListener('hashchange', onHashChange);
-    window.addEventListener('keydown', onKeyDown);
-
+    // Hashes are not visible to the server.
+    if (new URLSearchParams(window.location.hash.replace(/^#/, '')).has('mob')) applyLocation();
+    window.addEventListener('popstate', applyLocation);
+    window.addEventListener('hashchange', applyLocation);
     return () => {
-      window.removeEventListener('popstate', onPopState);
-      window.removeEventListener('hashchange', onHashChange);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('popstate', applyLocation);
+      window.removeEventListener('hashchange', applyLocation);
     };
-  }, [zoomImg, modalEnemy, compareOpen, closeEnemyModal, floors]);
+  }, [initialSummary]);
 
-  // Sync URL params without full page reload
-  const syncUrl = useCallback(
-    (nextMode: OowMode, nextSeason: number, nextTab: OowTab, floor: number | null) => {
-      if (typeof window === 'undefined') return;
-      const p = new URLSearchParams(window.location.search);
-      if (nextMode === 'mmo') p.set('mode', 'mmo');
-      else p.delete('mode');
+  useEffect(() => {
+    if (!modalMatch || expandedFloor != null) return;
+    setExpandedFloor(modalMatch.floor);
+    if (modalMatch.floor < (mode === 'mmo' ? 25 : 17)) setFilter('all');
+  }, [modalMatch, expandedFloor, mode]);
 
-      p.set('s', String(nextSeason));
-      if (nextTab !== 'table') p.set('tab', nextTab);
-      else p.delete('tab');
-
-      if (floor != null) p.set('floor', String(floor));
-      else p.delete('floor');
-
-      const q = p.toString() ? `?${p.toString()}` : '';
-      window.history.replaceState(null, '', `${window.location.pathname}${q}${window.location.hash}`);
-    },
-    []
-  );
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      if (zoomImg) {
+        e.preventDefault();
+        setZoomImg(null);
+      } else if (modalEnemy) {
+        e.preventDefault();
+        closeEnemyModal();
+      } else if (compareOpen) {
+        e.preventDefault();
+        setCompareOpen(false);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zoomImg, modalEnemy, compareOpen, closeEnemyModal]);
 
   // When mode changes, switch seasons
   const handleModeChange = useCallback(
     (nextMode: OowMode) => {
       setMode(nextMode);
       const nextList = getSeasonsList(initialSummary, nextMode);
-      const defaultS = getLiveSeasonNumber(nextList) ?? nextList[nextList.length - 1]?.season ?? 0;
+      const defaultS = selectOowSeason(initialSummary, nextMode, null);
       setSeasonNum(defaultS);
       setCompareSeasonNum(defaultS > 1 ? defaultS - 1 : defaultS);
       setActiveChartSeasons(nextList.slice(-4).map((s) => s.season));
-      syncUrl(nextMode, defaultS, tab, expandedFloor);
+      setExpandedFloor(null);
+      setModalId(null);
+      syncUrl(nextMode, defaultS, tab, null);
     },
-    [initialSummary, tab, expandedFloor, syncUrl]
+    [initialSummary, tab, syncUrl]
   );
 
-  // When season changes, load floor data
+  // Fetch only the current full shard. A late response never replaces a
+  // newer season, mode or locale's visible rows.
   useEffect(() => {
     let cancelled = false;
-    async function load() {
-      if (!seasonNum) {
-        setFloors([]);
-        return;
-      }
-      const data = await fetchSeasonFloors(mode, seasonNum, currentLocale);
-      if (!cancelled) {
-        setFloors(data);
-        const mobParam = typeof window !== 'undefined'
-          ? getOowMobLinkId(window.location.search, window.location.hash)
-          : null;
-        if (mobParam) {
-          const linkedEnemy = data
-            .flatMap((floor) => floor.enemies)
-            .find((enemy) => [enemy.key, enemy.codeName, enemy.bossId].some((value) => value === mobParam));
-          if (linkedEnemy) setModalEnemy(linkedEnemy);
+    if (seasonNum) void fetchSeasonFloors(mode, seasonNum, currentLocale).then(data => {
+      if (cancelled) return;
+      const pending = pendingFloorLink.current;
+      if (pending?.key === seasonKey) pendingFloorLink.current = null;
+      if (data.length) {
+        failedSeason.current = null;
+        setLoadedSeason({ key: seasonKey, floors: data });
+      } else {
+        failedSeason.current = seasonKey;
+        // If the interactive shard request fails, the same real link can still
+        // render that floor on the server. Only follow a click still selected.
+        if (pending?.key === seasonKey && pending.href === window.location.pathname + window.location.search) {
+          window.location.assign(pending.href);
         }
       }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [currentLocale, mode, seasonNum]);
+    });
+    return () => { cancelled = true; };
+  }, [currentLocale, mode, seasonNum, seasonKey]);
 
   // Charts use the same real floor payload as the table. Load only the
   // selected seasons instead of inventing curves or scanning every season.
@@ -551,11 +396,11 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
         setChartFloors(Object.fromEntries(entries));
       }
     }
-    if (activeChartSeasons.length > 0) void loadChartFloors();
+    if (tab === 'charts' && activeChartSeasons.length > 0) void loadChartFloors();
     return () => {
       cancelled = true;
     };
-  }, [activeChartSeasons, currentLocale, mode, seasons]);
+  }, [activeChartSeasons, currentLocale, mode, seasons, tab]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1007,6 +852,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
           activeTab={tab}
           onChange={(nextTab) => {
             setTab(nextTab as OowTab);
+            setModalId(null);
             syncUrl(mode, seasonNum, nextTab as OowTab, nextTab === 'table' ? expandedFloor : null);
           }}
           tabs={[
@@ -1049,15 +895,22 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                   const sEhp = formatHpValue(s.finalBossEffectiveHp || s.totalSeasonEffectiveHp, 'G');
 
                   return (
-                    <button
+                    <a
                       key={s.season}
-                      type="button"
+                      href={oowLink(mode, s.season, tab, null, null, linkSearch)}
                       data-season-pill={s.season}
                       className={`${styles.seasonPill} ${isSelected ? styles.seasonPillActive : ''}`}
                       aria-current={isSelected}
-                      onClick={() => {
+                      onClick={event => {
+                        if (!oowPrimaryClick(event)) return;
+                        event.preventDefault();
                         setSeasonNum(s.season);
+                        setExpandedFloor(null);
+                        setModalId(null);
                         syncUrl(mode, s.season, tab, null);
+                      }}
+                      onKeyDown={event => {
+                        if (event.key === ' ') { event.preventDefault(); event.currentTarget.click(); }
                       }}
                     >
                       <div className={styles.seasonPillAvatar}>
@@ -1091,7 +944,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                           </span>
                         </div>
                       </div>
-                    </button>
+                    </a>
                   );
                 })}
               </div>
@@ -1260,20 +1113,27 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
                     return (
                       <div key={floor.floor}>
-                        <div
+                        <a
+                          href={oowLink(mode, seasonNum, tab, isExpanded ? null : floor.floor, null, linkSearch)}
                           className={`${styles.floorGrid} ${styles.gridRow} ${floor.floor >= challengeStartFloor ? styles.challengeRow : ''}`}
-                          role="button"
-                          tabIndex={0}
                           aria-expanded={isExpanded}
                           aria-controls={`oow-floor-${seasonNum}-${floor.floor}`}
                           onKeyDown={(event) => {
                             if (event.target !== event.currentTarget) return;
-                            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click(); }
+                            if (event.key === ' ') { event.preventDefault(); event.currentTarget.click(); }
                           }}
-                          onClick={() => {
+                          onClick={(event) => {
+                            if (!oowPrimaryClick(event)) return;
                             const next = isExpanded ? null : floor.floor;
+                            const needsDetails = next != null && !detailedFloors.some(item => item.floor === next);
+                            if (needsDetails && failedSeason.current === seasonKey) return;
+                            event.preventDefault();
                             setExpandedFloor(next);
+                            setModalId(null);
                             syncUrl(mode, seasonNum, tab, next);
+                            pendingFloorLink.current = needsDetails
+                              ? { key: seasonKey, href: window.location.pathname + window.location.search }
+                              : null;
                           }}
                         >
                           {/* Floor Badge */}
@@ -1404,10 +1264,10 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
                           {/* Chevron */}
                           <div className={styles.chevronCell} data-open={isExpanded || undefined}><EncounterRowChevron /></div>
-                        </div>
+                        </a>
 
                         {/* Floor Drawer (Opened) */}
-                        <Collapsible open={isExpanded} id={`oow-floor-${seasonNum}-${floor.floor}`}>
+                        <Collapsible initiallyVisible={seedMatches && floor.floor === initialFloor} open={isExpanded && detailedFloors.some(item => item.floor === floor.floor)} id={`oow-floor-${seasonNum}-${floor.floor}`}>
                           {() => (
                           <div className={styles.floorDrawer}>
                             {/* Lineup Header */}
@@ -1463,7 +1323,8 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                                     name={enemyName} nameColor={presentation.color ?? undefined}
                                     portrait={avatarUrl} quantity={enemy.count > 1 ? String(enemy.count) : undefined}
                                     kind={kind} kindLabel={kindLabel}
-                                    onInspect={() => updateEnemyModal(enemy)} hint={copy.deepStatsHint}
+                                    inspectHref={oowLink(mode, seasonNum, tab, floor.floor, oowMobKey(enemy), linkSearch)}
+                                    onInspect={() => updateEnemyModal(enemy, floor.floor)} hint={copy.deepStatsHint}
                                     badges={typeof enemy.level === 'number' && enemy.level > 0 ? (
                                           <span className={styles.mobLevelTag}>
                                             {translateUiText('Lv.', activeLocale)} {enemy.level}
@@ -2837,6 +2698,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
       {modalEnemy && (
         <div
           className={styles.modalOverlay}
+          style={modalHeaderInset > 0 ? { '--oow-header-inset': modalHeaderInset + 'px' } as React.CSSProperties : undefined}
           onClick={closeEnemyModal}
           role="dialog"
           aria-modal="true"

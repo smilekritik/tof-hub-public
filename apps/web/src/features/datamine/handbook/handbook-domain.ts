@@ -1,4 +1,15 @@
 import type { HandbookServer, HandbookSpaceSupportData, ItemCounts } from '../contracts/handbook';
+import type { HandbookMode, HandbookSuppressorData } from '../contracts/handbook';
+
+export type SuppressorModeFile = Pick<HandbookSuppressorData, 'items' | 'statNames' | 'statIcons'> & {
+  modes: { global?: Pick<HandbookSuppressorData, 'levels' | 'total'>; mmo?: Pick<HandbookSuppressorData, 'levels' | 'total'> };
+};
+
+/** Shared projection for the full handbook and its compact hub preview. */
+export function selectSuppressorMode(file: SuppressorModeFile, mode: HandbookMode): HandbookSuppressorData | undefined {
+  const data = mode === 'mmo' ? file.modes.mmo : file.modes.global;
+  return data && { items: file.items, statNames: file.statNames, statIcons: file.statIcons, levels: data.levels, total: data.total };
+}
 
 /** Hide special pool variants from the advanced-slot picker, keeping base and premium pools. */
 export function visibleStatPools<T extends { pool: string }>(pools: T[], advancedSlot: boolean): T[] {

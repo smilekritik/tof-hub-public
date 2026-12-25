@@ -9,6 +9,7 @@ import { resolveRawExportTree } from './path-guards';
 import { runPipeline, type PipelineStep } from './pipeline-run';
 import { buildReleasePackage, loadBaseline } from './release-package';
 import { checkCatalog, readCatalog } from './catalog-check';
+import { rememberPublishedArtworks } from './artwork-archive';
 
 /**
  * `RUN.bat` → `cli.js run`: the whole update on the player's PC.
@@ -149,7 +150,12 @@ export async function runOneClick(args: string[], packageRoot: string, dataRoot 
   if (!steps && !fs.existsSync(catalogFile) && Object.keys(previous).length) {
     fs.writeFileSync(catalogFile, JSON.stringify(previous));
   }
-  if (!steps) fs.rmSync(runOutput, { recursive: true, force: true });
+  if (!steps) {
+    const cache = path.join(work, 'artwork-archive');
+    if (catalogBase) rememberPublishedArtworks(catalogBase, raw, cache);
+    rememberPublishedArtworks(path.join(runOutput, 'public'), raw, cache);
+    fs.rmSync(runOutput, { recursive: true, force: true });
+  }
   const result = await runPipeline({ rawDir: raw, outDir: runOutput, workDir: work, jobs, steps, verbose: args.includes('--verbose'), trace: args.includes('--trace'), locations: packageLocations(packageRoot) });
 
   const catalog = steps ? undefined : readCatalog(result.publicDir);

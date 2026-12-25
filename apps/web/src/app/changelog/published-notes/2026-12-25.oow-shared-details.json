@@ -1,0 +1,9 @@
+{
+  "section": "OOW",
+  "tag": "FIX",
+  "href": "/datamine/oow/?s=24&floor=18&mob=s24_f18_w1_3",
+  "text": {
+    "en": "Shared floor and enemy links open the selected details immediately, while the rest of the season loads separately.",
+    "ru": "Ссылки на этажи и противников сразу открывают выбранные данные, пока остальной сезон загружается отдельно."
+  }
+}

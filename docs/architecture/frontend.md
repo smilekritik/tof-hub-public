@@ -131,6 +131,12 @@ Source semantics and runtime outputs are documented in
 - Missing images show a blank slot, not the browser's broken-image icon.
 - Missing data shows an empty or error state, never a placeholder value.
 
+## Section previews and dialogs
+
+The Info, Tools and Datamine overviews use `SectionHubLayout` and `SectionHubCard` with a shared showcase controller. Navigation presents one selected preview at a time; tabs support the arrow keys, Home and End. The slideshow advances every three seconds, pauses for thirty seconds after manual interaction, and stops when reduced motion is requested. The outgoing preview remains visible while the destination prepares. Each action opens the actual feature page.
+
+The native character profile supports an opt-in compact presentation for the Info overview; the full profile and catalog controls retain their existing layouts and semantic colors. Shared dialogs use neutral surface and chrome tokens independent from the table and filter colors. The public resource directory uses category icons when local branded favicon files are unavailable; the source distribution does not bundle third-party favicons.
+
 ## Header navigation and disclosure
 
 `HeaderLink` uses Next.js link activation with catalog prefetch disabled.

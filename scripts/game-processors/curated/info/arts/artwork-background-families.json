@@ -1,0 +1,430 @@
+{
+  "schemaVersion": 1,
+  "families": [
+    {
+      "root": "Hotta/Content/Resources/FB/GuardingTower/GT_game/2",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/FB/GuardingTower/GT_game/fuke202508/LSFZ",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/Horseracing/Horse_Activity",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/huodong/NewGgy/XinRen",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/JMYY",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/qymz",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/sealedbook_eva/YYQWX/main",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/SealedBook/renwu",
+      "subCategory": "events",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/SeriesActivityBase/HAYGKH",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/SeriesActivityBase/NDXQ",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/SeriesActivityBase/SXKX",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/SeriesActivityBase/YSSX",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/SpaceMovie/N",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/SpaceMovie/X",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/SSDJ",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/TheAsianGames",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/xyqy",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/xyqy/XJAY",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Activity/ZBWW",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/AdvancedGashapon",
+      "subCategory": "gashapon",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/AnniversaryMecha",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/AnniversaryMecha/jijiacang",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/AnniversaryMecha/MechaRogue/shop",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/AutoChess",
+      "subCategory": "events",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/BidKing",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Biochemistry",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/BLEDJS",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/BossInvasion",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/BreakFate/activity_taofa/daodan",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Cafe",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/campbattle/battlemainform",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/ChosenGarden",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/chouka",
+      "subCategory": "gashapon",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/chouka/Newchouka/UP28_NY",
+      "subCategory": "gashapon",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/CoconutBattle",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/DangAn",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/emby/emby",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Eva_main/huiyilu",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/fanli",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/GWZJ/pingtu/pingtu",
+      "subCategory": "others",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/HostageRescueGame/ui",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/increasedcharm",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Intruder",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/JDZF/main",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/JKSY",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/JXKG",
+      "subCategory": "events",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/JXKG/fyyx",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/KaChe",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/login",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/LoveSupport",
+      "subCategory": "events",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/mingzou",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Mount/gaise",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/nuoyinzhili",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Orienteering",
+      "subCategory": "events",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/paopao",
+      "subCategory": "events",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/plugin",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/qlcj",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/QTE",
+      "subCategory": "events",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Racing/Track",
+      "subCategory": "others",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/RhythmGame",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/ScenicSpot",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/SeasonRecycle_MMO",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/SecretAction",
+      "subCategory": "events",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/SecretTest",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/SoloLeague",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/SquatJump",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/SteampunkMarket",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/StorySelect_Rookie",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/taikong",
+      "subCategory": "others",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/Talent",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/TechSystem/publish/Sea",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/ThrowBomb",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/TreasureMap",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/WeiZhuang",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/worldwarsystem",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/xiaoxiaole",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/xiuxian",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/ZFTP",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/zhongduan",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/Resources/UI/zuizhongbingqi",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/SevenForest/Blueprint/UI/BigSecretClone",
+      "subCategory": "others",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/SevenForest/Blueprint/UI/ChessboardGame",
+      "subCategory": "events",
+      "automatic": true
+    },
+    {
+      "root": "Hotta/Content/SevenForest/Blueprint/UI/EludeFist",
+      "subCategory": "events",
+      "automatic": false
+    },
+    {
+      "root": "Hotta/Content/SevenForest/Blueprint/UI/HuntingTower",
+      "subCategory": "others",
+      "automatic": true
+    }
+  ]
+}

@@ -74,11 +74,11 @@ export const TOOLS_HUB_COPY: Record<Locale, (Record<'en' | 'ru', ToolsHubCopy>)[
     wish: {
       title: 'Wish Tracker',
       description: 'Special Orders pull history, pity, 50/50 streaks and pull simulation.',
-      shortcutsLabel: 'Wish Tracker shortcuts',
+      shortcutsLabel: 'Wish Tracker',
       shortcuts: {
-        history: { title: 'Pull history', description: 'Review orders by banner' },
-        overview: { title: 'Pity overview', description: 'Check pity and 50/50' },
-        simulation: { title: 'Simulator', description: 'Test a pull plan' },
+        history: { title: 'Wish history', description: 'Your pull stats by banner' },
+        overview: { title: 'Pity and 50/50', description: 'Counters and win streaks' },
+        simulation: { title: 'Simulator', description: 'Try your pull budget' },
       },
     },
     comp: { title: 'Comp showcase', description: 'Squad and raid compositions with simulacra, matrices and relics.' },
@@ -121,11 +121,11 @@ export const TOOLS_HUB_COPY: Record<Locale, (Record<'en' | 'ru', ToolsHubCopy>)[
     wish: {
       title: 'Крутки',
       description: 'История круток спецзаказов, гарант, серии 50/50 и симуляция.',
-      shortcutsLabel: 'Разделы трекера круток',
+      shortcutsLabel: 'Крутки',
       shortcuts: {
-        history: { title: 'История круток', description: 'Заказы по баннерам' },
-        overview: { title: 'Гарант и 50/50', description: 'Текущий прогресс' },
-        simulation: { title: 'Симулятор', description: 'Проверь план круток' },
+        history: { title: 'История круток', description: 'Статистика ваших круток по баннерам' },
+        overview: { title: 'Гарант и 50/50', description: 'Счётчики и серии побед' },
+        simulation: { title: 'Симулятор', description: 'Что даст твой запас круток' },
       },
     },
     comp: { title: 'Конструктор', description: 'Составы отрядов и рейдов с симулякрами, матрицами и реликвиями.' },

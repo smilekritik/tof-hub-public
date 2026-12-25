@@ -649,8 +649,8 @@ export async function exportMediaAssets(
     generatedAt: new Date().toISOString(),
     counts: {
       total: allAssets.length,
-      png: allAssets.filter((asset) => asset.status === 'converted').length,
-      webp: allAssets.filter((asset) => asset.status === 'converted').length,
+      png: allAssets.filter((asset) => asset.status !== 'error' && asset.sha256Png).length,
+      webp: allAssets.filter((asset) => asset.status !== 'error' && asset.sha256Webp).length,
       errors: allAssets.filter((asset) => asset.status === 'error').length,
     },
     assets: allAssets,

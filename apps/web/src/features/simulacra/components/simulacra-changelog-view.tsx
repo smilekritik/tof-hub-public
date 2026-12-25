@@ -18,6 +18,7 @@ import type {
   CharacterPatchGroup,
 } from "../types";
 import { getSimulacraChangelogStrings } from "../copy";
+import { localeText } from '@/lib/i18n/text';
 import { formatDiffHtml } from "../utils/diff";
 import { getElementLabelText, getRoleLabelText } from "../utils/labels";
 import styles from "../changelog.module.css";
@@ -382,41 +383,29 @@ export const SimulacraChangelogView: React.FC<SimulacraChangelogViewProps> = ({
   const strings = getSimulacraChangelogStrings(currentLocale);
 
   // Load dataset with SSR hydration
-  const { data: dataset } = useSimulacraData({
+  const { data: dataset, isLoading: datasetLoading, error: datasetError } = useSimulacraData({
     initialData: initialData ?? undefined,
     locale: currentLocale,
   });
 
-  const effectiveData = dataset || initialData || null;
+  const returnedLocale = (dataset as { _locale?: string } | null)?._locale;
+  const effectiveData = (dataset && (!returnedLocale || returnedLocale === currentLocale) ? dataset : null)
+    || (initialLocale === currentLocale ? initialData : null) || null;
+  const historyLoading = datasetLoading || Boolean(dataset && returnedLocale && returnedLocale !== currentLocale && !datasetError);
+  const text = localeText(currentLocale);
 
-  // Server mode (gacha / mmo)
-  const [serverMode, setServerModeState] = useState<ServerMode>(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const urlServer = params.get("server") || params.get("mode");
-      if (urlServer === "mmo" || urlServer === "gacha") {
-        return urlServer as ServerMode;
-      }
-      try {
-        const stored = localStorage.getItem("tof_simulacra_server_mode");
-        if (stored === "mmo" || stored === "gacha") {
-          return stored as ServerMode;
-        }
-      } catch {
-        // local storage restricted
-      }
-    }
-    return initialServerMode;
-  });
-
-  // Optional character filter (?char=<slug>)
-  const [selectedCharId, setSelectedCharId] = useState<string | null>(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      return params.get("char") || initialCharId;
-    }
-    return initialCharId;
-  });
+  // Match server-selected query state before reading browser preferences.
+  const [serverMode, setServerModeState] = useState<ServerMode>(initialServerMode);
+  const [selectedCharId, setSelectedCharId] = useState<string | null>(initialCharId);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('server') || params.get('mode');
+    if (requested === 'gacha' || requested === 'mmo') return;
+    try {
+      const stored = localStorage.getItem('tof_simulacra_server_mode');
+      if (stored === 'gacha' || stored === 'mmo') setServerModeState(stored);
+    } catch { /* Restricted storage leaves the server default. */ }
+  }, []);
 
   // Collapsed states
   const [collapsedPatches, setCollapsedPatches] = useState<Set<string>>(new Set());
@@ -640,7 +629,7 @@ export const SimulacraChangelogView: React.FC<SimulacraChangelogViewProps> = ({
       {/* Top Controls Bar */}
       <div className={styles.changelogTopControls}>
         <div className="flex items-center gap-3">
-          <Link href="/info/simulacra" className={styles.changelogBackLink}>
+          <Link href={`/info/simulacra/?server=${serverMode}`} className={styles.changelogBackLink}>
             <span aria-hidden="true">←</span>
             <span>{strings.backToCatalog}</span>
           </Link>
@@ -669,7 +658,7 @@ export const SimulacraChangelogView: React.FC<SimulacraChangelogViewProps> = ({
       {/* Empty State */}
       {sortedPatches.length === 0 ? (
         <div className={styles.changelogEmptyState}>
-          <p className={styles.changelogEmptyText}>{strings.noChanges}</p>
+          <p className={styles.changelogEmptyText} aria-live="polite">{effectiveData ? strings.noChanges : historyLoading ? text('Loading history…', 'Загружаем историю…') : text('History unavailable', 'История недоступна')}</p>
         </div>
       ) : (
         /* Patch Blocks Feed */

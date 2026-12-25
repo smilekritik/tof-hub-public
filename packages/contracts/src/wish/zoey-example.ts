@@ -25,8 +25,8 @@ export const ZOEY_WEAPON_BANNER: WishBannerDto = {
     splash: '/datamine/shared/media/artworks/zoey/Img_ZY01.webp',
     icon: '/datamine/shared/media/artworks/zoey/touxiang_zuoyi_s.webp',
     weapon_icon: '/datamine/shared/media/artworks/zoey/weapon_icon.webp',
-    title_image_en: '/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_en.png',
-    title_image_ru: '/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_ru.png',
+    title_image_en: '/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_en.webp',
+    title_image_ru: '/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_ru.webp',
   },
 };
 
@@ -55,8 +55,8 @@ export const ZOEY_MATRIX_BANNER: WishBannerDto = {
     splash: '/datamine/shared/media/artworks/zoey/Img_ZY02.webp',
     icon: '/datamine/shared/media/artworks/zoey/touxiang_zuoyi_s.webp',
     matrix_icon: '/datamine/shared/media/artworks/zoey/icon_matrix_ssr70_256.webp',
-    title_image_en: '/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_en.png',
-    title_image_ru: '/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_ru.png',
+    title_image_en: '/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_en.webp',
+    title_image_ru: '/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_ru.webp',
   },
 };
 

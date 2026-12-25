@@ -1,41 +1,13 @@
 import { readGameSourceFileSync } from './game-source-reader';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveProjectRoot, resolveRawDir } from './processor-paths';
 import { toCanonicalMediaUrl } from './canonical-media-library';
 
 function readJsonFile(filePath) {
   if (!fs.existsSync(filePath)) return null;
   const raw = readGameSourceFileSync(filePath, "utf8").replace(/^\uFEFF/, "").trim();
   return JSON.parse(raw);
-}
-
-function resolveProjectRoot() {
-  const customArg = process.argv.find((arg) => arg.startsWith("--project-root="));
-  if (customArg) return path.resolve(customArg.slice("--project-root=".length));
-  let cur = __dirname;
-  for (let i = 0; i < 5; i++) {
-    if (fs.existsSync(path.join(cur, "package.json"))) return cur;
-    cur = path.resolve(cur, "..");
-  }
-  return path.resolve(__dirname, "../..");
-}
-
-function resolveRawDir(projectRoot) {
-  const customArg = process.argv.find((arg) => arg.startsWith("--raw-dir="));
-  if (customArg) return path.resolve(customArg.split("=")[1]);
-
-  const candidateDirs = [
-    path.join(projectRoot, "datamine-pipeline", "raw_exports"),
-    path.join(projectRoot, "raw_exports"),
-    path.join(projectRoot, "..", "temperary"),
-    path.join(projectRoot, "temperary"),
-    path.join(projectRoot, "..", "raw_exports")
-  ];
-
-  for (const dir of candidateDirs) {
-    if (fs.existsSync(dir)) return dir;
-  }
-  return path.join(projectRoot, "raw_exports");
 }
 
 import { createLocalizationResolver, cleanHtmlTags } from './localization-resolver';
@@ -87,7 +59,9 @@ const COMMON_BUFF_FALLBACKS = {
 
 function extractOowDeepIntel() {
   const projectRoot = resolveProjectRoot();
-  const rawDir = resolveRawDir(projectRoot);
+  const rawDir = resolveRawDir(projectRoot, {
+    relativeCandidates: ['datamine-pipeline/raw_exports', 'raw_exports', '../temperary', 'temperary', '../raw_exports'],
+  });
   const gameResDir = path.join(projectRoot, "datamine-pipeline", "Tower-of-fantasy-game-resources");
   const buffsAssetDir = path.join(projectRoot, "datamine", "oow", "assets", "buffs");
 

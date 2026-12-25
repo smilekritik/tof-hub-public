@@ -4,6 +4,8 @@ export interface BygoneCopyTable {
   title: string;
   metaDescription: string;
   sourceTitle: string;
+  unavailable: string;
+  historicalEnemy: string;
   sourceBody: string;
   statTotalFloors: string;
   statBossFloors: string;
@@ -81,8 +83,10 @@ export const BYGONE_COPY: Record<Locale, (Record<'en' | 'ru', BygoneCopyTable>)[
     eyebrow: 'DATAMINE · BYGONE PHANTASM',
     title: 'Bygone Phantasm (BigSecret) scaling curves',
     metaDescription: 'Bygone Phantasm floor data, difficulty scaling, and enemy weaknesses in Tower of Fantasy.',
-    sourceTitle: 'Datamined source only',
-    sourceBody: 'The values on this page are extracted from authoritative datamined game data in BigSecretBuffCount_Overseas.json, DT_MonsterStaticData_Overseas.json (row BigSecret_Boss), and DT_BigSecretMonsterPoolConfig_Overseas.json. Floor scaling curves apply Buff_BigSecret_AddHp001 (+1% HP per stack) and Buff_BigSecret_AddAtk001 (+1% ATK per stack) to the base template. Enemy lineups for floors 1–500 are datamined from encounter pools; enemy lineups after Floor 500 are not exported in game data.',
+    unavailable: 'No current floor scaling data available.',
+    historicalEnemy: 'Historical estimate',
+    sourceTitle: 'Sources and limits',
+    sourceBody: 'HP and ATK scale with buff stacks. Encounter pools do not identify the lineup on a specific floor. Historical estimates are marked separately.',
     statTotalFloors: 'Total Floors Tracked',
     statBossFloors: 'Boss Encounters (1–500)',
     statF571Diff: 'Floor 571 Difficulty',
@@ -157,8 +161,10 @@ export const BYGONE_COPY: Record<Locale, (Record<'en' | 'ru', BygoneCopyTable>)[
     eyebrow: 'ДАТАМАЙН · БЫЛОЙ ФАНТАЗМ',
     title: 'Кривые масштабирования Былого фантазма (BigSecret)',
     metaDescription: 'Этажи Былого фантазма, рост сложности и слабости врагов в Tower of Fantasy.',
-    sourceTitle: 'Только данные Datamine',
-    sourceBody: 'Значения на этой странице извлечены из данных датамайна: BigSecretBuffCount_Overseas.json, DT_MonsterStaticData_Overseas.json (строка BigSecret_Boss) и DT_BigSecretMonsterPoolConfig_Overseas.json. Масштабирование применяет стаки баффов Buff_BigSecret_AddHp001 (+1% HP за стак) и Buff_BigSecret_AddAtk001 (+1% ATK за стак) к базовому шаблону. Линейки врагов для этажей 1–500 взяты из пулов; после 500 этажа состав врагов в данных игры отсутствует.',
+    unavailable: 'Данные о масштабировании этажей недоступны.',
+    historicalEnemy: 'Архивная оценка',
+    sourceTitle: 'Источники и ограничения',
+    sourceBody: 'HP и атака растут со стаками баффов. Пул противников не определяет состав конкретного этажа. Архивные оценки отмечены отдельно.',
     statTotalFloors: 'Всего этажей',
     statBossFloors: 'Этапы с боссами (1–500)',
     statF571Diff: 'Сложность (571 эт.)',

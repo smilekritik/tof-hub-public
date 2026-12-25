@@ -3,6 +3,7 @@ import { createLocalizationResolver } from './localization-resolver';
 import { createEnemyIdentityResolver } from './enemy-identity';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveProjectRoot, resolveRawDir } from './processor-paths';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import ImageCopier from './image-copier';
@@ -92,35 +93,6 @@ function normalizeMonsterImageRef(value) {
     if (normalized) return normalized;
   }
   return '';
-}
-
-function resolveProjectRoot() {
-  const customArg = process.argv.find((arg) => arg.startsWith('--project-root='));
-  if (customArg) return path.resolve(customArg.slice('--project-root='.length));
-  let cur = __dirname;
-  for (let i = 0; i < 5; i++) {
-    if (fs.existsSync(path.join(cur, 'package.json'))) return cur;
-    cur = path.resolve(cur, '..');
-  }
-  return path.resolve(__dirname, '../..');
-}
-
-function resolveRawDir(projectRoot) {
-  const customArg = process.argv.find((arg) => arg.startsWith('--raw-dir='));
-  if (customArg) return path.resolve(customArg.split('=')[1]);
-
-  const candidateDirs = [
-    path.join(projectRoot, 'tof-fast-datamine', 'raw_exports'),
-    path.join(projectRoot, 'raw_exports'),
-    path.join(projectRoot, '..', 'temperary'),
-    path.join(projectRoot, 'temperary'),
-    path.join(projectRoot, '..', 'raw_exports')
-  ];
-
-  for (const dir of candidateDirs) {
-    if (fs.existsSync(dir)) return dir;
-  }
-  return path.join(projectRoot, 'raw_exports');
 }
 
 class RawArchiveReader {
@@ -435,6 +407,8 @@ function buildBygoneDataset() {
   const atkCurve = buffCountRows.AtkBuffCount;
   const mlCurve = buffCountRows.MonsterLevel;
   const gsCurve = buffCountRows.RoundGS;
+  const hasLevelCurve = Array.isArray(mlCurve?.Keys) && mlCurve.Keys.length > 0
+    && mlCurve.Keys.every(key => Number.isFinite(key.Time) && Number.isFinite(key.Value));
 
   const hpKeys = hpCurve?.Keys || [];
   if (hpKeys.length === 0) {
@@ -613,7 +587,7 @@ function buildBygoneDataset() {
     const isBoss = !isPost500 && (floor % 5 === 0);
     const hpStacks = evaluateCurve(hpCurve, floor);
     const atkStacks = evaluateCurve(atkCurve, floor);
-    const monsterLevel = evaluateCurve(mlCurve, floor);
+    const monsterLevel = hasLevelCurve ? evaluateCurve(mlCurve, floor) : undefined;
     const roundGs = evaluateCurve(gsCurve, floor);
 
     const displayedDifficulty = hpStacks + 100;
@@ -698,7 +672,7 @@ function buildBygoneDataset() {
       difficulty_formula_description: 'Base difficulty 100% + Buff_BigSecret_AddHp001 stacks (1 stack = +1% HP)',
       hp_multiplier: hpMultiplier,
       atk_multiplier: atkMultiplier,
-      monster_level: monsterLevel || (isBoss ? 75 : 70),
+      monster_level: monsterLevel,
       round_gs: roundGs,
       weakness_buffs: weaknessBuffs,
       weakness: weaknessList,
@@ -800,7 +774,7 @@ function buildBygoneDataset() {
       floorsList[duplicatedFromFloor - 1].repeat_history.push({
         floor,
         atk_buff_stacks: atkStacks,
-        monster_level: monsterLevel || (isBoss ? 75 : 70),
+        monster_level: monsterLevel,
         round_gs: roundGs,
         displayed_difficulty: displayedDifficulty,
         weakness_buffs: weaknessBuffs,

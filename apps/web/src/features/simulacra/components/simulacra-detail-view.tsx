@@ -22,6 +22,7 @@ import styles from "../simulacra.module.css";
 export const SimulacraDetailView: React.FC<SimulacraDetailViewProps> = ({
   character,
   roster,
+  modeRoster,
   locale,
   serverMode,
   strings,
@@ -240,6 +241,7 @@ export const SimulacraDetailView: React.FC<SimulacraDetailViewProps> = ({
           <div className={`${styles.simDetailCol} ${styles.simDetailColMid}`}>
             <SimulacraTraitsSection
               character={character}
+              modeRoster={modeRoster}
               locale={locale}
               strings={strings}
               keywordMatcher={keywordMatcher}
@@ -322,6 +324,7 @@ export const SimulacraDetailView: React.FC<SimulacraDetailViewProps> = ({
 
       {/* 6. Lightbox Modal */}
       <Lightbox
+        locale={locale}
         zoomable={false}
         isOpen={lightboxState.isOpen}
         src={lightboxState.src}

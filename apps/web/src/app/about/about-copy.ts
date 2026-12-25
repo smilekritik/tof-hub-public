@@ -1,4 +1,4 @@
-import { createLocaleCopies, type Locale } from '@tof-hub/i18n';
+import { createLocaleCopies, SUPPORTED_LOCALES, type Locale } from '@tof-hub/i18n';
 interface Entry {
   title: string;
   text: string;
@@ -49,7 +49,7 @@ interface AboutContent {
   disclaimer: string;
 }
 
-export const ABOUT_COPY: Record<Locale, (Record<"en" | "ru", AboutContent>)['en']> = createLocaleCopies(({
+const NATIVE_ABOUT_COPY: Record<Locale, (Record<"en" | "ru", AboutContent>)['en']> = createLocaleCopies(({
   en: {
     title: "Where the site’s data comes from",
     subtitle:
@@ -531,3 +531,56 @@ export const ABOUT_COPY: Record<Locale, (Record<"en" | "ru", AboutContent>)['en'
       "ToF Hub — неофициальный проект сообщества. Игровые данные и изображения Tower of Fantasy принадлежат соответствующим правообладателям. Извлечённые ресурсы и расчётные модели могут отличаться от поведения конкретной версии игры на основных серверах.",
   },
 }) satisfies Pick<Record<"en" | "ru", AboutContent>, 'en' | 'ru'>);
+
+
+type EntryPatch=Record<string,string>;
+function update(base:AboutContent,patch:{snapshotNote:string;entries:EntryPatch;generate:string;captureStart:string;capturePrompts:string;captureSave:string;captureNote:string;titan:{title:string;text:string}}):AboutContent{
+ return {...base,snapshotNote:patch.snapshotNote,groups:base.groups.map(group=>({...group,entries:[...group.entries.map(entry=>patch.entries[entry.id]?{...entry,text:patch.entries[entry.id]}:entry),...(group.href==='/tools/'?[{id:'titan',href:'/tools/titan/',...patch.titan}]:[])]})),steps:base.steps.map((step,i)=>i===3?{...step,text:patch.generate}:step),captureSteps:base.captureSteps.map((step,i)=>({...step,text:[patch.captureStart,patch.capturePrompts,patch.captureSave][i]??step.text})),captureNote:patch.captureNote};
+}
+// Content-only, reviewed against the current native pages, generator, manifests and capture docs.
+// Preserve native strings/phrase fallback for unchanged content and other supported locales.
+const localizedCopies=createLocaleCopies({
+ en:update(NATIVE_ABOUT_COPY.en,{
+  snapshotNote:'The snapshot describes exported game resources. Global Live comes from the separate launcher version tracker; a test-client entry is not necessarily available on live servers. Player observations have their own collection dates.',
+  entries:{
+   simulacra:'Character and weapon records, skills, advancements, traits and matrix effects are joined to localized game text and media. Gacha and MMO retain their own source catalogs; level-dependent values use supported game curves.',
+   'relics-pets':'Relic effects and advancements, Smart Servant skills, upgrades and modules come from their game tables and descriptions. The Pets page focuses on combat servants and supported modules; decorative-pet records exist in the source catalog but are not displayed there.',
+   fce:'Boss and season tables provide identities, rotations and mechanic references. Phase stats come from the matching Gacha or MMO encounter attributes when available. Readable mechanic cards and selected illustrations also use reviewed descriptions and mappings.',
+   raids:'Team8P raid tables supply difficulties, entry requirements, rewards and mechanic descriptions. Additional parameters are tied to reviewed boss-effect sources where known; unconfirmed timings are not inferred. Original and MMO have separate catalogs; the live weekly rotation is not inferred from client dates. Raid leaderboards use separately collected observations.',
+   items:'Item records, localized text and icons form the catalog. MMO Trade Station adds listing rules and allowed price ranges, not live market prices. Handbook combines progression and equipment references into comparisons and tables.',
+   ranking:'Imported player observations and saved builds supply the records. The site calculates comparable gear scores from supported fields; when an eligible saved board is shown during an update, its calculation time is displayed. The ranking reflects collected records, not a census of every player.',
+  },
+  generate:'Normalization creates base EN/RU datasets and projects additional available client languages; unavailable game text and unsupported dataset cultures fall back to English. Feature generators build tool and research references; media processing produces WebP images and supported PNG downloads.',
+  captureStart:'Start data capture before logging in, pass the readiness checks and choose a task. On Windows the USER app requests administrator rights for its separate WinDivert collector; the main window runs without elevation.',
+  capturePrompts:'Login and the requested profile, equipment or order-history screens may supply the relevant records. The collector decodes supported messages and gives hints for missing data. Not every window sends new data; missing fields remain unknown.',
+  captureSave:'Save a .tofbuild for a build, .tofwish for order history or .tofplayers for collected players. Files are saved locally, not uploaded automatically. Import them into the matching tool; format and provenance checks do not prove every possible field was captured.',
+  captureNote:'Live Capture is separate from the static exporter. The USER build captures game connections only and removes temporary capture files on normal exit. The research DEV build can record all TCP/UDP traffic, including background apps, and keeps raw research archives. Those are different from task-specific import files; support depends on the client and task.',
+  titan:{title:'Titan Calculator',text:'Uses a supplied Gacha damage parse, the worn Titan levels and extracted rare-stat curves and slot pools to compare legal level sets. Forecasts use a working multiplicative stacking model and Weak Point scenarios; the exact in-game stacking formula is not confirmed.'},
+ }),
+ ru:update(NATIVE_ABOUT_COPY.ru,{
+  snapshotNote:'Снимок описывает выгруженные ресурсы игры. Версия Global Live берётся из отдельного трекера версий лаунчера; запись из тестового клиента не обязательно доступна на основных серверах. У наблюдений игроков свои даты сбора.',
+  entries:{
+   simulacra:'Записи персонажей и оружия, навыки, звёзды, черты и эффекты матриц связываются с локализованными игровыми текстами и изображениями. Каталоги Gacha и MMO сохраняют свои исходные данные; значения по уровням используют поддержанные игровые кривые.',
+   'relics-pets':'Эффекты и звёзды реликвий, навыки, улучшения и модули смарт-слуг берутся из соответствующих таблиц и описаний. На странице питомцев показаны боевые смарт-слуги и поддерживаемые модули; записи декоративных питомцев есть в исходном каталоге, но здесь не отображаются.',
+   fce:'Таблицы боссов и сезонов дают идентификаторы, ротации и ссылки на механики. Характеристики фаз берутся из соответствующих записей Gacha или MMO, если они доступны. Карточки механик и иллюстрации также используют проверенные пояснения и привязки.',
+   raids:'Таблицы Team8P дают сложности, требования для входа, награды и описания механик. Дополнительные параметры связываются с проверенными источниками эффектов боссов; неподтверждённые таймеры не выводятся из догадок. Original и MMO имеют отдельные каталоги; недельная ротация не выводится из дат клиента. Рейдовые рейтинги используют отдельно собранные наблюдения.',
+   items:'Записи предметов, локализация и иконки образуют каталог. Trade Station в MMO показывает правила выставления и допустимые диапазоны цен, а не текущие рыночные цены. Handbook объединяет справочники прогрессии и экипировки в таблицы и сравнения.',
+   ranking:'Основой служат импортированные наблюдения игроков и сохранённые билды. Сайт рассчитывает сопоставимые оценки экипировки по поддержанным полям; если при обновлении показан сохранённый результат рейтинга, указывается время его расчёта. Рейтинг отражает собранные записи, а не всех игроков игры.',
+  },
+  generate:'Нормализация создаёт базовые наборы EN/RU и добавляет доступные языки клиента; для недоступных игровых текстов и языков наборов используется английский. Генераторы готовят справочники для инструментов и исследований; обработка медиа создаёт WebP для сайта и PNG для поддерживаемых скачиваний.',
+  captureStart:'Запустите сбор до входа в аккаунт, пройдите проверку готовности и выберите задачу. В Windows USER-версия запрашивает права администратора для отдельного сборщика с WinDivert; основное окно работает без повышения прав.',
+  capturePrompts:'При входе и на нужных экранах профиля, экипировки или истории круток игра может передать соответствующие записи. Сборщик разбирает поддерживаемые сообщения и подсказывает, как получить недостающие данные. Не каждое открытие окна отправляет новые записи; недостающие поля остаются неизвестными.',
+  captureSave:'Для билда используется .tofbuild, для истории круток — .tofwish, для собранных игроков — .tofplayers. Файлы сохраняются локально и не загружаются автоматически. Импортируйте их в соответствующий инструмент; проверка формата и происхождения не означает, что собраны все возможные поля.',
+  captureNote:'Live Capture работает отдельно от экспортёра ресурсов. USER-версия захватывает только игровые соединения и удаляет временные файлы сбора при штатном выходе. Исследовательский DEV-режим может записывать весь TCP/UDP-трафик, включая фоновые приложения, и сохраняет сырые архивы. Они отличаются от файлов конкретной задачи для импорта на сайт; поддержка зависит от клиента и задачи.',
+  titan:{title:'Калькулятор титанки',text:'Использует введённую статистику урона Gacha, уровни надетого Titan, извлечённые кривые редких характеристик и допустимые сочетания по слотам. Прогнозы строятся по рабочей модели перемножения эффектов и сценариям Weak Point; точная формула сочетания бонусов в игре не подтверждена.'},
+ }),
+});
+
+// UI localization recursively translates string values, including bare IDs such
+// as `simulacra` or `bygone`. Keep structural identity canonical in all locales.
+const canonical=localizedCopies.en;
+export const ABOUT_COPY=Object.fromEntries(SUPPORTED_LOCALES.map(locale=>{
+ const copy=localizedCopies[locale];
+ const value:AboutContent={...copy,groups:copy.groups.map((group,i)=>({...group,href:canonical.groups[i].href,entries:group.entries.map((entry,j)=>({...entry,id:canonical.groups[i].entries[j].id,href:canonical.groups[i].entries[j].href}))})),captureFiles:copy.captureFiles.map((file,i)=>({...file,ext:canonical.captureFiles[i].ext,href:canonical.captureFiles[i].href}))};
+ return [locale,value];
+})) as Record<Locale,AboutContent>;

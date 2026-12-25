@@ -3,6 +3,13 @@ import { extraTranslations } from './extra';
 import { siteUiCorrections } from './extra/site-ui/corrections';
 import { siteUiContextOverrides } from './extra/site-ui/context';
 import { siteUiCompletion } from './extra/site-ui/completion';
+import { designReviewTranslations } from './extra/site-ui/design-review';
+import { hubToolsReviewTranslations } from './extra/site-ui/hub-tools-review';
+import { hubInfoReviewTranslations } from './extra/site-ui/hub-info-review';
+import { hubDatamineEncountersReviewTranslations } from './extra/site-ui/hub-datamine-encounters-review';
+import { hubDatamineFloorsReviewTranslations } from './extra/site-ui/hub-datamine-floors-review';
+import { mediaAvailabilityTranslations } from './extra/site-ui/media-availability';
+import { hubDatamineReferenceReviewTranslations } from './extra/site-ui/hub-datamine-reference-review';
 
 // Columns: English source, German, Spanish, French, Indonesian, Japanese,
 // Korean, Portuguese (Brazil), Thai, Simplified Chinese. Game text never uses this table.
@@ -166,11 +173,13 @@ for (const [locale, extra] of Object.entries(extraTranslations)) {
     target[source.toLowerCase()] ??= text;
   }
 }
-for (const [locale, additions] of Object.entries(siteUiCompletion)) {
-  const target = (uiTranslations[locale as Locale] ??= {}) as Record<string, string>;
-  for (const [source, text] of Object.entries(additions)) {
-    target[source] = text;
-    target[source.toLowerCase()] = text;
+for (const catalog of [siteUiCompletion, designReviewTranslations, hubToolsReviewTranslations, hubInfoReviewTranslations, hubDatamineEncountersReviewTranslations, hubDatamineFloorsReviewTranslations, hubDatamineReferenceReviewTranslations, mediaAvailabilityTranslations]) {
+  for (const [locale, additions] of Object.entries(catalog)) {
+    const target = (uiTranslations[locale as Locale] ??= {}) as Record<string, string>;
+    for (const [source, text] of Object.entries(additions)) {
+      target[source] = text;
+      target[source.toLowerCase()] = text;
+    }
   }
 }
 // These reviewed site-owned phrases outrank game names and generic fallback labels when they collide.

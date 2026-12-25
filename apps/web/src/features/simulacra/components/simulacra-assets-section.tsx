@@ -4,7 +4,7 @@ import { translateUiText } from '@tof-hub/i18n';
 import React, { useState, useMemo } from 'react';
 import type { SimulacraDatasetItemRaw } from '@tof-hub/contracts';
 import type { Locale } from '@tof-hub/i18n';
-import { TransparencyCheckerboard } from '@tof-hub/ui';
+import { MediaDownloadButton, TransparencyCheckerboard } from '@tof-hub/ui';
 import type { SimulacraStrings, SimulacraAssetCategory, SimulacraAssetItem } from '../types';
 import { getCharacterAssets } from '../utils/character-assets';
 import styles from '../simulacra.module.css';
@@ -209,6 +209,12 @@ export const SimulacraAssetsSection: React.FC<SimulacraAssetsSectionProps> = ({
                     role="button"
                     aria-label={`${title} (${strings.lightboxZoomIn})`}
                     onClick={() => onOpenLightbox(asset.pngUrl || previewSrc, title, asset.webpUrl)}
+                    onKeyDown={event => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onOpenLightbox(asset.pngUrl || previewSrc, title, asset.webpUrl);
+                      }
+                    }}
                   >
                     <TransparencyCheckerboard />
                     {previewSrc && (
@@ -291,11 +297,11 @@ export const SimulacraAssetsSection: React.FC<SimulacraAssetsSectionProps> = ({
 
                     {/* Actions: Download PNG & WebP */}
                     <div className={styles.simAssetActions}>
-                      <a
-                        href={asset.pngUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={asset.file}
+                      <MediaDownloadButton
+                        src={asset.pngUrl}
+                        format="png"
+                        locale={locale}
+                        filename={asset.file}
                         className={styles.simAssetDownloadBtn}
                         title={`${strings.assetsOpenPng} — ${asset.file}`}
                       >
@@ -315,14 +321,14 @@ export const SimulacraAssetsSection: React.FC<SimulacraAssetsSectionProps> = ({
                           <line x1="12" y1="15" x2="12" y2="3" />
                         </svg>
                         <span>{strings.assetsOpenPng}</span>
-                      </a>
+                      </MediaDownloadButton>
 
                       {asset.webpUrl && (
-                        <a
-                          href={asset.webpUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download={asset.file.replace(/\.png$/i, '.webp')}
+                        <MediaDownloadButton
+                          src={asset.webpUrl}
+                          format="webp"
+                          locale={locale}
+                          filename={asset.file.replace(/\.png$/i, '.webp')}
                           className={`${styles.simAssetDownloadBtn} ${styles.simAssetDownloadBtnWebp}`}
                           title={`${strings.assetsOpenWebp}`}
                         >
@@ -342,7 +348,7 @@ export const SimulacraAssetsSection: React.FC<SimulacraAssetsSectionProps> = ({
                             <line x1="12" y1="15" x2="12" y2="3" />
                           </svg>
                           <span>{strings.assetsOpenWebp}</span>
-                        </a>
+                        </MediaDownloadButton>
                       )}
                     </div>
                   </div>

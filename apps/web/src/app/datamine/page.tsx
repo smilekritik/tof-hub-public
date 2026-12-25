@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
 import { resolveServerLocale } from '@/lib/i18n/server';
-import { DatamineHubView, DATAMINE_HUB_COPY } from '@/features/datamine';
+import { DatamineHubView } from '@/features/datamine/datamine-hub-view';
+import { DATAMINE_HUB_COPY } from '@/features/datamine/hub-copy';
 import { loadHubSummary } from '@/lib/hub-summary/server';
+import { loadEncounterPreview } from '@/features/datamine/cards/encounter-preview-server';
+import { readCachedReferencePreviewSeed } from '@/features/datamine/cards/reference-preview-server';
+import { loadFloorPreviewSeed } from '@/features/datamine/cards/floor-preview-server';
 import { buildMetadata } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,6 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function DatamineHubPage() {
-  const summary = await loadHubSummary();
-  return <DatamineHubView summary={summary} today={new Date().toISOString().slice(0, 10)} />;
+  const { locale } = await resolveServerLocale();
+  // The first card and its immediate successor use small seed projections. Later tabs are warmed by intent, not by parsing their full source on each page load.
+  const [summary, fce, floorPreviews, referencePreviews] = await Promise.all([loadHubSummary(), loadEncounterPreview('fce', locale).catch(()=>null), loadFloorPreviewSeed(locale), readCachedReferencePreviewSeed(locale)]);
+  const encounterPreviews = {locale, fce, raids:null, items:null};
+  return <DatamineHubView summary={summary} referencePreviews={referencePreviews} encounterPreviews={encounterPreviews} floorPreviews={floorPreviews} today={new Date().toISOString().slice(0, 10)} />;
 }

@@ -6,7 +6,7 @@ import styles from './enemy-lineup-card.module.css';
 /** The enemy presentation used by OOW; each encounter supplies its own verified stats. */
 export function EnemyLineupCard({
   name, portrait, portraitFit = 'cover', imageLoading, quantity, kind, kindLabel,
-  badges, children, aside, nameColor, onInspect, hint, role, codeName, portraitFallback,
+  badges, children, aside, nameColor, onInspect, inspectHref, hint, role, codeName, portraitFallback,
 }: {
   name: string;
   portrait?: string | null;
@@ -23,17 +23,26 @@ export function EnemyLineupCard({
   aside?: ReactNode;
   nameColor?: string;
   onInspect?: () => void;
+  inspectHref?: string;
   hint?: string;
   role?: 'listitem';
 }) {
   const fitLoadedPortrait = portraitFit === 'auto' ? (image: HTMLImageElement | null) => {
     if (image?.naturalWidth && image.naturalHeight) image.dataset.wide = String(image.naturalWidth > image.naturalHeight);
   } : undefined;
-  return <div className={styles.card} data-enemy-kind={kind} data-interactive={Boolean(onInspect)} data-has-aside={Boolean(aside)}
-    role={onInspect ? 'button' : role} tabIndex={onInspect ? 0 : undefined} title={hint}
-    onClick={onInspect ? event => {event.stopPropagation(); onInspect();} : undefined}
+  const Root = inspectHref ? 'a' : 'div';
+  return <Root href={inspectHref} className={styles.card} data-enemy-kind={kind} data-interactive={Boolean(onInspect)} data-has-aside={Boolean(aside)}
+    role={inspectHref ? undefined : onInspect ? 'button' : role} tabIndex={onInspect && !inspectHref ? 0 : undefined} title={hint}
+    onClick={onInspect ? event => {
+      if (inspectHref) {
+        if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+      }
+      event.stopPropagation(); onInspect();
+    } : undefined}
     onKeyDown={onInspect ? event => {
       if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+      if (inspectHref && event.key === 'Enter') return;
       event.preventDefault(); event.stopPropagation(); onInspect();
     } : undefined}>
     {portraitFallback ? <span className={styles.portrait}>
@@ -53,5 +62,5 @@ export function EnemyLineupCard({
       {children}
     </div>
     {aside && <div className={styles.aside}>{aside}</div>}
-  </div>;
+  </Root>;
 }

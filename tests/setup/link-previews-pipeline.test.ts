@@ -34,3 +34,42 @@ it('regenerates link previews from changed normalized data in an isolated public
     fs.rmSync(root,{recursive:true,force:true});
   }
 });
+
+it('indexes only real Bygone floors in both editions and exact OoW seasons and occurrences',()=>{
+  const parent=path.resolve('ignore');
+  fs.mkdirSync(parent,{recursive:true});
+  const root=fs.mkdtempSync(path.join(parent,'seo-identity-'));
+  const data=path.join(root,'game-data');
+  const write=(file:string,value:unknown)=>{
+    const target=path.join(data,file);
+    fs.mkdirSync(path.dirname(target),{recursive:true});
+    fs.writeFileSync(target,JSON.stringify(value));
+  };
+  const read=(file:string)=>JSON.parse(fs.readFileSync(path.join(data,file),'utf8'));
+  try{
+    write('en/bygone.json',{floors:[{floor:1},{floor:2},{floor:3,is_duplicate:true,duplicated_from_floor:2}]});
+    write('handbook/mmo-bygone.json',{rounds:[{id:'old',rounds:[{index:1}]},{id:'new',rounds:[{index:1},{index:2},{index:null}]}]});
+    write('en/oow.json',{currentSeason:{season:4},mmoCurrentSeason:{season:5}});
+    for(const [file,season] of [['s04.json',4],['mmo_s05.json',5]] as const){
+      write('en/oow/seasons/'+file,{season,floors:[{floor:2,enemies:[{key:'encounter-'+season,nameEn:'Boss',codeName:'legacy-key',bossId:'legacy-id'}]}]});
+    }
+    execFileSync(process.execPath,['scripts/generators/build-link-previews.cjs'],{env:{...process.env,TOF_PUBLIC_DIR:root},windowsHide:true});
+    const manifest=read('link-previews.json');
+    expect(manifest.defaultSeasons).toEqual({oow:{standard:'4',mmo:'5'},bygoneMmo:'new'});
+    const entries=read('link-previews-datamine-bygone.json').entities;
+    expect(entries.map((row:{path:string})=>row.path)).toEqual([
+      '/datamine/bygone/?floor=1','/datamine/bygone/?floor=2',
+      '/datamine/bygone/?mode=mmo&floor=1','/datamine/bygone/?mode=mmo&floor=2','/datamine/bygone/?mode=mmo&season=old&floor=1'
+    ]);
+    expect(entries.every((entry:{title:string})=>entry.title.startsWith('Bygone Phantasm · Floor '))).toBe(true);
+    expect(read('link-previews-datamine-oow.json').entities).toContainEqual(expect.objectContaining({
+      path:'/datamine/oow/?mode=mmo&s=5&floor=2&mob=encounter-5',aliases:['legacy-key','legacy-id']
+    }));
+    const paths=read('link-preview-paths.json').paths;
+    expect(paths).not.toContain('/datamine/bygone/?floor=3');
+    expect(paths).toContain('/datamine/bygone/?mode=mmo&floor=2');
+  }finally{
+    if(path.dirname(path.resolve(root))!==parent)throw new Error('Unexpected fixture root');
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});

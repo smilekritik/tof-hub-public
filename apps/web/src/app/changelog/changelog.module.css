@@ -180,3 +180,5 @@
   font-size: .85rem;
   color: var(--text-secondary);
 }
+
+.page{--surface-panel:#101218;--surface-raised:#16181f;--surface-border:rgba(255,255,255,.08);--surface-border-strong:rgba(255,255,255,.16)}

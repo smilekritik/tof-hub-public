@@ -5,11 +5,12 @@ import type { SimulacraDatasetItemRaw } from "@tof-hub/contracts";
 import type { Locale } from "@tof-hub/i18n";
 import type { SimulacraStrings } from "../types";
 import { formatRichText } from "../utils/format-rich-text";
-import type { SimulacraKeywordMatcher } from "../utils/keyword-links";
+import { equippedTraitMatcher, type SimulacraKeywordMatcher } from "../utils/keyword-links";
 import styles from "../simulacra.module.css";
 
 interface SimulacraTraitsSectionProps {
   character: SimulacraDatasetItemRaw;
+  modeRoster: SimulacraDatasetItemRaw[];
   locale: Locale;
   strings: SimulacraStrings;
   keywordMatcher?: SimulacraKeywordMatcher | null;
@@ -17,6 +18,7 @@ interface SimulacraTraitsSectionProps {
 
 export const SimulacraTraitsSection: React.FC<SimulacraTraitsSectionProps> = ({
   character,
+  modeRoster,
   locale,
   strings,
   keywordMatcher,
@@ -54,6 +56,7 @@ export const SimulacraTraitsSection: React.FC<SimulacraTraitsSectionProps> = ({
                 : trait.desc_en || trait.description;
               const desc = rawDesc && rawDesc.trim() !== "" ? rawDesc : strings.noTraitDesc;
 
+              const matcher = equippedTraitMatcher(character, affinity, locale, modeRoster, keywordMatcher);
               return (
                 <div
                   key={affinity}
@@ -63,6 +66,7 @@ export const SimulacraTraitsSection: React.FC<SimulacraTraitsSectionProps> = ({
                   role="link"
                   tabIndex={0}
                   onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
                       window.history.replaceState(
@@ -84,7 +88,7 @@ export const SimulacraTraitsSection: React.FC<SimulacraTraitsSectionProps> = ({
                   </div>
                   <div
                     className={styles.simTraitDesc}
-                    dangerouslySetInnerHTML={{ __html: formatRichText(desc, keywordMatcher) }}
+                    dangerouslySetInnerHTML={{ __html: formatRichText(desc, matcher) }}
                   />
                 </div>
               );

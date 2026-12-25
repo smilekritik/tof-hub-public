@@ -75,6 +75,8 @@ export function normalizeArtsDataset(legacySourceDir: string, previousDatasetFil
       pngSizeBytes: typeof raw.pngSizeBytes === 'number' ? raw.pngSizeBytes : undefined,
       characterKey: raw.characterKey || null,
       season: raw.season != null ? String(raw.season) : null,
+      ...(raw.sourceFingerprint ? {sourceFingerprint: raw.sourceFingerprint, sourceVersion: raw.sourceVersion ?? null,
+        sourceOrigin: raw.sourceOrigin ?? null} : {}),
     };
 
     const overlayEn = {

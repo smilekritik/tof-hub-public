@@ -2,14 +2,14 @@ import { readGameSourceFileSync, projectsCjkCulture } from './game-source-reader
 /**
  * build-food.js
  *
- * Dedicated pipeline processor for Tower of Fantasy Cooking Recipes & Food Catalog:
+ * Food and recipe catalog:
  * - Reads raw food data tables and recipe tables
  * - Joins buffs with GameplayEffectTipsDataTable
  * - Joins recipe ingredients with ItemConfigs
  * - Extracts satiety values from row.StaticToolName and FakeDiamondValue
  * - Resolves {0} and buff ModifyData calculations
  * - Strictly resolves English and Russian localization
- * - Deploys authentic in-game AttributeIcon assets
+ * - Copies AttributeIcon assets
  * - Classifies dish type (Snack vs Entrée)
  * - Populates complete effect categories matching towerofantasy.info
  * - Guarantees zero Cyrillic characters in all English fields
@@ -18,6 +18,7 @@ import { readGameSourceFileSync, projectsCjkCulture } from './game-source-reader
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveProjectRoot, resolveRawDir } from './processor-paths';
 import crypto from 'node:crypto';
 import { createLocalizationResolver, cleanHtmlTags } from './localization-resolver';
 import { normalizeUnrealSoftReference, toCanonicalMediaUrl } from './canonical-media-library';
@@ -199,35 +200,6 @@ function readJsonFile(filePath) {
     console.error(`[build-food] Error reading JSON at ${filePath}:`, e.message);
     return null;
   }
-}
-
-function resolveProjectRoot() {
-  const customArg = process.argv.find((arg) => arg.startsWith('--project-root='));
-  if (customArg) return path.resolve(customArg.slice('--project-root='.length));
-  let cur = __dirname;
-  for (let i = 0; i < 5; i++) {
-    if (fs.existsSync(path.join(cur, 'package.json'))) return cur;
-    cur = path.resolve(cur, '..');
-  }
-  return path.resolve(__dirname, '../..');
-}
-
-function resolveRawDir(projectRoot) {
-  const customArg = process.argv.find((arg) => arg.startsWith('--raw-dir='));
-  if (customArg) return path.resolve(customArg.split('=')[1]);
-
-  const candidateDirs = [
-    path.join(projectRoot, 'tof-fast-datamine', 'raw_exports'),
-    path.join(projectRoot, 'raw_exports'),
-    path.join(projectRoot, '..', 'temperary'),
-    path.join(projectRoot, 'temperary'),
-    path.join(projectRoot, '..', 'raw_exports')
-  ];
-
-  for (const dir of candidateDirs) {
-    if (dir && fs.existsSync(dir)) return dir;
-  }
-  return path.join(projectRoot, 'raw_exports');
 }
 
 function findFile(rawDir, relCandidates) {

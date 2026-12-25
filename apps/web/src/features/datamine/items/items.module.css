@@ -544,6 +544,9 @@ button.iconFrame:hover {
   white-space: nowrap;
 }
 
+.itemLink { color: inherit; text-decoration: none; }
+.itemLink:is(:hover, :focus-visible) { text-decoration: underline; }
+
 .itemText details[open] .itemTextValue {
   white-space: pre-line;
   overflow-wrap: anywhere;

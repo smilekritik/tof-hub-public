@@ -6,6 +6,7 @@ import { exporterBuildConfig } from '../build.config';
 import { SITE_BOOTSTRAP_FILES, SITE_GENERATORS, SITE_INPUT_FILES } from '../src/pipeline-run';
 import { compileProcessors, PROCESSORS_SOURCE } from './compile-processors';
 import {readArtworkHistory} from '../../../scripts/normalize-game-data/artwork-history';
+import {readPublishedArtworks} from '../src/artwork-archive';
 
 /**
  * Adds the game pipeline to the portable package (see src/run-command.ts packageLocations):
@@ -71,6 +72,8 @@ function stageSiteInputs(target: string): void {
   const history = readArtworkHistory(path.join(publicDir, 'game-data/en/arts.json'))
     ?? readArtworkHistory(path.join(PROCESSORS_SOURCE, 'curated/info/arts/artwork-history.json'));
   if (history) fs.writeFileSync(path.join(target, 'artwork-history.json'), JSON.stringify(history));
+  const artworkCatalog = readPublishedArtworks(publicDir);
+  if (artworkCatalog.items.length) fs.writeFileSync(path.join(target, 'published-artworks.json'), JSON.stringify(artworkCatalog));
   for(const directory of ['datamine/shared/assets','info']) {
     const source=path.join(publicDir,directory);
     if(fs.existsSync(source)) {

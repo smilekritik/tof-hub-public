@@ -1,0 +1,19 @@
+import type { Locale } from '../../../constants';
+
+// Site-owned media controls: EN, RU, DE, ES, FR, ID, JA, KO, PT-BR, TH, ZH-CN.
+const rows = [
+  ['Original PNG is unavailable.', 'Оригинал PNG недоступен.', 'Die Original-PNG-Datei ist nicht verfügbar.', 'El PNG original no está disponible.', 'Le PNG original est indisponible.', 'PNG asli tidak tersedia.', '元のPNGは利用できません。', '원본 PNG를 사용할 수 없습니다.', 'O PNG original não está disponível.', 'ไฟล์ PNG ต้นฉบับไม่พร้อมใช้งาน', '原始 PNG 不可用。'],
+  ['Original PNG is temporarily unavailable. Try again later.', 'Оригинал PNG временно недоступен. Попробуйте позже.', 'Die Original-PNG-Datei ist vorübergehend nicht verfügbar. Versuche es später erneut.', 'El PNG original no está disponible temporalmente. Inténtalo más tarde.', 'Le PNG original est temporairement indisponible. Réessayez plus tard.', 'PNG asli sementara tidak tersedia. Coba lagi nanti.', '元のPNGは一時的に利用できません。しばらくしてから再試行してください。', '원본 PNG를 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.', 'O PNG original está temporariamente indisponível. Tente novamente mais tarde.', 'ไฟล์ PNG ต้นฉบับไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งในภายหลัง', '原始 PNG 暂时不可用，请稍后重试。'],
+  ['Could not retrieve the original PNG. Try again.', 'Не удалось получить оригинал PNG. Попробуйте снова.', 'Die Original-PNG-Datei konnte nicht geladen werden. Versuche es erneut.', 'No se pudo obtener el PNG original. Inténtalo de nuevo.', 'Impossible de récupérer le PNG original. Réessayez.', 'PNG asli tidak dapat diambil. Coba lagi.', '元のPNGを取得できませんでした。もう一度お試しください。', '원본 PNG를 가져올 수 없습니다. 다시 시도하세요.', 'Não foi possível obter o PNG original. Tente novamente.', 'ไม่สามารถโหลดไฟล์ PNG ต้นฉบับได้ โปรดลองอีกครั้ง', '无法获取原始 PNG，请重试。'],
+  ['WebP preview is still available.', 'Превью WebP остаётся доступным.', 'Die WebP-Vorschau bleibt verfügbar.', 'La vista previa WebP sigue disponible.', 'L’aperçu WebP reste disponible.', 'Pratinjau WebP masih tersedia.', 'WebPプレビューは引き続き利用できます。', 'WebP 미리 보기는 계속 사용할 수 있습니다.', 'A prévia WebP continua disponível.', 'ยังสามารถดูตัวอย่าง WebP ได้', '仍可查看 WebP 预览。'],
+  ['This file is unavailable.', 'Этот файл недоступен.', 'Diese Datei ist nicht verfügbar.', 'Este archivo no está disponible.', 'Ce fichier est indisponible.', 'Berkas ini tidak tersedia.', 'このファイルは利用できません。', '이 파일은 사용할 수 없습니다.', 'Este arquivo não está disponível.', 'ไฟล์นี้ไม่พร้อมใช้งาน', '此文件不可用。'],
+  ['Download failed. Try again later.', 'Не удалось скачать файл. Попробуйте позже.', 'Download fehlgeschlagen. Versuche es später erneut.', 'Error de descarga. Inténtalo más tarde.', 'Le téléchargement a échoué. Réessayez plus tard.', 'Unduhan gagal. Coba lagi nanti.', 'ダウンロードに失敗しました。しばらくしてから再試行してください。', '다운로드에 실패했습니다. 나중에 다시 시도하세요.', 'Falha no download. Tente novamente mais tarde.', 'ดาวน์โหลดไม่สำเร็จ โปรดลองอีกครั้งในภายหลัง', '下载失败，请稍后重试。'],
+  ['Loading original PNG…', 'Загрузка оригинала PNG…', 'Original-PNG wird geladen…', 'Cargando PNG original…', 'Chargement du PNG original…', 'Memuat PNG asli…', '元のPNGを読み込み中…', '원본 PNG를 불러오는 중…', 'Carregando PNG original…', 'กำลังโหลด PNG ต้นฉบับ…', '正在加载原始 PNG…'],
+  ['Show WebP', 'Показать WebP', 'WebP anzeigen', 'Mostrar WebP', 'Afficher le WebP', 'Tampilkan WebP', 'WebPを表示', 'WebP 보기', 'Mostrar WebP', 'แสดง WebP', '显示 WebP'],
+  ['View original PNG', 'Посмотреть оригинал PNG', 'Original-PNG ansehen', 'Ver PNG original', 'Voir le PNG original', 'Lihat PNG asli', '元のPNGを表示', '원본 PNG 보기', 'Ver PNG original', 'ดู PNG ต้นฉบับ', '查看原始 PNG'],
+] as const;
+
+const locales = ['ru', 'de', 'es', 'fr', 'id', 'ja', 'ko', 'pt', 'th', 'zh-CN'] as const satisfies readonly Locale[];
+export const mediaAvailabilityTranslations = Object.fromEntries(locales.map((locale, index) => [
+  locale, Object.fromEntries(rows.map(row => [row[0], row[index + 1]])),
+])) as Record<(typeof locales)[number], Record<string, string>>;

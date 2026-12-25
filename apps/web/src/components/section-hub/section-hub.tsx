@@ -1,4 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react';
+'use client';
+
+import { Children, useContext, type CSSProperties, type ReactNode } from 'react';
+import { HubShowcase, ShowcaseContext, type HubShowcasePanel } from './showcase';
 import Link from 'next/link';
 import { gameAsset } from '@tof-hub/game-assets';
 import styles from './section-hub.module.css';
@@ -10,10 +13,17 @@ export interface SectionHubLayoutProps {
   gridLabel: string;
   /** Tighter vertical spacing for a desktop hub with short previews. */
   density?: 'compact';
+  /** One entry per child; order controls the approved A2 navigation. */
+  showcase?: readonly (Omit<HubShowcasePanel, 'content'> & { order?: number })[];
+  kind?: 'info' | 'tools' | 'datamine';
   children: ReactNode;
 }
 
-export function SectionHubLayout({ title, gridLabel, density, children }: SectionHubLayoutProps) {
+export function SectionHubLayout({ title, gridLabel, density, children, showcase, kind }: SectionHubLayoutProps) {
+  if (showcase) {
+    const cards = Children.toArray(children);
+    return <HubShowcase title={title} kind={kind} panels={showcase.map((panel, index) => ({ ...panel, content: cards[index] })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))} />;
+  }
   return (
     <div className={density === 'compact' ? `${styles.layout} ${styles.compact}` : styles.layout} data-section-hub="">
       <h1 className="sr-only">{title}</h1>
@@ -32,6 +42,8 @@ export interface SectionHubCardProps {
   /** Formatted count and its unit for the top-right corner. */
   count?: { value: string; label: string };
   actionLabel: string;
+  /** Optional contextual caption beside the showcase action. */
+  actionNote?: ReactNode;
   /** Spans the whole row with `aside` in the right column. */
   featured?: boolean;
   /** Half a row (two cards per row) instead of a third. */
@@ -59,6 +71,7 @@ export function SectionHubCard({
   description,
   count,
   actionLabel,
+  actionNote,
   featured = false,
   span = 'third',
   aside,
@@ -66,10 +79,12 @@ export function SectionHubCard({
   backgroundArtPlacement = 'aside',
   children,
 }: SectionHubCardProps) {
+  const showcase = useContext(ShowcaseContext);
   return (
     <article
       className={`${styles.card} ${featured ? styles.featured : span === 'half' ? styles.half : ''} ${featured && backgroundArtPlacement === 'feature' ? styles.artColumn : ''}`}
       data-hub-card={id}
+      data-showcase={showcase || undefined}
     >
       {backgroundArt ? (
         <div className={`${styles.bgArt} ${backgroundArtPlacement === 'feature' ? styles.bgArtFeature : ''}`} aria-hidden="true">
@@ -79,7 +94,7 @@ export function SectionHubCard({
       ) : null}
       <div className={styles.headingRow}>
         <h2 className={styles.title}>
-          <Link className={styles.titleLink} href={href}>{title}</Link>
+          <Link className={styles.titleLink} href={href} prefetch={false}>{title}</Link>
         </h2>
         {count ? (
           <span className={styles.count} data-hub-count={id}>
@@ -90,7 +105,7 @@ export function SectionHubCard({
       {description ? <p className={styles.body}>{description}</p> : null}
       {children ? <div className={styles.preview}>{children}</div> : null}
       {featured && aside ? <div className={styles.aside}>{aside}</div> : null}
-      <span className={styles.action} aria-hidden="true">{actionLabel}</span>
+      {showcase ? (actionNote ? <div className={styles.showcaseFooter}><Link href={href} prefetch={false} className={styles.showcaseAction}>{actionLabel}<span aria-hidden="true">→</span></Link><span className={styles.showcaseNote}>{actionNote}</span></div> : <Link href={href} prefetch={false} className={styles.showcaseAction}>{actionLabel}<span aria-hidden="true">→</span></Link>) : <span className={styles.action} aria-hidden="true">{actionLabel}</span>}
     </article>
   );
 }

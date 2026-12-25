@@ -1,3 +1,4 @@
+import {readCanonicalSitemaps} from './sitemap-index';
 import { test, expect } from '@playwright/test';
 
 /**
@@ -558,9 +559,7 @@ test.describe('SEO Metadata, Robots & Sitemap Parity', () => {
   });
 
   test('/sitemap.xml includes only public canonical routes and excludes incubator/dev routes', async ({ request }) => {
-    const res = await request.get('/sitemap.xml');
-    expect(res.status()).toBe(200);
-    const xml = await res.text();
+    const xml = await readCanonicalSitemaps(request);
 
     // Check canonical origin and trailing slash
     expect(xml).toContain('<loc>https://tof.smilekritik.beer/</loc>');

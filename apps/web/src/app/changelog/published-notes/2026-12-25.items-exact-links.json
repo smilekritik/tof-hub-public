@@ -1,0 +1,9 @@
+{
+  "section": "Items",
+  "tag": "FIX",
+  "href": "/datamine/items/?mode=gacha&item=Item_Gem_004",
+  "text": {
+    "en": "Direct item links show exact ID matches without loading the entire catalog first.",
+    "ru": "При открытии ссылки на предмет показываются точные совпадения по ID без предварительной загрузки всего каталога."
+  }
+}

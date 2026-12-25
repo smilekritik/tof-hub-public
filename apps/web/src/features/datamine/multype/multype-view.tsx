@@ -61,6 +61,7 @@ function estimateTooltipHeight(tooltip: {
   lines: string[];
   isAiMode: boolean;
   manualRenameLabels: string[];
+  tiedCandidates?: MultypeValueItem['tiedCandidates'];
   suitName?: string;
 }): number {
   if (!tooltip.lines.length) return 38;
@@ -69,6 +70,7 @@ function estimateTooltipHeight(tooltip: {
   }
   let h = 34; // title
   if (tooltip.lines[0]) h += 24; // confidence
+  if (tooltip.tiedCandidates?.length) h += 24 + tooltip.tiedCandidates.length * 48;
   if (tooltip.suitName) h += 24; // suit block
   if (tooltip.manualRenameLabels && tooltip.manualRenameLabels.length > 0) {
     h += 24 + tooltip.manualRenameLabels.length * 22; // manual block
@@ -95,6 +97,7 @@ const MultypeHoverTooltip = memo(
       lines: string[];
       isAiMode: boolean;
       manualRenameLabels: string[];
+      tiedCandidates?: MultypeValueItem['tiedCandidates'];
       suitName?: string;
       followsPointer: boolean;
     } | null>(null);
@@ -154,6 +157,7 @@ const MultypeHoverTooltip = memo(
           setTooltip({
             title: item.tooltipTitle,
             lines: item.tooltipLines,
+            tiedCandidates: item.tiedCandidates,
             isAiMode: isAi,
             manualRenameLabels: item.manualRenameLabels,
             suitName: item.aiGuessSuitName,
@@ -279,6 +283,18 @@ const MultypeHoverTooltip = memo(
                         <div className={styles.tooltipManualValue} key={label}>{label}</div>
                       ))}
                     </div>
+                  )}
+                  {tooltip.tiedCandidates && tooltip.tiedCandidates.length > 0 && (
+                    <>
+                      <div className={styles.tooltipSourceHeading}>{localized(MULTYPE_COPY, locale).tiedMatches}</div>
+                      <div>{localized(MULTYPE_COPY, locale).matchScore}: {tooltip.tiedCandidates[0].score}</div>
+                      {tooltip.tiedCandidates.map(candidate => (
+                        <div className={styles.tooltipSourceItem} key={candidate.entityType + ':' + candidate.entityId}>
+                          <div>{candidate.label} ({candidate.entityId})</div>
+                          <small>{candidate.evidence.join(' · ')}</small>
+                        </div>
+                      ))}
+                    </>
                   )}
                   <div className={styles.tooltipSourceHeading}>{tooltip.lines[1]}</div>
                   {tooltip.lines.slice(2).map((line, i) => (
@@ -1090,13 +1106,20 @@ export function MultypeView({
                                 void handleCopyOriginal(val);
                               }
                             }}
+                            onFocus={e => tooltipRef.current?.show(val, e.currentTarget.getBoundingClientRect(), mode === 'ai-guess')}
+                            onBlur={handleCellPointerLeave}
                             role="button"
                             tabIndex={0}
-                            aria-label={copy.copyOriginalAria.replace('{key}', val.originalLabel)}
+                            aria-label={[copy.copyOriginalAria.replace('{key}', val.originalLabel),
+                              mode === 'ai-guess' && val.tiedCandidates.length ? copy.tiedMatches : '',
+                            ].filter(Boolean).join('. ')}
                           >
                             <span className={styles.valueLabel}>
                               {val.displayLabel}
                             </span>
+                            {mode === 'ai-guess' && val.tiedCandidates.length > 0 && (
+                              <span className={styles.dedupeBadge} title={copy.tiedMatches}>?</span>
+                            )}
                             {val.allValueKeys.length > 1 && (
                               <span className={styles.dedupeBadge}>
                                 x{val.allValueKeys.length}

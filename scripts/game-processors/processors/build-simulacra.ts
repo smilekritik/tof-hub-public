@@ -1,15 +1,8 @@
 import { readGameSourceFileSync, hasGameLocalizationSource, overlayGameLocalization } from './game-source-reader';
 
-/**
- * build-simulacra.js
- *
- * Canonical data processor for Tower of Fantasy Simulacra & Weapons database.
- * Adheres strictly to exported game relationships, variable complete skill graphs,
- * authentic localized strings, and multi-tier image asset management.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveProjectRoot, resolveRawDir } from './processor-paths';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import ImageCopier from './image-copier';
@@ -24,39 +17,6 @@ function readJsonFile(filePath) {
     console.error(`[build-simulacra] Error reading JSON at ${filePath}:`, e.message);
     return null;
   }
-}
-
-function resolveProjectRoot() {
-  const customArg = process.argv.find((arg) => arg.startsWith('--project-root='));
-  if (customArg) return path.resolve(customArg.slice('--project-root='.length));
-  let cur = __dirname;
-  for (let i = 0; i < 5; i++) {
-    if (fs.existsSync(path.join(cur, 'package.json'))) return cur;
-    cur = path.resolve(cur, '..');
-  }
-  return path.resolve(__dirname, '../..');
-}
-
-function resolveRawDir(projectRoot) {
-  const customArg = process.argv.find((arg) => arg.startsWith('--raw-dir='));
-  if (customArg) return path.resolve(customArg.split('=')[1]);
-
-  const candidateDirs = [
-    path.join(projectRoot, 'tof-fast-datamine', 'raw_exports', 'raw_exports'),
-    path.join(projectRoot, 'tof-fast-datamine', 'raw_exports'),
-    path.join(projectRoot, 'raw_exports'),
-    path.join(projectRoot, '..', 'temperary'),
-    path.join(projectRoot, 'temperary'),
-    path.join(projectRoot, '..', 'raw_exports')
-  ];
-
-  for (const dir of candidateDirs) {
-    if (fs.existsSync(dir) && fs.existsSync(path.join(dir, 'Hotta'))) return dir;
-  }
-  for (const dir of candidateDirs) {
-    if (fs.existsSync(dir)) return dir;
-  }
-  return path.join(projectRoot, 'raw_exports');
 }
 
 class RawArchiveReader {
@@ -3105,7 +3065,10 @@ export function findTraitRow(rows: Map<string, any>, candidates: string[]) {
 
 function buildSimulacraDataset() {
   const projectRoot = resolveProjectRoot();
-  const rawDir = resolveRawDir(projectRoot);
+  const rawDir = resolveRawDir(projectRoot, {
+    relativeCandidates: ['tof-fast-datamine/raw_exports/raw_exports', 'tof-fast-datamine/raw_exports', 'raw_exports', '../temperary', 'temperary', '../raw_exports'],
+    preferHotta: true,
+  });
   const outDir = path.join(projectRoot, 'info', 'simulacra', 'data');
   const targetDirs = [outDir];
   const imageCopier = new ImageCopier(rawDir, projectRoot);

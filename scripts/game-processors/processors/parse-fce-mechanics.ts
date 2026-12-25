@@ -1,6 +1,7 @@
 import { readGameSourceFileSync } from './game-source-reader';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveProjectRoot, resolveRawDir } from './processor-paths';
 import {createBossGuide} from './boss-guide';
 
 function readJsonFile(filePath) {
@@ -9,29 +10,6 @@ function readJsonFile(filePath) {
   }
   const raw = readGameSourceFileSync(filePath, "utf8").replace(/^\uFEFF/, "").trim();
   return JSON.parse(raw);
-}
-
-function resolveRawDir(projectRoot) {
-  const customArg = process.argv.find((arg) => arg.startsWith("--raw-dir="));
-  if (customArg) {
-    return path.resolve(customArg.split("=")[1]);
-  }
-
-  const candidateDirs = [
-    path.join(projectRoot, "raw_exports"),
-    path.join(projectRoot, "datamine-pipeline", "raw_exports"),
-    path.join(projectRoot, "temperary"),
-    path.join(projectRoot, "..", "temperary"),
-    path.join(projectRoot, "..", "raw_exports")
-  ];
-
-  for (const dir of candidateDirs) {
-    if (fs.existsSync(dir)) {
-      return dir;
-    }
-  }
-
-  return path.join(projectRoot, "raw_exports");
 }
 
 function isNonCombatKey(key) {
@@ -810,22 +788,11 @@ async function processFceMechanics(rawDir, projectRoot) {
   };
 }
 
-function resolveProjectRoot() {
-  const customArg = process.argv.find((arg) => arg.startsWith("--project-root="));
-  if (customArg) return path.resolve(customArg.slice("--project-root=".length));
-  let cur = __dirname;
-  for (let i = 0; i < 5; i++) {
-    if (fs.existsSync(path.join(cur, "package.json"))) {
-      return cur;
-    }
-    cur = path.resolve(cur, "..");
-  }
-  return path.resolve(__dirname, "../..");
-}
-
 function main() {
   const projectRoot = resolveProjectRoot();
-  const rawDir = resolveRawDir(projectRoot);
+  const rawDir = resolveRawDir(projectRoot, {
+    relativeCandidates: ['raw_exports', 'datamine-pipeline/raw_exports', 'temperary', '../temperary', '../raw_exports'],
+  });
   return processFceMechanics(rawDir, projectRoot);
 }
 

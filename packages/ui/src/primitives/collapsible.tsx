@@ -2,16 +2,24 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 
 /** Lazily mount once; retain closed content so both directions can animate. */
-export function Collapsible({open,children,id}:{open:boolean;children:ReactNode|(()=>ReactNode);id?:string}) {
+export function Collapsible({open,children,id,initiallyVisible=false}:{open:boolean;children:ReactNode|(()=>ReactNode);id?:string;initiallyVisible?:boolean}) {
   const [mounted,setMounted]=useState(open);
   // In the same commit as the click: an extra effect pass delays the first frame of the opening.
   if(open&&!mounted)setMounted(true);
   const ref=useRef<HTMLDivElement>(null);
   const running=useRef<Animation|null>(null);
-  const played=useRef(false);
+  const ssrOpen=useRef(initiallyVisible&&open);
+  const skipFirstAnimation=useRef(ssrOpen.current);
+  const played=useRef(ssrOpen.current);
   useLayoutEffect(()=>{
     const element=ref.current;
     if(!element)return;
+    if(skipFirstAnimation.current&&open){
+      element.setAttribute('data-open','');
+      element.style.height='auto';
+      return;
+    }
+    skipFirstAnimation.current=false;
     let frame=0;
     const play=()=>{
       played.current=true;
@@ -42,5 +50,5 @@ export function Collapsible({open,children,id}:{open:boolean;children:ReactNode|
     return ()=>cancelAnimationFrame(frame);
   },[open]);
   if(!mounted)return null;
-  return <div id={id} ref={ref} className="tof-collapsible" role="presentation" inert={!open||undefined} aria-hidden={!open||undefined}><div className="tof-collapsible-inner" role="presentation">{typeof children==='function'?children():children}</div></div>;
+  return <div id={id} ref={ref} className="tof-collapsible" data-ssr-open={ssrOpen.current||undefined} role="presentation" inert={!open||undefined} aria-hidden={!open||undefined}><div className="tof-collapsible-inner" role="presentation">{typeof children==='function'?children():children}</div></div>;
 }

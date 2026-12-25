@@ -34,33 +34,16 @@ function serverLine(profile: WishExportProfile): string {
 const EXPORT_WIDTH = 1216;
 const EXPORT_SCALE = 2;
 
-function pngAssetCandidate(source: string): string | null {
+async function loadExportImage(source: string): Promise<HTMLImageElement | null> {
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  image.src = source;
   try {
-    const url = new URL(source, document.baseURI);
-    if (!url.pathname.startsWith('/game-assets/webp/')) return null;
-    url.pathname = url.pathname
-      .replace('/game-assets/webp/', '/game-assets/png/')
-      .replace(/\.webp$/i, '.png');
-    return url.href;
+    await image.decode();
+    return image.naturalWidth > 0 && image.naturalHeight > 0 ? image : null;
   } catch {
     return null;
   }
-}
-
-async function loadExportImage(source: string): Promise<HTMLImageElement | null> {
-  const candidates = [pngAssetCandidate(source), source].filter((value): value is string => Boolean(value));
-  for (const candidate of candidates) {
-    const image = new Image();
-    image.crossOrigin = 'anonymous';
-    image.src = candidate;
-    try {
-      await image.decode();
-      if (image.naturalWidth > 0 && image.naturalHeight > 0) return image;
-    } catch {
-      // Try the original asset when a higher-quality PNG variant is unavailable.
-    }
-  }
-  return null;
 }
 
 async function imageAsPngDataUrl(source: string): Promise<string | null> {

@@ -12,7 +12,17 @@ const manifest: PreviewManifest = {schemaVersion:1, images:{'/info/':'/info.webp
   {path:'/datamine/fce/?mode=mmo&boss=s2-boss',title:'Boss S2',description:'Season 2.',section:'Bosses',aliases:['boss']},
   {path:'/datamine/fce/?mode=mmo&boss=s10-boss',title:'Boss S10',description:'Season 10.',section:'Bosses',aliases:['boss']},
   {path:'/datamine/oow/?mode=mmo&s=4&floor=3',title:'Floor 3',description:'MMO floor.',section:'Origin of War'},
-]};
+  {path:'/datamine/oow/?mode=standard&s=4&floor=3',title:'Standard Floor 3',description:'Standard floor.',section:'Origin of War'},
+  {path:'/datamine/oow/?mode=mmo&s=4&floor=3&mob=s4-f3-boss',title:'Correct Boss',description:'Correct floor.',section:'Origin of War',aliases:['legacy-boss']},
+  {path:'/datamine/oow/?mode=mmo&s=4&floor=4&mob=s4-f4-boss',title:'Other Boss',description:'Other floor.',section:'Origin of War',aliases:['legacy-boss']},
+  {path:'/datamine/oow/?mode=mmo&s=5&floor=3&mob=s5-f3-boss',title:'Current Boss',description:'Current season.',section:'Origin of War'},
+  {path:'/datamine/bygone/?floor=200',title:'Bygone Phantasm · Floor 200',description:'Standard enemy.',section:'Bygone Phantasm'},
+  {path:'/datamine/bygone/?mode=mmo&floor=200',title:'Bygone Phantasm · Floor 200',description:'Enemy attributes and floor scaling.',section:'Bygone Phantasm'},
+  {path:'/datamine/bygone/?mode=mmo&season=old&floor=200',title:'Bygone Phantasm · Floor 200',description:'Older MMO floor.',section:'Bygone Phantasm'},
+  {path:'/info/food/?server=gacha&view=dishes&item=same',title:'Dish',description:'Food.',section:'Food'},
+  {path:'/info/food/?server=gacha&view=potions&item=same',title:'Potion',description:'Potion.',section:'Food'},
+  {path:'/info/cosmetics/?type=enemies&outfit=same',title:'Enemy portrait',description:'Portrait.',section:'Cosmetics'},
+], defaultSeasons:{oow:{mmo:'5',standard:'4'},bygoneMmo:'current'}};
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SITE_URL','https://tof.example');
   vi.mocked(loadServerGameData).mockResolvedValue(manifest);
@@ -54,6 +64,38 @@ describe('public metadata', () => {
   it('requires the matching OOW season for a floor', async () => {
     expect(await getLinkPreview('/datamine/oow/?mode=mmo&s=4&floor=3')).toMatchObject({title:'Floor 3'});
     expect(await getLinkPreview('/datamine/oow/?mode=mmo&s=1&floor=3')).toMatchObject({noindex:true});
+  });
+  it('keeps distinct Bygone mode and historical season identities without changing title convention',async()=>{
+    const gacha=await generatePageMetadata('/datamine/bygone/',{searchParams:Promise.resolve({floor:'200'})});
+    const mmo=await generatePageMetadata('/datamine/bygone/',{searchParams:Promise.resolve({mode:'mmo',floor:'200',q:'filter'})});
+    expect(mmo.title).toBe(gacha.title);
+    expect(mmo.alternates?.canonical).toBe('https://tof.example/datamine/bygone/?mode=mmo&floor=200');
+    expect(mmo.openGraph).toMatchObject({description:'Enemy attributes and floor scaling.'});
+    expect(await getLinkPreview('/datamine/bygone/?mode=mmo&season=current&floor=200')).toMatchObject({path:'/datamine/bygone/?mode=mmo&floor=200'});
+    expect(await getLinkPreview('/datamine/bygone/?mode=mmo&season=old&floor=200')).toMatchObject({path:'/datamine/bygone/?mode=mmo&season=old&floor=200'});
+    for (const path of ['/datamine/bygone/?mode=mmo&floor=300','/datamine/bygone/?floor=600',
+      '/datamine/bygone/?mode=garbage&floor=200','/datamine/bygone/?mode=mmo&season=unknown&floor=200',
+      '/datamine/bygone/?mode=mmo&server=gacha&floor=200']) expect(await getLinkPreview(path)).toMatchObject({noindex:true,pageTitle:'Bygone'});
+    const conflict=await generatePageMetadata('/datamine/bygone/',{searchParams:Promise.resolve({mode:['mmo','gacha'],floor:'200'})});
+    expect(conflict.robots).toMatchObject({index:false});
+  });
+  it('requires the same OoW mode, season, floor and enemy occurrence; preserves a valid old alias',async()=>{
+    expect(await getLinkPreview('/datamine/oow/?mode=mmo&s=4&floor=3&mob=legacy-boss')).toMatchObject({title:'Correct Boss',path:'/datamine/oow/?mode=mmo&s=4&floor=3&mob=s4-f3-boss'});
+    expect(await getLinkPreview('/datamine/oow/?mode=mmo&season=4&floor=3&mob=s4-f3-boss')).toMatchObject({title:'Correct Boss'});
+    expect(await getLinkPreview('/datamine/oow/?mode=mmo&floor=3&mob=s5-f3-boss')).toMatchObject({title:'Current Boss'});
+    expect(await getLinkPreview('/datamine/oow/?s=4&floor=3')).toMatchObject({title:'Standard Floor 3'});
+    for(const path of ['/datamine/oow/?mode=mmo&s=4&floor=4&mob=s4-f3-boss','/datamine/oow/?mode=mmo&s=5&floor=3&mob=s4-f3-boss',
+      '/datamine/oow/?mode=standard&s=4&mob=s4-f3-boss','/datamine/oow/?mode=mmo&s=4&mob=legacy-boss',
+      '/datamine/oow/?mode=mmo&s=4&season=5&floor=3','/datamine/oow/?mode=invalid&s=4&floor=3','/datamine/oow/?mode=mmo&s=4&floor=3x']) {
+      expect(await getLinkPreview(path)).toMatchObject({noindex:true,pageTitle:'Origin of War'});
+    }
+  });
+  it('does not cross editions or canonical identity categories',async()=>{
+    for (const path of ['/info/simulacra/?server=gacha&char=sample-mmo','/info/simulacra/?server=invalid&char=sample',
+      '/info/simulacra/?server=mmo&mode=gacha&char=sample','/info/cosmetics/?type=outfits&outfit=same',
+      '/info/food/?view=potions&dish=same']) expect(await getLinkPreview(path)).toMatchObject({noindex:true});
+    expect(await getLinkPreview('/info/food/?dish=same')).toMatchObject({title:'Dish'});
+    expect(await getLinkPreview('/info/food/?potion=same')).toMatchObject({title:'Potion'});
   });
   it('does not turn unknown IDs into invented content', async () => {
     const m = await generatePageMetadata('/info/simulacra/',{searchParams:Promise.resolve({char:'unknown-private-value'})});

@@ -1,8 +1,8 @@
 import { type Locale } from '@tof-hub/i18n';
 import { itemQualityToRarity, type Rarity } from '@tof-hub/game-domain';
-import { gameAsset, gameAssetPng } from '@tof-hub/game-assets';
-import type { TradeSection } from '@tof-hub/contracts';
-import type { ItemRow, ItemsFilter, ItemsSortColumn, ItemsSortDirection, ItemsTradeFilter } from './items-types';
+import { gameAsset } from '@tof-hub/game-assets';
+import type { DatamineItemsDataset, TradeSection } from '@tof-hub/contracts';
+import type { ItemRow, ItemsFilter, ItemsSortColumn, ItemsSortDirection, ItemsTradeFilter, ItemsSelection } from './items-types';
 
 /**
  * Strips outer quotes, musical notes, hashtags, hyphens, and decorative symbols.
@@ -46,7 +46,6 @@ export function resolveMediaUrl(url: string): string {
 /** Client texture the item-slot widget overlays on fragments. */
 const FRAGMENT_BADGE_ASSET = 'Hotta/Content/Resources/UI/bag/FragmentImage';
 export const FRAGMENT_BADGE_ICON = gameAsset(FRAGMENT_BADGE_ASSET);
-export const FRAGMENT_BADGE_PNG = gameAssetPng(FRAGMENT_BADGE_ASSET);
 
 /**
  * Returns color accent based on item rarity.
@@ -122,7 +121,7 @@ function compareItemNumbers(left: ItemRow, right: ItemRow, multiplier: number): 
   return comparison * multiplier;
 }
 
-export function getItemsTradeCategories(rows: ItemRow[], categories: TradeSection[] = []): TradeSection[] {
+export function getItemsTradeCategories(rows: Pick<ItemRow, 'trade'>[], categories: TradeSection[] = []): TradeSection[] {
   const sections = new Map<string, Set<number>>();
   for (const {trade} of rows) {
     if (!trade?.section) continue;
@@ -144,6 +143,37 @@ export function getItemsTradeCategories(rows: ItemRow[], categories: TradeSectio
       })),
     }];
   });
+}
+
+/**
+ * Exact entity links match game IDs, not arbitrary text. Numeric catalog keys are
+ * supported as legacy aliases only when no actual ID matches. Multiple genuine
+ * records with the same game ID remain visible.
+ */
+function exactEntries<T extends {id: string}>(entries: Array<[string, T]>, id: string): Array<[string, T]> {
+  const key = id.toLowerCase();
+  const matches = entries.filter(([, item]) => item.id?.toLowerCase() === key);
+  return matches.length ? matches : entries.filter(([number]) => number === id);
+}
+
+export function selectExactItemRows(rows: ItemRow[], id: string): ItemRow[] {
+  return exactEntries(rows.map(row => [row.key, row]), id).map(([, row]) => row);
+}
+
+export function buildItemsSelection(
+  data: DatamineItemsDataset,
+  id: string,
+  categories?: TradeSection[],
+): ItemsSelection {
+  const entries = Object.entries(data);
+  const items = Object.values(data);
+  return {
+    id,
+    data: Object.fromEntries(exactEntries(entries, id)),
+    total: entries.length,
+    hasRenamed: items.some(item => Boolean(item.rename?.trim())),
+    tradeCategories: categories ? getItemsTradeCategories(items, categories) : [],
+  };
 }
 
 /** Filters items by status, search text, quality and the selected Trade Station category. */

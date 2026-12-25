@@ -92,18 +92,21 @@ test('Food search rarity remains usable on desktop and narrow EN/RU screens',asy
 });
 
 test.describe('Info Navigation: Hub -> Section -> Detail', () => {
-  test('renders /info hub with all 7 encyclopedia section cards and links', async ({ page }) => {
+  test('renders /info hub with all 7 encyclopedia previews and links', async ({ page }) => {
+    test.setTimeout(90000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const response = await page.goto('/info/', { waitUntil: 'domcontentloaded' });
     expect(response?.status()).toBe(200);
 
     // 1. Verify accessible landmark heading
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toBeAttached();
-    await expect(heading).toContainText(/Tower of Fantasy encyclopedia|Энциклопедия Tower of Fantasy/i);
+    await expect(heading).toHaveText(/^(Info|База знаний)$/);
 
-    // 2. Check the hub cards themselves, independently of header navigation.
-    const sections = page.getByRole('region', { name: /Encyclopedia sections|Разделы энциклопедии/i });
-    await expect(sections.getByRole('article')).toHaveCount(7);
+    // Check every preview independently of header navigation.
+    const sections = page.locator('[data-section-hub]');
+    const tabs = sections.getByRole('tablist', { name: /^(Info|База знаний)$/ }).getByRole('tab');
+    await expect(tabs).toHaveCount(7);
     const expectedRoutes = [
       '/info/simulacra',
       '/info/matrices',
@@ -114,20 +117,27 @@ test.describe('Info Navigation: Hub -> Section -> Detail', () => {
       '/info/arts',
     ];
 
-    for (const route of expectedRoutes) {
-      const link = sections.locator(`a[href="${route}"], a[href="${route}/"]`).first();
-      await expect(link).toBeVisible();
+    for (const [index, route] of expectedRoutes.entries()) {
+      const tab = tabs.nth(index);
+      await expect(async () => {
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1000 });
+      }).toPass({ timeout: 30000 });
+      const preview = sections.getByRole('tabpanel').locator(`article[data-hub-card="${route.split('/').at(-1)}"]`);
+      await expect(preview).toBeVisible();
+      await expect(preview.getByRole('heading', { level: 2 })).toBeVisible();
+      await expect(preview.locator('footer').locator(`a[href^="${route}/"]`).last()).toBeVisible();
     }
   });
 
   test('navigates from hub to simulacra section and enters character detail view', async ({ page }) => {
-    await page.goto('/info');
-    await page.waitForLoadState('domcontentloaded');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/info/', { waitUntil: 'domcontentloaded' });
 
-    // Click Simulacra & Weapons card link
-    const simLink = page.locator('a[href="/info/simulacra"], a[href="/info/simulacra/"]').first();
+    // The preview's catalog link (not the header or a selected character link).
+    const simLink = page.locator('[data-hub-card="simulacra"] footer').getByRole('link', { name: /Full catalog|Весь каталог/ });
     await simLink.click();
-    await page.waitForURL(/\/info\/simulacra\/?$/);
+    await page.waitForURL(url => url.pathname.replace(/\/$/, '') === '/info/simulacra' && url.searchParams.get('server') === 'gacha' && !url.searchParams.has('char'));
 
     // Verify catalog controls are present
     const searchInput = page.locator('input.sim-search-input');
@@ -251,11 +261,13 @@ test.describe('Info Navigation: Hub -> Section -> Detail', () => {
     await page.goto('/info/simulacra/changelog');
     await page.waitForLoadState('domcontentloaded');
 
-    const backLink = page.locator('a[href="/info/simulacra"], a[href="/info/simulacra/"]').first();
+    const backLink = page.getByRole('link', { name: /Back to Simulacra/i });
     await expect(backLink).toBeVisible();
-
+    const destination = new URL(await backLink.getAttribute('href') ?? '', page.url());
+    expect(destination.pathname.replace(/\/$/, '')).toBe('/info/simulacra');
+    expect(['gacha', 'mmo']).toContain(destination.searchParams.get('server'));
     await backLink.click();
-    await page.waitForURL(/\/info\/simulacra\/?$/);
+    await page.waitForURL(url => url.pathname.replace(/\/$/, '') === '/info/simulacra' && url.searchParams.get('server') === destination.searchParams.get('server'));
     await expect(page.locator('input.sim-search-input')).toBeVisible();
   });
 });

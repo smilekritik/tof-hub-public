@@ -1,0 +1,9 @@
+{
+  "section": "OOW",
+  "tag": "FIX",
+  "href": "/datamine/oow/",
+  "text": {
+    "en": "Enemy details fit below the site header on shorter screens and scroll independently.",
+    "ru": "Карточки противников помещаются под шапкой сайта на невысоких экранах и прокручиваются отдельно."
+  }
+}

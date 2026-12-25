@@ -234,7 +234,7 @@
   padding: 0.25rem;
   box-sizing: border-box;
   border-radius: var(--dm-radius-md, 0.5rem);
-  background: rgba(18, 14, 23, 0.98);
+  background: rgba(16, 18, 24, 0.98);
   backdrop-filter: blur(1rem);
   -webkit-backdrop-filter: blur(1rem);
   border: 1px solid var(--dm-border-hover, rgba(245, 217, 122, 0.28));

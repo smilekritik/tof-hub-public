@@ -7,7 +7,7 @@ function resolveCharacterAssetUrl(rawPath: unknown, format: "png" | "webp"): str
   // Curated artwork is copied by the prepared-files builder to a public
   // non-game path. It must not be sent through the game-asset resolver.
   if (/^\/(?:datamine\/shared\/media\/artworks|info\/simulacra\/assets)\//i.test(rawPath)) {
-    return rawPath;
+    return format === "webp" && /\.png$/i.test(rawPath) ? rawPath.replace(/\.png$/i, ".webp") : rawPath;
   }
   return gameAsset(rawPath, format);
 }
@@ -48,7 +48,7 @@ export function resolveSkillIconUrl(data: SimulacraDatasetItemRaw, skill: any): 
   });
 
   if (foundAsset?.webpUrl || foundAsset?.pngUrl) {
-    return foundAsset.webpUrl || foundAsset.pngUrl;
+    return foundAsset.webpUrl || resolveCharacterAssetUrl(foundAsset.pngUrl, "webp");
   }
 
   return typeof rawIcon === "string" ? resolveCharacterAssetUrl(rawIcon, "webp") : "";
@@ -83,7 +83,7 @@ export function getCharacterAssets(
       height: a.height,
       resolution: a.resolution || (a.width && a.height ? `${a.width}×${a.height}` : undefined),
       pngUrl: resolveCharacterAssetUrl(a.pngUrl, "png"),
-      webpUrl: a.webpUrl ? resolveCharacterAssetUrl(a.webpUrl, "webp") : undefined,
+      webpUrl: resolveCharacterAssetUrl(a.webpUrl || a.pngUrl, "webp") || undefined,
       unrealPath: a.unrealPath || a.file || "",
       sizeBytes: a.sizeBytes || a.pngSizeBytes,
     }));
@@ -108,8 +108,8 @@ export function getCharacterAssets(
           ? "/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_ru.png"
           : "/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_en.png",
         webpUrl: isRu
-          ? "/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_ru.png"
-          : "/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_en.png",
+          ? "/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_ru.webp"
+          : "/datamine/shared/media/artworks/zoey/UI_UP_asilada_Title_L10N_en.webp",
         unrealPath: isRu
           ? "/Game/Resources/UI/chouka/Newchouka/UP_060_ZY/L10N/ru/UI_UP_asilada_Title"
           : "/Game/Resources/UI/chouka/Newchouka/UP_060_ZY/L10N/en/UI_UP_asilada_Title",
@@ -146,7 +146,7 @@ export function getCharacterAssets(
       badge_en: badgeEn,
       badge_ru: badgeRu,
       resolution,
-      pngUrl: assetUrl,
+      pngUrl: gameAsset(rawPath, "png"),
       webpUrl: assetUrl,
       unrealPath: rawPath.startsWith("/") ? rawPath : `/Game/${rawPath}`,
     });

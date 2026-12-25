@@ -897,3 +897,22 @@
     padding: 0.75rem 0.875rem;
   }
 }
+
+/* Palette only. All native geometry, image/gradient treatment, card and filter
+ * selection/hover/focus outlines, semantic colors, shadows and title/hover text remain native. */
+/* CatalogControls and all shared filter/search/sort/counter styles are untouched. */
+.matrixCard{background-color:#14161c!important}
+.matrixCardArtStage{background-color:#101218}
+.matrixCardTitles{background-color:#14161c}
+.matrixCard .weaponCornerBox{background-color:#101218}
+.matrixModal{background-color:#101218!important;box-shadow:0 1.375rem 3.4375rem rgba(0,0,0,.72),0 0 1.75rem rgba(0,0,0,0)!important}
+.modalHeaderContainer{background-color:#14161c!important}
+.modalBody{background-color:#101218}
+.carrierWeaponFrame{background-color:#101218}
+.slotBadge{background-color:#101218}
+.slotTooltip{background-color:#14161c}
+.starRankBar{background-color:#101218}
+.effectCard{background-color:#101218}
+.carrierBlock{background-color:#101218}
+/* Approved exact secondary weapon colour; native hover still sets white. */
+.matrixCardOwner,.matrixCardOwnerIcon{color:#A5ADBD}

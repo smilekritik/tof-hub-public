@@ -1,0 +1,75 @@
+/* Approved A2 shell shared by the three hubs; each preview keeps its own components. */
+:global(main):has(> .deck){display:flex;flex-direction:column}
+:global(html):has(.deck){scrollbar-gutter:auto;scrollbar-width:thin}
+.deck{--ink:#f3f4fa;--muted:#a9aebe;--line:#ffffff17;--gold:var(--dm-gold,#f5d97a);flex:1;padding:clamp(12px,2.4vh,30px) 0;display:grid;align-items:center;justify-items:center;grid-template-columns:minmax(0,1fr);color:var(--ink);font-size:15px;line-height:1.42;letter-spacing:-.012em;min-width:0}
+.hub{width:min(calc(100% - 88px),1300px);display:grid;grid-template-columns:minmax(330px,31.5%) minmax(0,1fr);gap:clamp(26px,3vw,54px);height:min(648px,calc(100dvh - 180px));min-height:500px;margin:auto}
+.deck[data-hub-kind=tools] .hub{max-height:624px}
+.menu,.tablist{display:flex;flex-direction:column;min-height:0}
+.tablist{flex:1}
+.tool{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 17px;gap:14px;padding:8px 16px;text-align:left;position:relative;flex:1;border-radius:11px;cursor:pointer;min-width:0}
+.tool b{display:block;font-size:18px;font-weight:620;letter-spacing:-.02em}
+.tool>span>span{display:none}
+.tool small{display:block;font-size:14px;margin-top:3px;line-height:1.28;color:var(--muted);font-weight:450;text-wrap:pretty}
+.tool+.tool:after{content:'';position:absolute;inset:0 12px auto 16px;height:1px;background:var(--line)}
+.tool[aria-selected=true]+.tool:after,.tool[aria-selected=true]:after{display:none}
+.tool>svg{color:#a7adbe;opacity:0}
+.tool:hover{background:#ffffff07}
+.tool[aria-selected=true]{background:rgba(245,217,122,.06);box-shadow:0 0 0 1px #eec45a3d inset}
+.tool[aria-selected=true] :is(b,svg){opacity:1;color:var(--gold)}
+.tool[aria-selected=true] small{color:#d1cbbc}
+.playbar{display:flex;align-items:center;gap:12px;padding:8px 13px 0;color:#a6abbb;font-size:13px;font-variant-numeric:tabular-nums;flex:none}
+.playbar button{display:flex;align-items:center;gap:9px;min-height:40px;padding:0 4px;flex:0 0 9.2em;min-width:9.2em;cursor:pointer}
+.playbar button:hover{color:var(--gold)}
+.rail{flex:1;height:2px;overflow:hidden;background:#272937}
+.rail i{display:block;height:100%;background:#cbb675;transform-origin:left;transform:scaleX(0)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;background:#101218;border:1px solid #ffffff1b;border-radius:16px;position:relative;isolation:isolate}
+.content{display:flex;min-width:0;min-height:0;align-items:stretch}
+.content>*{width:100%}
+.tool:focus-visible,.playbar button:focus-visible{outline:2px solid #9de7fd;outline-offset:3px}
+@media(min-width:881px) and (max-height:780px){.tool b{font-size:16px}.tool small{font-size:12px}.hub{min-height:440px}.tool{padding:6px 14px}}
+@media(max-width:1180px){.hub{width:calc(100% - 56px);grid-template-columns:minmax(250px,33%) minmax(0,1fr);gap:24px}}
+@media(max-width:880px){.deck{padding:8px 0}.hub{width:calc(100% - 28px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:8px;height:auto;min-height:0;max-height:none!important}.tablist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.tool{padding:6px 4px;text-align:center;display:grid;grid-template-columns:1fr;border:1px solid var(--line);border-radius:6px;min-height:34px}.tool svg,.tool b,.tool small,.tool+.tool:after{display:none}.tool>span>span{display:block;font-size:12px;font-weight:600;overflow-wrap:anywhere}.playbar{padding:0 5px;gap:9px}.playbar button{min-height:29px;font-size:12px}.stage{min-height:540px}}
+@media(max-width:600px){.deck{padding:7px 0}.hub{width:calc(100% - 16px);gap:5px}.stage{border-radius:11px;min-height:560px}}
+@media(max-width:360px){.tool>span>span{font-size:10.5px}}
+@media(min-width:881px) and (max-height:620px){.hub{height:auto;min-height:570px}}
+
+/* Match the reviewed Datamine rail, while letting taller native previews extend
+   the page rather than clipping content inside a fixed-height stage. */
+@media (min-width: 881px) {
+  .deck[data-hub-kind=datamine] .hub {
+    height: auto;
+    min-height: max(500px, min(648px, calc(100dvh - 180px)));
+    grid-template-columns: minmax(274px, 30.5%) minmax(0, 1fr);
+  }
+  .deck[data-hub-kind=tools] .hub {
+    height: auto;
+    min-height: max(500px, min(648px, calc(100dvh - 180px)));
+    max-height: none;
+  }
+  .deck[data-hub-kind=datamine] .tool b { font-size: 17px; font-weight: 650; line-height: 1.2; }
+  .deck[data-hub-kind=datamine] .tool small { margin-top: 5px; line-height: 1.22; }
+  .deck[data-hub-kind=datamine] .playbar { gap: 15px; padding: 5px 12px 0; font-size: 12px; }
+  .deck[data-hub-kind=datamine] .playbar button { min-height: 36px; }
+}
+@media (min-width: 881px) and (max-width: 1180px) {
+  .deck[data-hub-kind=datamine] .hub { grid-template-columns: minmax(250px, 33%) minmax(0, 1fr); }
+}
+@media (min-width: 881px) and (max-height: 760px) {
+  .deck[data-hub-kind=datamine] .tool b { font-size: 15px; }
+  .deck[data-hub-kind=datamine] .tool small { font-size: 12px; margin-top: 3px; }
+}
+
+/* The approved normal desktop canvas gives every Datamine panel the same 648px height. */
+@media (min-width: 1280px) and (min-height: 800px) {
+  .deck[data-hub-kind=datamine] .hub { height: min(648px, calc(100dvh - 180px)); grid-template-rows: minmax(0, 1fr); }
+  .deck[data-hub-kind=datamine] .stage { min-height: 0; }
+}
+@media (max-width: 600px) {
+  .deck[data-hub-kind=datamine] .stage { min-height: 535px; }
+}
+@media (max-width: 360px) {
+  .deck[data-hub-kind=datamine] .stage { min-height: 565px; }
+}
+
+.tool[aria-busy=true]:not([aria-selected=true]) { background: #ffffff07; }
+.tool[aria-busy=true]:not([aria-selected=true]) > svg { opacity: .8; }

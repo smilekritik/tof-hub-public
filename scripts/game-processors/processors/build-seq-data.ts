@@ -1,6 +1,7 @@
 import { readGameSourceFileSync } from './game-source-reader';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveProjectRoot, resolveRawDir } from './processor-paths';
 import ImageCopier from './image-copier';
 import {createBossGuide} from './boss-guide';
 import { buildAlteredRounds, buildSequentialRoomCounts, sequentialSource } from './seq-altered-rounds';
@@ -18,30 +19,6 @@ function readJsonFile(filePath) {
   } catch (e) {
     return null;
   }
-}
-
-function resolveRawDir(projectRoot) {
-  const customArg = process.argv.find((arg) => arg.startsWith("--raw-dir="));
-  if (customArg) {
-    return path.resolve(customArg.split("=")[1]);
-  }
-
-  const candidateDirs = [
-    path.join(projectRoot, "tof-fast-datamine", "raw_exports"),
-    path.join(projectRoot, "raw_exports"),
-    path.join(projectRoot, "temperary"),
-    path.join(projectRoot, "..", "temperary"),
-    path.join(projectRoot, "..", "raw_exports"),
-    path.join(projectRoot, "datamine-pipeline", "raw_exports")
-  ];
-
-  for (const dir of candidateDirs) {
-    if (fs.existsSync(dir)) {
-      return dir;
-    }
-  }
-
-  return path.join(projectRoot, "raw_exports");
 }
 
 function findMonsterDataFile(rawDir, projectRoot) {
@@ -579,22 +556,11 @@ function processSequentialData(rawDir, projectRoot) {
   };
 }
 
-function resolveProjectRoot() {
-  const customArg = process.argv.find((arg) => arg.startsWith("--project-root="));
-  if (customArg) return path.resolve(customArg.slice("--project-root=".length));
-  let cur = __dirname;
-  for (let i = 0; i < 5; i++) {
-    if (fs.existsSync(path.join(cur, "package.json"))) {
-      return cur;
-    }
-    cur = path.resolve(cur, "..");
-  }
-  return path.resolve(__dirname, "../..");
-}
-
 function main() {
   const projectRoot = resolveProjectRoot();
-  const rawDir = resolveRawDir(projectRoot);
+  const rawDir = resolveRawDir(projectRoot, {
+    relativeCandidates: ['tof-fast-datamine/raw_exports', 'raw_exports', 'temperary', '../temperary', '../raw_exports', 'datamine-pipeline/raw_exports'],
+  });
   processSequentialData(rawDir, projectRoot);
 }
 

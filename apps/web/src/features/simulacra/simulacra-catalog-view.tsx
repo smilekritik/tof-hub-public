@@ -134,12 +134,10 @@ export const SimulacraCatalogView: React.FC<SimulacraCatalogViewProps> = ({
 
   // If a character is selected, render the full Detail View
   if (selectedCharacter && !detailLoading) {
-    const activeRoster =
-      catalog.filteredItems.length > 0
-        ? catalog.filteredItems
-        : catalog.serverMode === 'mmo'
-        ? effectiveData?.mmo || []
-        : effectiveData?.gacha || effectiveData?.items || [];
+    const modeRoster = catalog.serverMode === 'mmo'
+      ? effectiveData?.mmo || []
+      : effectiveData?.gacha || effectiveData?.items || [];
+    const activeRoster = catalog.filteredItems.length ? catalog.filteredItems : modeRoster;
 
     const charHeading =
       currentLocale === 'ru'
@@ -152,6 +150,7 @@ export const SimulacraCatalogView: React.FC<SimulacraCatalogViewProps> = ({
         <SimulacraDetailView
           character={selectedCharacter}
           roster={activeRoster}
+          modeRoster={modeRoster}
           locale={currentLocale}
           serverMode={catalog.serverMode}
           strings={catalog.strings}
@@ -181,7 +180,7 @@ export const SimulacraCatalogView: React.FC<SimulacraCatalogViewProps> = ({
   }
 
   return (
-    <main id="main-content" className={`simulacra-main ${styles.simulacraContainer}`}>
+    <main id="main-content" className={`simulacra-main simulacra-listing ${styles.simulacraContainer}`}>
       {/* Screen reader heading matching legacy outline */}
       <h1 className={styles.srOnly}>{catalog.strings.title}</h1>
 

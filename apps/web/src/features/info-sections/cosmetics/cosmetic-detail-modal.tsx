@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { GameBadge, GameRichText, type RarityVariant } from "@tof-hub/ui";
+import { useI18n } from '@/lib/i18n';
+import { GameBadge, GameRichText, MediaDownloadButton, type RarityVariant } from "@tof-hub/ui";
 import { gameAsset, gameAssetSources } from "@tof-hub/game-assets";
 import type { CosmeticDetailModalProps } from "./types";
 import {
@@ -20,6 +21,7 @@ export const CosmeticDetailModal: React.FC<CosmeticDetailModalProps> = ({
   strings,
   onOpenLightbox,
 }) => {
+  const { locale } = useI18n();
   const [copiedPath, setCopiedPath] = useState(false);
   // Opening the details plays a ready animation; closed cards and the list load only the static poster.
   const animatedSrc = isOpen && item?.animation?.status === "ready" ? item.animation.webp : null;
@@ -283,31 +285,28 @@ export const CosmeticDetailModal: React.FC<CosmeticDetailModalProps> = ({
 
         {lightboxSources && (
           <div className={styles.modalDownloadActions}>
-            <a
+            <MediaDownloadButton
               className={`${styles.modalDownloadButton} ${styles.modalDownloadButtonPng}`}
-              href={lightboxSources.png}
-              download={`${item.id}.png`}
+              src={lightboxSources.png} filename={`${item.id}.png`} format="png" locale={isRu ? "ru" : locale}
             >
               <span aria-hidden="true">↓</span>
               {strings.downloadPng}
-            </a>
-            <a
+            </MediaDownloadButton>
+            <MediaDownloadButton
               className={`${styles.modalDownloadButton} ${styles.modalDownloadButtonWebp}`}
-              href={lightboxSources.webp}
-              download={`${item.id}.webp`}
+              src={lightboxSources.webp} filename={`${item.id}.webp`} format="webp" locale={isRu ? "ru" : locale}
             >
               <span aria-hidden="true">↓</span>
               {strings.downloadWebp}
-            </a>
+            </MediaDownloadButton>
             {item.animation?.status === "ready" && (
-              <a
+              <MediaDownloadButton
                 className={`${styles.modalDownloadButton} ${styles.modalDownloadButtonPng}`}
-                href={item.animation.gif}
-                download={`${item.id}.gif`}
+                src={item.animation.gif} filename={`${item.id}.gif`} format="gif" locale={isRu ? "ru" : locale}
               >
                 <span aria-hidden="true">↓</span>
                 {strings.downloadGif}
-              </a>
+              </MediaDownloadButton>
             )}
           </div>
         )}

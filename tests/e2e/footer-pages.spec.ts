@@ -74,17 +74,24 @@ for (const locale of ["en", "ru"] as const)
         const root = page.locator(".editorial-page");
         await expect(root).toBeVisible();
         if (item.route.startsWith("/projects/")) {
-          await expect(root.locator(".editorial-resource").first()).toBeVisible();
-          for (const link of await root.locator(".editorial-resource").all()) {
+          const resources = root.locator('a:has(h3)');
+          await expect(resources).toHaveCount(12);
+          await expect(resources.first()).toBeVisible();
+          // Public source intentionally omits the third-party favicon binaries.
+          await expect(root.locator('[data-icon-kind="fallback"]')).toHaveCount(12);
+          await expect(root.locator('[data-icon-kind="verified"]')).toHaveCount(0);
+          await expect(root.locator('img[src^="/resource-icons/"]')).toHaveCount(0);
+          for (const link of await resources.all()) {
             await expect(link).toHaveAttribute("href", /\S+/);
             await expect(link).toHaveAttribute("rel", /noopener/);
           }
         }
         if (item.route.startsWith("/contribute/")) {
           const tabs = root.getByRole("tab");
-          await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+          await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
           await expect(root.locator("#multype")).toBeVisible();
-          for (const index of [2, 0]) {
+          await expect(root.locator('#multype').getByRole('button', { name: /AES/ })).toHaveCount(0);
+          for (const index of [0, 1]) {
             await tabs.nth(index).focus();
             await tabs.nth(index).press("Enter");
             await expect(tabs.nth(index)).toHaveAttribute("aria-selected", "true");

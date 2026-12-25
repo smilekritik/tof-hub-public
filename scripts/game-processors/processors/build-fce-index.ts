@@ -33,6 +33,7 @@ import { readGameSourceFileSync } from './game-source-reader';
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveProjectRoot, resolveRawDir } from './processor-paths';
 import ImageCopier from './image-copier';
 
 const formulaCandidates = [
@@ -42,35 +43,6 @@ const formulaCandidates = [
 const formulaModule = formulaCandidates.find((candidate) => fs.existsSync(candidate));
 if (!formulaModule) throw new Error("Required shared/tof-formulas.js module is missing.");
 const TofFormulas = require(formulaModule);
-
-function resolveProjectRoot() {
-  const customArg = process.argv.find((a) => a.startsWith("--project-root="));
-  if (customArg) return path.resolve(customArg.slice("--project-root=".length));
-  let cur = __dirname;
-  for (let i = 0; i < 5; i++) {
-    if (fs.existsSync(path.join(cur, "package.json"))) return cur;
-    cur = path.resolve(cur, "..");
-  }
-  return path.resolve(__dirname, "../..");
-}
-
-function resolveRawDir(projectRoot) {
-  const customArg = process.argv.find((a) => a.startsWith("--raw-dir="));
-  if (customArg) return path.resolve(customArg.split("=")[1]);
-
-  const candidateDirs = [
-    path.join(projectRoot, "raw_exports"),
-    path.join(projectRoot, "temperary"),
-    path.join(projectRoot, "..", "temperary"),
-    path.join(projectRoot, "..", "raw_exports"),
-    path.join(projectRoot, "datamine-pipeline", "raw_exports")
-  ];
-
-  for (const dir of candidateDirs) {
-    if (fs.existsSync(dir)) return dir;
-  }
-  return path.join(projectRoot, "raw_exports");
-}
 
 function resolveFceDir(projectRoot) {
   const argHit = process.argv.find((a) => a.startsWith("--fce-dir="));
@@ -634,7 +606,9 @@ function buildMmoIndex(fceDir, ladder = [], imageCopier = null, options: Record<
 
 function main() {
   const projectRoot = resolveProjectRoot();
-  const rawDir = resolveRawDir(projectRoot);
+  const rawDir = resolveRawDir(projectRoot, {
+    relativeCandidates: ['raw_exports', 'temperary', '../temperary', '../raw_exports', 'datamine-pipeline/raw_exports'],
+  });
   const fceDir = resolveFceDir(projectRoot);
 
   const modeArg = process.argv.find((a) => a.startsWith("--mode="));

@@ -885,3 +885,14 @@ details:not([open]) .changelogSectionArrow {
   color: #38bdf8;
   font-weight: 600;
 }
+
+/* Approved site neutral surfaces only. Native original layout, sizing, empty text, gold accents,
+   element/role badge colors, skill category colors and actual red/green diffs remain unchanged. */
+.changelogFeed{
+ --surface-panel:#101218;
+ --surface-raised:#16181f;
+ --surface-border:rgba(255,255,255,.08);
+ --surface-border-strong:rgba(255,255,255,.16);
+}
+.changelogWeaponPopover{background:var(--surface-raised)}
+.changelogWeaponPopover::after{border-top-color:var(--surface-raised)}

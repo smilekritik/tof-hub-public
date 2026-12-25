@@ -65,6 +65,8 @@ for (const locale of ["en", "ru"] as const) {
       const captureLink = main
         .getByRole("navigation")
         .getByRole("link", { name: "Live Capture", exact: true });
+      const contentsToggle = main.locator('.about-toc-toggle');
+      if (await contentsToggle.isVisible()) await contentsToggle.click();
       await captureLink.focus();
       await captureLink.press("Enter");
       await expect(page).toHaveURL(/#live-capture$/);

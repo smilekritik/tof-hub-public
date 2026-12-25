@@ -1,4 +1,5 @@
 import type { BygoneDataset } from '@tof-hub/contracts';
+import type { BygoneLinkContext } from './bygone-navigation';
 
 export interface BygoneWeaknessItem {
   element: string;
@@ -25,14 +26,15 @@ export interface BygoneFloorItem {
   is_duplicate: boolean;
   duplicated_from_floor: number | null;
   hp_buff_stacks: number;
-  atk_buff_stacks: number;
+  atk_buff_stacks: number | null;
   displayed_difficulty: number;
-  monster_level: number;
-  round_gs: number;
-  final_hp: number;
-  final_atk: number;
+  monster_level: number | null;
+  round_gs: number | null;
+  final_hp: number | null;
+  final_atk: number | null;
   weakness: BygoneWeaknessItem[];
   primary_enemy: BygonePrimaryEnemyItem | null;
+  enemySource: 'snapshot' | 'historical' | null;
 }
 
 export type BygoneRangePreset = 'latest20' | 'all' | '1-500' | '501-600' | 'custom';
@@ -58,4 +60,6 @@ export interface BygoneViewProps {
   initialData?: BygoneDataset | null;
   initialLocale?: string;
   initialChartTheme?: BygoneChartTheme | null;
+  initialFloor?: string;
+  linkContext?: BygoneLinkContext;
 }

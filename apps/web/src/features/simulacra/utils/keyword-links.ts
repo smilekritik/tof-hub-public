@@ -6,6 +6,39 @@ export interface SimulacraKeywordMatcher {
   replace: (matched: string) => string;
 }
 
+// Realm of Rebirth uses the simulacrum's short name rather than its weapon name,
+// Star of Oblivion. The Chinese, Japanese and Korean text joins it to a particle.
+const VOIDPIERCER_TERMS: Record<string, [string, RegExp?]> = {
+  de: ["Leerenstoß"], es: ["Perforavacío"], fr: ["Brise-néant"],
+  ja: ["ヴォイド", /ヴォイド(?=と)/u], ko: ["보이드", /보이드(?=와)/u],
+  "zh-CN": ["裂空", /裂空(?=和)/u],
+};
+
+export function equippedTraitMatcher(
+  character: SimulacraDatasetItemRaw,
+  affinity: number,
+  locale: string,
+  modeRoster: readonly SimulacraDatasetItemRaw[],
+  local?: SimulacraKeywordMatcher | null,
+): SimulacraKeywordMatcher | null | undefined {
+  if (character.weapon_id !== "NemesisBS_SuperPower" || affinity !== 4000) return local;
+  const targets = modeRoster.filter(item => item.weapon_id === "BlackStar_SuperPower");
+  if (targets.length !== 1) return local;
+  const target = targets[0];
+  const mode = target.server_mode || target.edition;
+  if ((mode !== "gacha" && mode !== "mmo") || mode !== (character.server_mode || character.edition)) return local;
+
+  const [term, joined] = VOIDPIERCER_TERMS[locale.startsWith("zh-") ? "zh-CN" : locale] || ["Voidpiercer"];
+  const reference = joined?.source || `(?<![\\p{L}\\p{M}\\p{N}_])${term}(?![\\p{L}\\p{M}\\p{N}_])`;
+  const href = `/info/simulacra/?char=${encodeURIComponent(target.id)}&amp;server=${mode}&amp;lang=${encodeURIComponent(locale)}`;
+  return {
+    regex: new RegExp(local ? `${reference}|${local.regex.source}` : reference, "giu"),
+    replace: matched => matched.toLowerCase() === term.toLowerCase()
+      ? `<a class="sim-keyword-link" href="${href}">${matched}</a>`
+      : local?.replace(matched) ?? matched,
+  };
+}
+
 interface KeywordEntry {
   anchor: string;
   kind: "skill" | "passive" | "trait" | "advancement" | "matrix" | "self";

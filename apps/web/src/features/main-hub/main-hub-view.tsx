@@ -8,7 +8,6 @@ import { en, ru } from '@tof-hub/i18n';
 import { HubCard } from './hub-card';
 import { MAIN_HUB_CARDS } from './constants';
 import type { HubSectionId } from './types';
-import type { VersionTracker as TrackerData } from '@tof-hub/contracts';
 import { MAIN_COPY } from './copy';
 import { VersionTracker } from './version-tracker';
 import styles from './main-hub.module.css';
@@ -17,7 +16,7 @@ export interface MainHubArt { art: Record<HubSectionId, string | null> }
 
 const SHORTCUTS = {info: INFO_NAV_ITEMS, tools: TOOLS_NAV_ITEMS, datamine: DATAMINE_NAV_ITEMS};
 
-export function MainHubView({art, tracker}: {art?: MainHubArt | null; tracker?: TrackerData | null}) {
+export function MainHubView({art}: {art?: MainHubArt | null}) {
   const { locale, t } = useI18n();
   const currentLocale = locale;
   const dict = currentLocale === 'ru' ? ru.hub : en.hub;
@@ -39,7 +38,7 @@ export function MainHubView({art, tracker}: {art?: MainHubArt | null; tracker?: 
         }} art={art?.art[config.id]} shortcuts={SHORTCUTS[config.id].map((item) => ({href: `${item.href}/`, label: localizedUi(item.label, currentLocale)}))} />)}
       </section>
       <aside className={styles.rail}>
-        <VersionTracker initial={tracker ?? null} locale={currentLocale} />
+        <VersionTracker locale={currentLocale} />
       </aside>
       </div>
     </div>

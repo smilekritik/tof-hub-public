@@ -1,0 +1,9 @@
+{
+  "section": "Bygone",
+  "tag": "FIX",
+  "href": "/datamine/bygone/?floor=100",
+  "text": {
+    "en": "Shared floor links open the requested Bygone floor immediately, and floors can be linked directly in both game modes.",
+    "ru": "По ссылке сразу открывается нужный этаж Былого фантазма; прямые ссылки на этажи доступны в обоих режимах."
+  }
+}

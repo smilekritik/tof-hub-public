@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
+import type { Locale } from '@tof-hub/i18n';
+import type { InfoHubPreview } from '@/features/info-hub/preview-data';
+import { loadInfoHubPreview } from '@/features/info-hub/info-preview.server';
 
 // Mock resolveServerLocale so Next.js server components can render outside incoming HTTP request
 vi.mock('@/lib/i18n/server', async () => {
@@ -10,6 +13,38 @@ vi.mock('@/lib/i18n/server', async () => {
     resolveServerLocale: vi.fn(async () => ({ locale: 'en', source: 'fallback' })),
   };
 });
+
+// Navigation is tested with a small, typed server projection; catalog and projection
+// data are exercised by their own tests and the real-data Playwright suite.
+vi.mock('@/features/info-hub/info-preview.server', () => ({
+  loadInfoHubPreview: vi.fn(async (locale: Locale): Promise<InfoHubPreview> => {
+    const group = <T,>(row: T) => ({ rows: [row], total: 1, unavailable: [] });
+    const pair = <G, M>(gacha: G, mmo: M) => ({ gacha: group(gacha), mmo: group(mmo) });
+    return {
+      locale,
+      simulacra: pair(
+        { id: 'fixture-character', slug: 'fixture-character', name_en: 'Fixture character', weapon_name_en: 'Fixture weapon', element: 'Frost', role: 'DPS', advancements: [{ star: 1, desc: 'Fixture advancement' }] },
+        { id: 'fixture-character-mmo', slug: 'fixture-character-mmo', name_en: 'Fixture MMO character', weapon_name_en: 'Fixture MMO weapon', element: 'Frost', role: 'DPS', server_mode: 'mmo', advancements: [{ star: 3, desc: 'Fixture MMO advancement' }] },
+      ),
+      matrices: group({ id: 'fixture-matrix', name_en: 'Fixture set', quality: 'SSR', effects: [{ piece_count: 2, stars: [{ star: 0, text_en: 'Fixture set effect' }] }] }),
+      relics: pair(
+        { id: 'fixture-relic', name_en: 'Fixture relic', quality: 'SSR', property: 'Assist', desc_en: 'Fixture relic effect', cooldown: 30 },
+        { id: 'fixture-relic-mmo', name_en: 'Fixture MMO relic', quality: 'SSR', property: 'Assist', desc_en: 'Fixture MMO relic effect' },
+      ),
+      pets: { modes: pair(
+        { id: 'fixture-pet', name_en: 'Fixture pet', category: 'combat', quality: 'SSR', skills: [{ name: 'Fixture skill', description: 'Fixture skill effect' }] },
+        { id: 'fixture-pet-mmo', name_en: 'Fixture MMO pet', source_edition: 'mmo', category: 'combat', quality: 'SSR', skills: [] },
+      ), modules: [] },
+      food: { dishes: group({ id: 'fixture-dish', name_en: 'Fixture dish', rarity: 'SSR', formatted_effects: ['Fixture food effect'] }), ingredients: 1, potions: 1 },
+      cosmetics: { records: [{ id: 'fixture-outfit', category: 'Dress', name_en: 'Fixture outfit', image: '/datamine/shared/assets/fixture.webp', version: '6.6.1' }], total: 1, newCount: 1, versions: ['6.6.1'] },
+      arts: group({ id: 'fixture-art', title: 'Fixture art', category: 'events', width: 1920, height: 1080, url: '/datamine/shared/assets/fixture.webp' }),
+    };
+  }),
+}));
+vi.mock('@/features/info-hub/prepare-preview', async importOriginal => ({
+  ...await importOriginal<typeof import('@/features/info-hub/prepare-preview')>(),
+  prepareInfoImages: vi.fn(async () => undefined),
+}));
 
 // Info App Routes & Views
 import InfoLayout from './layout';
@@ -55,35 +90,31 @@ describe('Route Smoke Tests: Every /info Route', () => {
   });
 
   describe('2. Route: /info (Info Hub)', () => {
-    it('renders the Information Hub with all encyclopedia section cards and links', async () => {
+    it('opens each encyclopedia preview from the A2 navigation with a valid catalog link', async () => {
       const pageUi = await InfoHubPage();
       render(pageUi);
 
-      // Hero section
-      expect(
-        screen.getByRole('heading', { level: 1, name: /Tower of Fantasy encyclopedia/i })
-      ).toBeDefined();
+      expect(loadInfoHubPreview).toHaveBeenCalledWith('en');
+      expect(screen.getByRole('heading', { level: 1, name: 'Info' })).toBeDefined();
 
-      // All major section cards must be present with valid links
-      const links = screen.getAllByRole('link');
-      const hrefs = links.map((l) => l.getAttribute('href'));
-
-      expect(hrefs).toContain('/info/simulacra');
-      expect(hrefs).toContain('/info/matrices');
-      expect(hrefs).toContain('/info/relics');
-      expect(hrefs).toContain('/info/pets');
-      expect(hrefs).toContain('/info/food');
-      expect(hrefs).toContain('/info/cosmetics');
-      expect(hrefs).toContain('/info/arts');
-
-      // Check section titles
-      expect(screen.getByText('Simulacra & Weapons')).toBeDefined();
-      expect(screen.getByText('Matrices & Sets')).toBeDefined();
-      expect(screen.getByText('Relics & Gadgets')).toBeDefined();
-      expect(screen.getByText('Smart Servants')).toBeDefined();
-      expect(screen.getByText('Food & Cooking Recipes')).toBeDefined();
-      expect(screen.getByText('Cosmetics Gallery')).toBeDefined();
-      expect(screen.getByText('Artworks & Wallpapers')).toBeDefined();
+      const tabs = within(screen.getByRole('tablist', { name: 'Info' })).getAllByRole('tab');
+      const sections = [
+        ['simulacra', 'char', 'fixture-character'], ['matrices', 'suit', 'fixture-matrix'],
+        ['relics', 'relic', 'fixture-relic'], ['pets', 'pet', 'fixture-pet'],
+        ['food', 'item', 'fixture-dish'], ['cosmetics', 'outfit', 'fixture-outfit'],
+        ['arts', 'art', 'fixture-art'],
+      ] as const;
+      expect(tabs).toHaveLength(sections.length);
+      for (const [index, [section, param, id]] of sections.entries()) {
+        fireEvent.click(tabs[index]);
+        await waitFor(() => expect(tabs[index].getAttribute('aria-selected')).toBe('true'));
+        const article = screen.getByRole('tabpanel').querySelector(`article[data-hub-card="${section}"]`);
+        expect(article).not.toBeNull();
+        const links = within(article as HTMLElement).getAllByRole('link').map(link => new URL(link.getAttribute('href')!, 'http://localhost'));
+        const sectionLinks = links.filter(link => link.pathname.replace(/\/$/, '') === `/info/${section}`);
+        expect(sectionLinks.length).toBeGreaterThan(0);
+        expect(sectionLinks.some(link => link.searchParams.get(param) === id)).toBe(true);
+      }
     });
   });
 
@@ -144,7 +175,9 @@ describe('Route Smoke Tests: Every /info Route', () => {
       // Navigation back link to simulacra
       const backLink = screen.getByRole('link', { name: /Back to Simulacra/i });
       expect(backLink).toBeDefined();
-      expect(backLink.getAttribute('href')).toBe('/info/simulacra');
+      const destination = new URL(backLink.getAttribute('href')!, 'http://localhost');
+      expect(destination.pathname.replace(/\/$/, '')).toBe('/info/simulacra');
+      expect(destination.searchParams.get('server')).toBe('gacha');
 
       // Server / Game mode controls
       expect(screen.getByRole('radiogroup', { name: /Game Mode/i })).toBeDefined();

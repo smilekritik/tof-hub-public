@@ -8,6 +8,9 @@ interface Candidate {
   height: number;
   fingerprint: string;
   status?: 'approve' | 'exclude';
+  reason?: string;
+  similarTo?: string;
+  duplicateOf?: string;
 }
 
 // Horizontal difference hash. Similarity is advisory: even a recolor can be a separate artwork.
@@ -37,7 +40,7 @@ export async function writeArtworkReview(data: string, raw: string, reports: str
   const hashes = new Map<bigint, string>();
   const cards = [];
   const candidates = new Set(review.map(item => item.sourcePath));
-  const root = path.resolve(raw, 'Hotta/Content/Resources/UI') + path.sep;
+  const root = path.resolve(raw, 'Hotta/Content') + path.sep;
   for (const item of [...gallery.filter(row => !candidates.has(row.sourcePath)), ...review]) {
     const file = path.resolve(raw, item.sourcePath + '.png');
     const candidate = candidates.has(item.sourcePath);
@@ -45,7 +48,7 @@ export async function writeArtworkReview(data: string, raw: string, reports: str
     if (!candidate && (!review.length || item.width < 1280 || item.height < 600)) continue;
     try {
       const thumb = await sharp(file).resize(384, 240, {fit: 'inside'}).webp({quality: 78}).toBuffer();
-      const pixels = await sharp(thumb).resize(9, 8, {fit: 'fill'}).greyscale().raw().toBuffer();
+      const pixels = await sharp(thumb).flatten({background:'#202020'}).resize(9, 8, {fit: 'fill'}).greyscale().raw().toBuffer();
       const hash = differenceHash(pixels);
       if (candidate) {
         const match = [...hashes].find(([other]) => similar(hash, other))?.[1];
@@ -99,7 +102,9 @@ for(const item of cards){
    refresh();
  };
  line.append(choice); card.append(image,line,name);
- if(item.match){const note=document.createElement('small');note.textContent='Похож на '+item.match.split('/UI/').pop();card.append(note)}
+ const match=item.duplicateOf||item.similarTo||item.match;
+    if(match){const note=document.createElement('small');note.textContent='Похож на '+match.split('/UI/').pop();card.append(note)}
+    if(item.reason){const detail=document.createElement('small');detail.textContent=item.reason;card.append(detail)}
  main.append(card);
 }
 filter.onchange=refresh;refresh();

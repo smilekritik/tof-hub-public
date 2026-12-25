@@ -10,7 +10,7 @@ import {
   Button, CatalogControls, CatalogCounter, CatalogSearch, FilterChip, FilterGroup,
   Lightbox, LoadingState, ModeSwitcher, SortListbox,
 } from '@tof-hub/ui';
-import { resolveItemsFilter, resolveItemsTradeFilter } from './items-types';
+import { resolveItemsFilter, resolveItemsTradeFilter, resolveItemsQuery, itemHref } from './items-types';
 import type {
   ItemsViewProps,
   ItemsMode,
@@ -25,11 +25,11 @@ import {
   sortItemRows,
   buildHighlightedParts,
   normalizeItemRows,
+  selectExactItemRows,
   resolveMediaUrl,
   getRarityBorderColor,
   getItemsTradeCategories,
   FRAGMENT_BADGE_ICON,
-  FRAGMENT_BADGE_PNG,
 } from './items-domain';
 import { exportItemsJson } from './items-export';
 import styles from './items.module.css';
@@ -47,7 +47,9 @@ function HighlightedText({text, search}: {text: string; search: string}) {
   )}</>;
 }
 
-function ItemTextDisclosure({text, search}: {text: string; search: string}) {
+function ItemTextDisclosure({text, search, href, onNavigate}: {
+  text: string; search: string; href?: string; onNavigate?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
 
@@ -74,7 +76,9 @@ function ItemTextDisclosure({text, search}: {text: string; search: string}) {
   }, [measure, search]);
 
   if (!text) return null;
-  const value = <span className={styles.itemTextValue}><HighlightedText text={text} search={search} /></span>;
+  const value = href
+    ? <a className={`${styles.itemTextValue} ${styles.itemLink}`} href={href} onClick={onNavigate}><HighlightedText text={text} search={search} /></a>
+    : <span className={styles.itemTextValue}><HighlightedText text={text} search={search} /></span>;
   return (
     <div ref={containerRef} className={styles.itemText}>
       {overflowing ? <details onToggle={measure}><summary>{value}</summary></details> : value}
@@ -90,7 +94,7 @@ function ItemFragmentBadge({label}: {label: string}) {
     if (image.naturalWidth > 0) setLoaded(candidate);
     else setCandidate(previous => previous === candidate ? candidate + 1 : previous);
   }, [candidate]);
-  const src = candidate === 0 ? FRAGMENT_BADGE_ICON : candidate === 1 ? FRAGMENT_BADGE_PNG : null;
+  const src = candidate === 0 ? FRAGMENT_BADGE_ICON : null;
   return (
     <span className={styles.shardBadge} role="img" aria-label={label} title={label}>
       {loaded !== candidate && (
@@ -108,7 +112,7 @@ function ItemFragmentBadge({label}: {label: string}) {
   );
 }
 
-function ItemIconFrame({iconUrl, name, borderColor, shardLabel, viewImage, onOpen, onPreview, onLeave}: {
+export function ItemIconFrame({iconUrl, name, borderColor, shardLabel, viewImage, onOpen, onPreview, onLeave}: {
   iconUrl: string;
   name: string;
   borderColor: string;
@@ -143,7 +147,7 @@ function ItemIconFrame({iconUrl, name, borderColor, shardLabel, viewImage, onOpe
   );
 }
 
-export function ItemsView({ initialData, tradeRules, initialLocale, initialMode, initialFilter, initialSearch, initialTradeFilter }: ItemsViewProps) {
+export function ItemsView({ initialData, initialSelectedId, initialSelection, tradeRules, initialLocale, initialMode, initialFilter, initialSearch, initialTradeFilter }: ItemsViewProps) {
   const { locale: activeLocale } = useI18n();
   const currentLocale = activeLocale || initialLocale;
   const isRu = currentLocale === 'ru';
@@ -162,6 +166,8 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
   const [mode, setMode] = useState<ItemsMode>(initialMode ?? 'gacha');
   const [filter, setFilter] = useState<ItemsFilter>(resolveItemsFilter(initialMode ?? 'gacha', initialFilter));
   const [search, setSearch] = useState(initialSearch ?? '');
+  const [selectedId, setSelectedId] = useState(initialSelectedId ?? null);
+  const [searchRevision, setSearchRevision] = useState(0);
   const [tradeFilter, setTradeFilter] = useState(() => initialTradeFilter ?? resolveItemsTradeFilter('gacha'));
   const [sortState, setSortState] = useState<{ column: ItemsSortColumn; direction: ItemsSortDirection }>({
     column: 'num',
@@ -178,7 +184,14 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
   const serverData = (!initialLocale || currentLocale === initialLocale) && initialData && Object.keys(initialData).length ? initialData : null;
   const [mmoDatasets, setMmoDatasets] = useState<Partial<Record<Locale, ItemRow[]>>>({});
   const mmoRows = mmoDatasets[currentLocale];
-  const headerInset = useSiteHeaderInset(mode === 'mmo' && Boolean(mmoRows));
+  const selection = mode === initialMode && currentLocale === initialLocale && selectedId === initialSelection?.id
+    ? initialSelection : null;
+  const fullRows = useMemo(() => mode === 'mmo' ? mmoRows : serverData ? normalizeItemRows(serverData) : gachaRows,
+    [serverData, mode, gachaRows, mmoRows]);
+  const hasData = fullRows !== undefined || Boolean(selection);
+  const [loadFailures, setLoadFailures] = useState<Record<string, boolean>>({});
+  const loadFailed = loadFailures[`${mode}:${currentLocale}`] === true && !selection;
+  const headerInset = useSiteHeaderInset(mode === 'mmo' && hasData);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [lightboxTarget, setLightboxTarget] = useState<{ png: string; webp: string; name: string } | null>(null);
 
@@ -192,22 +205,22 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
   } | null>(null);
 
   // Base items per mode
-  const currentRows = useMemo(() => {
-    if (mode === 'mmo') return mmoRows ?? [];
-    return serverData ? normalizeItemRows(serverData) : gachaRows ?? [];
-  }, [serverData, mode, gachaRows, mmoRows]);
+  const currentRows = useMemo(() => fullRows ?? (selection ? normalizeItemRows(selection.data) : []), [fullRows, selection]);
+  const totalRows = fullRows?.length ?? selection?.total ?? 0;
 
   // The Renamed chip only exists where the curated rename table actually matched rows.
   const showRenamedFilter = useMemo(
-    () => mode !== 'mmo' || currentRows.some(row => row.rename.trim().length > 0),
-    [currentRows, mode],
+    () => mode !== 'mmo' || (fullRows ? fullRows.some(row => row.rename.trim().length > 0) : selection?.hasRenamed ?? false),
+    [fullRows, selection, mode],
   );
 
   // Fetch the full gacha dataset only while gacha is active. A shared
   // ?mode=mmo link must not pay for the gacha payload before the mmo one.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (mode === 'mmo' ? mmoRows : serverData || gachaRows) return;
+    if (hasData) return;
+    const key = `${mode}:${currentLocale}`;
+    setLoadFailures(previous => previous[key] ? {...previous, [key]: false} : previous);
     const controller = new AbortController();
     const setDatasets = mode === 'mmo' ? setMmoDatasets : setGachaDatasets;
     const urls = mode === 'gacha' ? [
@@ -245,14 +258,17 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
           if (controller.signal.aborted) return;
         }
       }
-      if (!controller.signal.aborted) setDatasets((prev) => ({...prev, [currentLocale]: []}));
+      if (!controller.signal.aborted) {
+        setDatasets((prev) => ({...prev, [currentLocale]: []}));
+        setLoadFailures(previous => ({...previous, [key]: true}));
+      }
     })();
     return () => controller.abort();
-  }, [mode, mmoRows, gachaRows, serverData, currentLocale]);
+  }, [mode, hasData, currentLocale]);
 
   const isInitialMount = useRef(true);
-  const prevFilterState = useRef({ filter, search, mode, tradeFilter });
-  const previousUrlState = useRef({ filter, search, mode, tradeFilter });
+  const prevFilterState = useRef({ filter, search, mode, tradeFilter, selectedId });
+  const previousUrlState = useRef({ filter, search, mode, tradeFilter, selectedId });
 
   // Initialize from URL params on mount & listen to popstate / Escape
   useEffect(() => {
@@ -266,11 +282,9 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
       const category = resolveItemsTradeFilter(nextMode, params.get('section'), params.get('type'));
       setTradeFilter(previous => previous.section === category.section && previous.type === category.type ? previous : category);
 
-      const q = params.get('q') || params.get('item');
-      // State is seeded from the server-parsed URL, so only correct when
-      // the live URL disagrees. Equal values keep their state (no refetch).
-      if (q != null) setSearch((prev) => (prev === q ? prev : q));
-      else setSearch((prev) => (prev === '' ? prev : ''));
+      const query = resolveItemsQuery(params.get('item'), params.get('q'));
+      setSelectedId(query.selectedId);
+      setSearch(query.search);
 
     }
 
@@ -278,6 +292,8 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
 
     function onPopState() {
       applyUrlParams();
+      // Discard a pending local input edit rather than replaying it into the restored URL.
+      setSearchRevision(previous => previous + 1);
     }
 
     function onKeyDown(e: KeyboardEvent) {
@@ -299,15 +315,15 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
   // Sync URL query params
   useEffect(() => {
     const previous = previousUrlState.current;
-    if (previous.mode === mode && previous.filter === filter && previous.search === search && previous.tradeFilter === tradeFilter) return;
-    previousUrlState.current = {mode, filter, search, tradeFilter};
+    if (previous.mode === mode && previous.filter === filter && previous.search === search && previous.tradeFilter === tradeFilter && previous.selectedId === selectedId) return;
+    previousUrlState.current = {mode, filter, search, tradeFilter, selectedId};
 
-    const params = new URLSearchParams();
-    const selectedItem = new URLSearchParams(window.location.search).get('item');
-    if (selectedItem && search === selectedItem) params.set('item', selectedItem);
-    if (mode !== 'gacha') params.set('mode', mode);
+    const params = new URLSearchParams(window.location.search);
+    for (const key of ['mode', 'item', 'q', 'filter', 'section', 'type']) params.delete(key);
+    if (mode !== 'gacha' || selectedId) params.set('mode', mode);
+    if (selectedId) params.set('item', selectedId);
     if (filter !== 'all') params.set('filter', filter);
-    if (search.trim()) params.set('q', search.trim());
+    if (!selectedId && search.trim()) params.set('q', search.trim());
     if (mode === 'mmo' && tradeFilter.section) {
       params.set('section', tradeFilter.section);
       if (tradeFilter.type !== null) params.set('type', String(tradeFilter.type));
@@ -316,9 +332,9 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
     const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (newUrl !== currentUrl) window.history.replaceState(window.history.state, '', newUrl);
-  }, [mode, filter, search, tradeFilter]);
+  }, [mode, filter, search, tradeFilter, selectedId]);
 
-  const categories = useMemo(() => mmoRows ? getItemsTradeCategories(mmoRows, tradeRules?.categories) : [], [mmoRows, tradeRules?.categories]);
+  const categories = useMemo(() => mode === 'mmo' ? (mmoRows ? getItemsTradeCategories(mmoRows, tradeRules?.categories) : selection?.tradeCategories ?? []) : [], [mode, mmoRows, selection, tradeRules?.categories]);
   const selectedCategory = categories.find(category => category.id === tradeFilter.section);
   const selectedType = selectedCategory?.types.find(type => type.index === tradeFilter.type);
   const typeOptions = useMemo(() => {
@@ -343,9 +359,10 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
 
   // Filtered rows
   const filteredRows = useMemo(() => {
-    return filterItemRows(currentRows, filter, search, undefined, mode === 'mmo' && selectedCategory
+    const rows = selectedId ? selectExactItemRows(currentRows, selectedId) : currentRows;
+    return filterItemRows(rows, filter, selectedId ? '' : search, undefined, mode === 'mmo' && selectedCategory
       ? {section: selectedCategory.id, type: selectedType?.index ?? null} : undefined);
-  }, [currentRows, filter, search, mode, selectedCategory, selectedType]);
+  }, [currentRows, filter, search, mode, selectedId, selectedCategory, selectedType]);
 
   const sortedRows = useMemo(
     () => mode === 'gacha' && sortState.column === 'trade'
@@ -369,22 +386,23 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
   useEffect(() => {
     if (isInitialMount.current) {
       isInitialMount.current = false;
-      prevFilterState.current = { filter, search, mode, tradeFilter };
+      prevFilterState.current = { filter, search, mode, tradeFilter, selectedId };
       return;
     }
     if (
       prevFilterState.current.filter !== filter ||
       prevFilterState.current.search !== search ||
       prevFilterState.current.mode !== mode ||
-      prevFilterState.current.tradeFilter !== tradeFilter
+      prevFilterState.current.tradeFilter !== tradeFilter ||
+      prevFilterState.current.selectedId !== selectedId
     ) {
-      prevFilterState.current = { filter, search, mode, tradeFilter };
+      prevFilterState.current = { filter, search, mode, tradeFilter, selectedId };
       loadAllRunRef.current += 1;
       setIsLoadingAll(false);
       setVisibleCount(ITEMS_BATCH_SIZE);
       if (tableWrapRef.current) tableWrapRef.current.scrollTop = 0;
     }
-  }, [filter, search, mode, tradeFilter]);
+  }, [filter, search, mode, tradeFilter, selectedId]);
 
   const visibleRows = useMemo(
     () => sortedRows.slice(0, visibleCount),
@@ -448,13 +466,36 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
     setTradeFilter(resolveItemsTradeFilter(nextMode));
   };
 
+  const changeSearch = useCallback((value: string) => {
+    if (value === search) return;
+    setSelectedId(null);
+    setSearch(value);
+  }, [search]);
+
+  const navigateItem = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const params = new URLSearchParams(window.location.search);
+    for (const key of ['q', 'filter', 'section', 'type']) params.delete(key);
+    params.set('mode', mode);
+    params.set('item', id);
+    const next = `${window.location.pathname}?${params.toString()}`;
+    if (next !== window.location.pathname + window.location.search) window.history.pushState(window.history.state, '', next);
+    setSelectedId(id);
+    setSearch(id);
+    setSearchRevision(previous => previous + 1);
+    setFilter('all');
+    setTradeFilter(resolveItemsTradeFilter(mode));
+  };
+
   return (
     <div className={`info-ui ${styles.container}`}>
       <h1 className="sr-only">{copy.title}</h1>
 
       <CatalogControls className={styles.controls} ariaLabel={copy.rowFilterAria} textSelectable>
         <CatalogSearch
-          value={search} onChange={setSearch} debounceMs={0}
+          key={searchRevision}
+          value={search} onChange={changeSearch} debounceMs={0}
           placeholder={copy.searchPlaceholder} clearAriaLabel={copy.clearSearch}
           serverModeSizing="content" responsiveSlot
           serverModeSlot={
@@ -517,10 +558,10 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
             ) : null}
           </CatalogControls.Left>
           <div className={styles.controlsActions}>
-            <CatalogCounter count={filteredRows.length} total={currentRows.length} entityLabel={copy.rows}
+            <CatalogCounter count={filteredRows.length} total={totalRows} entityLabel={copy.rows}
               formatString={(count, total, label) => <><strong>{numberFormat.format(count)}</strong> / {numberFormat.format(total)} {label}</>}
             />
-            <Button size="sm" variant="outline" onClick={() => exportItemsJson(filteredRows, mode)} title={copy.exportJsonAria}>
+            <Button size="sm" variant="outline" disabled={!hasData || loadFailed} onClick={() => exportItemsJson(filteredRows, mode)} title={copy.exportJsonAria}>
               {copy.exportJson}
             </Button>
           </div>
@@ -530,7 +571,7 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
       <section className={styles.panel}>
         {/* Scrollable Table View */}
         <div ref={tableWrapRef} className={styles.tableWrap} onScroll={handleTableScroll}>
-          {mode === 'mmo' && !mmoRows ? <LoadingState message={copy.loading} /> : filteredRows.length === 0 ? (
+          {loadFailed ? <div className={styles.emptyState}>{copy.loadError}</div> : !hasData ? <LoadingState message={copy.loading} /> : filteredRows.length === 0 ? (
             <div className={styles.emptyState}>{copy.noRows}</div>
           ) : (
             <table className={`${styles.table} ${mode === 'mmo' ? styles.tradeTable : ''}`}>
@@ -606,7 +647,8 @@ export function ItemsView({ initialData, tradeRules, initialLocale, initialMode,
                         </button>
                       </td>
                       <td className={styles.cellName}>
-                        <ItemTextDisclosure text={row.name} search={search} />
+                        <ItemTextDisclosure text={row.name} search={search} href={row.id ? itemHref(row.id, mode) : undefined}
+                          onNavigate={event => navigateItem(event, row.id)} />
                       </td>
                       <td className={styles.cellDesc}>
                         <ItemTextDisclosure text={desc} search={search} />

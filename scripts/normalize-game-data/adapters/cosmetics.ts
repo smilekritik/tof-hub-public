@@ -6,8 +6,8 @@ import { sortById, deepClone, extractLocalizedStrings } from '../split-merge';
 export interface EnemyAssetSource {
   /** Directory under Hotta/Content/Resources/, e.g. 'UI/void/boss'. */
   subDir: string;
-  /** Tag used in item ids to keep the two sources distinct. */
-  sourceTag: 'void' | 'worldboss';
+  /** Tag used in item ids to keep asset sources distinct. */
+  sourceTag: 'void' | 'worldboss' | 'raid';
   /** Keep predicate on the file name (with extension). */
   keep: (fileName: string) => boolean;
 }
@@ -17,6 +17,8 @@ export const ENEMY_ASSET_SOURCES: EnemyAssetSource[] = [
   { subDir: 'UI/void/boss', sourceTag: 'void', keep: (fileName) => /^bigboss/i.test(fileName) },
   // UI\WorldBossList\BOSS: everything without _yuan in the name.
   { subDir: 'UI/WorldBossList/BOSS', sourceTag: 'worldboss', keep: (fileName) => !/_yuan/i.test(fileName) },
+  // Raid title portraits; P1 are framed versions of the same bosses and Levy_MMO contains schedule tabs.
+  { subDir: 'UI/fuben/taofazuozhan', sourceTag: 'raid', keep: (fileName) => /^(?:UI_NEWTFZZ_P2_BOSS\d+|boss(?:hd|jhbgs|nd|zzsg))\.webp$/i.test(fileName) },
 ];
 
 const ENEMY_THUMB_SUFFIX = '.thumb.webp';
@@ -85,6 +87,22 @@ export const ENEMY_KNOWN_NAMES: Record<string, EnemyKnownName> = {
   boss_7: { en: 'Devourer', ru: 'Пожиратель' },
   // Seq enemy names (seq-data.ts).
   bigboss024: { en: 'Taotie', ru: 'Таоте' },
+  // Team8P title art in handbook/team-raids.json and matched EN/RU boss rows.
+  // Some difficulty variants share the same title image; retain both names.
+  ui_newtfzz_p2_boss1: { en: 'Clone Angel: Dark Star I / II; Apostle Nemesis', ru: 'Ангел-клон: Темная Звезда I / II; Апостол Немезида' },
+  ui_newtfzz_p2_boss2: { en: 'Abyssant: Eva', ru: 'Абиссант: Ева' },
+  ui_newtfzz_p2_boss3: { en: 'Scarlet Apophis / Apophis', ru: 'Алый Апофис / Апофис' },
+  ui_newtfzz_p2_boss4: { en: 'Rudolph', ru: 'Рудольф' },
+  ui_newtfzz_p2_boss5: { en: 'Clone Angel: Judgment Sword / Frigg', ru: 'Ангел-клон: Меч Правосудия / Фригг' },
+  ui_newtfzz_p2_boss6: { en: 'Zhuyan', ru: 'Чжуянь' },
+  ui_newtfzz_p2_boss7: { en: 'Darkness: Taotie', ru: 'Тьма: Таоте' },
+  ui_newtfzz_p2_boss8: { en: 'Darkness: Xingtian', ru: 'Тьма: Синтянь' },
+  ui_newtfzz_p2_boss9: { en: 'Ying Zhao', ru: 'Ин Чжао' },
+  ui_newtfzz_p2_boss10: { en: 'Fei Lian', ru: 'Фэйлянь' },
+  bosshd: { en: 'Laurent', ru: 'Лоран' },
+  bossnd: { en: 'Nanto', ru: 'Нанто' },
+  bossjhbgs: { en: 'Baggis', ru: 'Бэггис' },
+  bosszzsg: { en: 'Cursed Skull / Skull', ru: 'Проклятый Череп / Skull' },
 };
 
 export function resolveEnemyName(baseName: string): EnemyKnownName {
@@ -116,7 +134,9 @@ export function collectEnemyCosmeticItems(publicDir: string, rawSourceDir?: stri
   const seeds: EnemyCosmeticSeed[] = [];
   const listing = (dir: string, toWebp: boolean): string[] => {
     try {
-      return fs.readdirSync(dir).map((name) => (toWebp ? name.replace(/\.png$/i, '.webp') : name));
+      return fs.readdirSync(dir, { withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(({ name }) => toWebp ? name.replace(/\.png$/i, '.webp') : name);
     } catch {
       return [];
     }
@@ -129,12 +149,15 @@ export function collectEnemyCosmeticItems(publicDir: string, rawSourceDir?: stri
           ...(preservedMediaDir ? listing(path.join(preservedMediaDir, 'Hotta', 'Content', 'Resources', source.subDir), true) : []),
         ])]
       : listing(path.join(publicDir, 'game-assets', 'webp', 'Hotta', 'Content', 'Resources', source.subDir), false);
-    if (files.length === 0) continue;
+    const seen = new Set<string>();
     for (const file of files) {
       if (!/\.webp$/i.test(file)) continue;
       if (file.toLowerCase().endsWith(ENEMY_THUMB_SUFFIX)) continue;
       if (!source.keep(file)) continue;
       const base = file.replace(/\.webp$/i, '');
+      // Prefer the fresh export's exact-case file path over a preserved duplicate.
+      if (seen.has(base.toLowerCase())) continue;
+      seen.add(base.toLowerCase());
       const names = resolveEnemyName(base);
       seeds.push({
         id: `enemy_${source.sourceTag}_${base.toLowerCase()}`,
@@ -344,8 +367,7 @@ export function normalizeCosmeticsDataset(
   }
 
   // Enemies have no legacy JSON rows: they are synthesized from the
-  // on-disk asset mirror (UI\void\boss bigboss* + UI\WorldBossList\BOSS
-  // without _yuan). Missing mirror dirs yield zero enemies, never an error.
+  // eligible enemy portrait sources. Missing mirror dirs yield zero enemies, never an error.
   const publicDir = options?.publicDir || path.join(legacySourceDir, 'apps', 'web', 'public');
   const enemyEntries = buildEnemyCategoryEntries(collectEnemyCosmeticItems(publicDir, options?.rawSourceDir, options?.preservedMediaDir));
   coreCategories['enemies'] = enemyEntries.core;

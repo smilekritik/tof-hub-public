@@ -1,0 +1,9 @@
+{
+  "section": "Info",
+  "tag": "FIX",
+  "href": "/info/arts/",
+  "text": {
+    "en": "The artwork viewer switches immediately and shows the selected preview while the full-resolution image loads.",
+    "ru": "Просмотрщик артов переключается сразу и показывает превью выбранного изображения, пока загружается оригинал."
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "section": "Hub & Site",
+  "tag": "FIX",
+  "href": "/story/",
+  "text": {
+    "en": "Section navigation highlights the final section when you reach the end of About the data or Project story.",
+    "ru": "В разделах «О данных сайта» и «История проекта» при прокрутке до конца подсвечивается последний раздел."
+  }
+}

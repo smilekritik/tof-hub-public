@@ -8,7 +8,7 @@ import type {
   HandbookServer,
   HandbookRandomStat,
 } from '../contracts/handbook';
-import { bandSummary } from './handbook-domain';
+import { bandSummary, selectSuppressorMode } from './handbook-domain';
 import { visibleHandbookSections } from './handbook-sections';
 
 /** Items kept per pool for its label; the rest are only counted. */
@@ -64,8 +64,7 @@ function shape(id: HandbookSectionId, file: any, mode: HandbookMode): unknown {
       return { items: file.items, slotNames: file.slotNames, slotIcons: file.slotIcons, statNames: file.statNames, statIcons: file.statIcons, families: data.families, costGroups: data.costGroups, allSlotsMaxTotal: data.allSlotsMaxTotal ?? null, stars: data.stars ?? null, stats: stats ?? null };
     }
     case 'suppressor': {
-      const data = modeOf<any>(file, mode);
-      return data && { items: file.items, statNames: file.statNames, statIcons: file.statIcons, levels: data.levels, total: data.total };
+      return selectSuppressorMode(file, mode);
     }
     case 'titan':
       // Growth bands → min / expected / max per augmentation count.

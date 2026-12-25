@@ -1,0 +1,9 @@
+{
+  "section": "Hub & Site",
+  "tag": "UI",
+  "href": "/",
+  "text": {
+    "en": "Refreshed the homepage and footer pages, reworked interactive previews in Info, Tools and Datamine, and unified card and dialog styling.",
+    "ru": "Обновлён дизайн главной и страниц футера, переработаны интерактивные превью базы знаний, инструментов и датамайна, унифицировано оформление карточек и диалоговых окон."
+  }
+}

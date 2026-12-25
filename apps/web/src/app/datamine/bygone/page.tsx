@@ -21,22 +21,26 @@ export default async function BygonePage({
   const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
   const mode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const server = Array.isArray(params.server) ? params.server[0] : params.server;
+  const themeRaw = first(params.chartTheme);
+  const chartTheme = themeRaw === 'light' || themeRaw === 'dark' ? themeRaw : null;
+  const linkContext = { lang: first(params.lang), season: first(params.season), chartTheme };
   if (mode === 'mmo' || server === 'mmo') {
     const [data, media, presentation] = await Promise.all([
       loadServerGameData<HandbookMmoBygoneData | null>('handbook', 'mmo-bygone', { throwOnNotFound: false }),
       loadServerGameData<HandbookMmoBygoneMedia | null>('handbook', 'mmo-bygone-media', { throwOnNotFound: false }),
       loadServerOowSummary(locale, { throwOnNotFound: false }),
     ]);
-    return <MmoBygoneView combatIcons={presentation?.statIcons} data={data} portraits={media?.portraits} identities={media?.identities} selection={{season: first(params.season), floor: first(params.floor)}} />;
+    return <MmoBygoneView combatIcons={presentation?.statIcons} data={data} portraits={media?.portraits} identities={media?.identities} selection={{season: first(params.season), floor: first(params.floor)}} linkContext={linkContext} />;
   }
-  const themeRaw = Array.isArray(params.chartTheme) ? params.chartTheme[0] : params.chartTheme;
   const initialData = await loadServerBygone(locale, { throwOnNotFound: false });
 
   return (
     <BygoneView
       initialData={initialData}
       initialLocale={locale}
-      initialChartTheme={themeRaw === 'light' || themeRaw === 'dark' ? themeRaw : null}
+      initialChartTheme={chartTheme}
+      initialFloor={first(params.floor)}
+      linkContext={linkContext}
     />
   );
 }

@@ -814,3 +814,7 @@ a.leaderRow:hover {
     transform: none;
   }
 }
+/* A2's real Titan model scenarios. */
+.titanScenarios{display:flex;gap:4px;flex-wrap:wrap}
+.titanScenarios button{padding:7px 10px;min-height:32px;border:1px solid #ffffff1a;border-radius:7px;color:#a9aebe;font-size:12px;cursor:pointer}
+.titanScenarios button[aria-pressed=true]{color:#f5d97a;border-color:#f5d97a55;background:#f5d97a08}

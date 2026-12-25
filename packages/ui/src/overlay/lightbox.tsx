@@ -3,8 +3,9 @@
 import { translateUiText } from '@tof-hub/i18n';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { ArtLightboxImage } from './art-lightbox-image';
 import type { LightboxImage, LightboxProps } from '../primitives/types';
-import {mediaTimeout,useDeliveredMedia} from '../media/media-delivery';
+import { mediaFailure, mediaFailureText, requestMediaBlob, useMediaDownload, type MediaFormat } from '../media/media-download';
 
 const DOWNLOAD_ICON = (
   <svg
@@ -61,34 +62,12 @@ const ZOOM_ICON = (
   </svg>
 );
 
-function downloadFile(src: string, filename: string, onSuccess: () => void, fallback?:string) {
-  void fetch(src,{credentials:'omit',referrerPolicy:'no-referrer',signal:mediaTimeout(60_000)})
-    .then((response) => {
-      if (!response.ok) throw new Error('Direct fetch failed');
-      return response.blob();
-    })
-    .then((blob) => {
-      const blobUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = blobUrl;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
-      onSuccess();
-    })
-    .catch(() => {
-      if(fallback&&fallback!==src){downloadFile(fallback,filename,onSuccess);return;}
-      const anchor = document.createElement('a');
-      anchor.href = src;
-      anchor.download = filename;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-    });
+// Both generated asset namespaces deliver full WebP counterparts from the
+// main server. Leave other app media (screenshots, static illustrations) alone.
+function gameWebpPreview(src: string): string | undefined {
+  if (/^\/game-assets\/png\/[^?#]+\.png$/i.test(src)) return src.replace('/game-assets/png/', '/game-assets/webp/').replace(/\.png$/i, '.webp');
+  if (/^\/datamine\/shared\/media\/[^?#]+\.png$/i.test(src)) return src.replace(/\.png$/i, '.webp');
+  return undefined;
 }
 
 function safeDownloadName(value: string | undefined, extension: 'png' | 'webp' | 'gif') {
@@ -132,9 +111,9 @@ export const Lightbox: React.FC<LightboxProps> = ({
 }) => {
   const [internalIndex, setInternalIndex] = useState(0);
   const [isZoomed, setIsZoomed] = useState(false);
-  const [downloadedFormat, setDownloadedFormat] = useState<'png' | 'webp' | 'gif' | null>(null);
   const [playing, setPlaying] = useState(false);
   const [animationFailed, setAnimationFailed] = useState(false);
+  const [failedPreview, setFailedPreview] = useState<string | null>(null);
   const [copiedPath, setCopiedPath] = useState(false);
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -146,9 +125,55 @@ export const Lightbox: React.FC<LightboxProps> = ({
     ? images[activeIndex] || { src: '', alt: '' }
     : { src: src || '', webpSrc, animation, alt, title, caption };
   const currentAnimation = currentImage.animation;
-  const currentPngSrc = currentImage.src;
-  const delivered=useDeliveredMedia(currentPngSrc);
-  const currentWebpSrc = currentImage.webpSrc || (isGallery ? undefined : webpSrc);
+  const currentPngSrc = /\.png(?:[?#]|$)/i.test(currentImage.src) ? currentImage.src : '';
+  const suppliedWebp = currentImage.webpSrc || (isGallery ? undefined : webpSrc);
+  const webpCandidate = gameWebpPreview(suppliedWebp || '') || suppliedWebp || gameWebpPreview(currentImage.src) || currentImage.src;
+  const currentWebpSrc = /\.webp(?:[?#]|$)/i.test(webpCandidate) ? webpCandidate : undefined;
+  const displaySrc = currentWebpSrc || webpCandidate;
+  const mediaScope = `${isOpen}:${activeIndex}:${currentImage.src}:${displaySrc}`;
+  const download = useMediaDownload(mediaScope, locale);
+  const downloadedFormat = download.done;
+  const [original, setOriginal] = useState<{scope: string; url?: string; loading?: boolean; failure?: ReturnType<typeof mediaFailure>} | null>(null);
+  const originalRequest = useRef<AbortController | null>(null);
+  const objectUrl = useRef<string | null>(null);
+  const selectedOriginal = original?.scope === mediaScope ? original : null;
+  function clearOriginal() {
+    originalRequest.current?.abort();
+    originalRequest.current = null;
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = null;
+  }
+  useEffect(() => { setOriginal(null); setFailedPreview(null); return () => clearOriginal(); }, [mediaScope]);
+  async function toggleOriginal() {
+    if (selectedOriginal?.url) { clearOriginal(); setOriginal(null); return; }
+    if (!currentPngSrc) return;
+    download.reset();
+    clearOriginal();
+    const controller = new AbortController();
+    originalRequest.current = controller;
+    setOriginal({scope: mediaScope, loading: true});
+    const timer = window.setTimeout(() => controller.abort(), 30_000);
+    try {
+      const blob = await requestMediaBlob(currentPngSrc, 'png', controller.signal);
+      if (originalRequest.current !== controller) return;
+      const url = URL.createObjectURL(blob);
+      objectUrl.current = url;
+      const image = new Image();
+      image.src = url;
+      await Promise.race([
+        image.decode(),
+        new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('Original request cancelled')), {once: true})),
+      ]);
+      if (controller.signal.aborted) throw new Error('Original request timed out');
+      if (originalRequest.current === controller) setOriginal({scope: mediaScope, url});
+    } catch (error) {
+      if (originalRequest.current !== controller) return;
+      clearOriginal();
+      setOriginal({scope: mediaScope, failure: mediaFailure(error)});
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
   const currentTitle = currentImage.title || currentImage.caption || title || '';
   const isArtVariant = variant === 'art';
   const uiLabel = (en: string, ru: string) => locale === 'ru' ? ru : translateUiText(en, locale);
@@ -160,6 +185,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
   const metadataGameFileLabel = gameFileLabel || (uiLabel('Game File', 'Файл игры'));
 
   useEffect(() => {
+    setFailedPreview(null);
     setAnimationFailed(false);
     if (!isOpen || !currentAnimation) { setPlaying(false); return; }
     // Opening the viewer is the explicit request to see the animation; Pause returns to the poster.
@@ -172,7 +198,6 @@ export const Lightbox: React.FC<LightboxProps> = ({
     setInternalIndex(next);
     onIndexChange?.(next);
     setIsZoomed(false);
-    setDownloadedFormat(null);
     setCopiedPath(false);
   };
 
@@ -182,7 +207,6 @@ export const Lightbox: React.FC<LightboxProps> = ({
     setInternalIndex(next);
     onIndexChange?.(next);
     setIsZoomed(false);
-    setDownloadedFormat(null);
     setCopiedPath(false);
   };
 
@@ -202,8 +226,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
   useEffect(() => {
     if (!isOpen) {
       setIsZoomed(false);
-      setDownloadedFormat(null);
-      setCopiedPath(false);
+        setCopiedPath(false);
       return;
     }
 
@@ -245,15 +268,18 @@ export const Lightbox: React.FC<LightboxProps> = ({
     };
   }, [isOpen, activeIndex, images.length, onClose]);
 
-  if (!isOpen || !currentPngSrc) return null;
+  if (!isOpen || !displaySrc) return null;
 
-  const handleDownload = (targetSrc: string | undefined, format: 'png' | 'webp' | 'gif') => {
+  const handleDownload = (targetSrc: string | undefined, format: MediaFormat) => {
     if (!targetSrc) return;
-    downloadFile(format==='png'?delivered.src:targetSrc, safeDownloadName(downloadName || currentTitle, format), () => {
-      setDownloadedFormat(format);
-      window.setTimeout(() => setDownloadedFormat(null), 2000);
-    },format==='png'?currentPngSrc:undefined);
+    if (selectedOriginal?.failure) setOriginal(null);
+    void download.start(targetSrc, safeDownloadName(downloadName || currentTitle, format), format);
   };
+  const originalFailure = selectedOriginal?.failure;
+  const status = originalFailure ? mediaFailureText('png', originalFailure, locale, Boolean(currentWebpSrc))
+    : download.failure ? mediaFailureText(download.failure.format, download.failure.reason, locale, download.failure.format === 'png' && Boolean(currentWebpSrc))
+      : selectedOriginal?.loading ? uiLabel('Loading original PNG…', 'Загрузка оригинала PNG…') : null;
+  const failOriginalImage = () => { clearOriginal(); setOriginal({scope: mediaScope, failure: 'temporary'}); };
 
   const handleCopyPath = () => {
     if (!gameFile || typeof navigator === 'undefined' || !navigator.clipboard) return;
@@ -283,14 +309,22 @@ export const Lightbox: React.FC<LightboxProps> = ({
             </div>
 
             <div className="sim-lightbox__toolbar-actions">
-              <button
+              {showPngDownload && currentPngSrc && <button
                 type="button"
                 className={`sim-lightbox__toolbar-btn sim-lightbox__toolbar-btn--download${downloadedFormat === 'png' ? ' is-success' : ''}`}
                 onClick={() => handleDownload(currentPngSrc, 'png')}
+                disabled={download.busy || undefined}
               >
                 {DOWNLOAD_ICON}
                 <span>{downloadedFormat === 'png' ? (uiLabel('✓ Downloaded!', '✓ Скачано!')) : translateUiText(downloadPngLabel, locale)}</span>
-              </button>
+              </button>}
+              {currentPngSrc && currentWebpSrc && currentPngSrc !== currentWebpSrc && <button
+                type="button" className="sim-lightbox__toolbar-btn"
+                disabled={selectedOriginal?.loading || undefined}
+                aria-pressed={Boolean(selectedOriginal?.url)}
+                onClick={() => void toggleOriginal()}>
+                {selectedOriginal?.url ? uiLabel('Show WebP', 'Показать WebP') : uiLabel('View original PNG', 'Посмотреть оригинал PNG')}
+              </button>}
               {gameFile && (
                 <button
                   type="button"
@@ -348,13 +382,23 @@ export const Lightbox: React.FC<LightboxProps> = ({
             </button>
           )}
 
-          <img
+          {isArtVariant && currentImage.preview && !zoomable && !currentAnimation ? (
+            <ArtLightboxImage
+              key={displaySrc}
+              image={{ ...currentImage, src: displaySrc }}
+              originalSrc={selectedOriginal?.url}
+              onOriginalError={failOriginalImage}
+              statusOverride={status}
+              preview={currentImage.preview}
+              loadingLabel={uiLabel('Loading image…', 'Загрузка изображения…')}
+              errorLabel={uiLabel('Image unavailable', 'Изображение недоступно')}
+              previewOnlyLabel={uiLabel('Full image unavailable. Showing preview.', 'Полное изображение недоступно. Показано превью.')}
+            />
+          ) : failedPreview === displaySrc ? <div className="sim-lightbox__image-status" role="status">{uiLabel('Image unavailable', 'Изображение недоступно')}</div> : <img
             className={`sim-lightbox__img${zoomable ? '' : ' sim-lightbox__img--static'}${zoomable && isZoomed ? ' sim-lightbox__img--zoomed' : ''}`}
-            src={playing && currentAnimation && !animationFailed ? currentAnimation.src : delivered.src}
-            onLoad={delivered.onLoad}
-            onError={() => { if (playing && currentAnimation) { setPlaying(false); setAnimationFailed(true); } else delivered.onError(); }}
+            src={playing && currentAnimation && !animationFailed ? currentAnimation.src : displaySrc}
+            onError={() => { if (playing && currentAnimation) { setPlaying(false); setAnimationFailed(true); } else setFailedPreview(displaySrc); }}
             referrerPolicy="no-referrer"
-            crossOrigin={delivered.src!==currentPngSrc?'anonymous':undefined}
             alt={currentImage.alt || 'Enlarged preview'}
             loading="eager"
             role={zoomable ? 'button' : undefined}
@@ -362,8 +406,9 @@ export const Lightbox: React.FC<LightboxProps> = ({
             aria-label={zoomable ? (uiLabel('Toggle image zoom', 'Изменить масштаб изображения')) : undefined}
             onKeyDown={zoomable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setIsZoomed(previous => !previous); } } : undefined}
             onClick={zoomable ? () => setIsZoomed((previous) => !previous) : undefined}
-          />
+          />}
 
+          {isArtVariant && !currentImage.preview && status && <span className="sim-lightbox__image-status" role="status">{status}</span>}
           {isGallery && (
             <button
               type="button"
@@ -385,13 +430,14 @@ export const Lightbox: React.FC<LightboxProps> = ({
             {playing ? uiLabel('Pause animation', 'Остановить анимацию') : uiLabel('Play animation', 'Включить анимацию')}
           </button>}
           {currentAnimation && <button type="button" className="sim-lightbox__download-btn"
-            onClick={() => handleDownload(currentAnimation.gifSrc, 'gif')}>
+            onClick={() => handleDownload(currentAnimation.gifSrc, 'gif')} disabled={download.busy || undefined}>
             {DOWNLOAD_ICON}<span>{uiLabel('Download GIF', 'Скачать GIF')}</span>
           </button>}
-          {showPngDownload && <button
+          {showPngDownload && currentPngSrc && <button
             type="button"
             className={`sim-lightbox__download-btn${downloadedFormat === 'png' ? ' is-success' : ''}`}
             onClick={() => handleDownload(currentPngSrc, 'png')}
+            disabled={download.busy || undefined}
           >
             {DOWNLOAD_ICON}
             <span>{downloadedFormat === 'png' ? (uiLabel('✓ Downloaded!', '✓ Скачано!')) : translateUiText(downloadPngLabel, locale)}</span>
@@ -402,12 +448,15 @@ export const Lightbox: React.FC<LightboxProps> = ({
               type="button"
               className={`sim-lightbox__download-btn sim-lightbox__download-btn--webp${downloadedFormat === 'webp' ? ' is-success' : ''}`}
               onClick={() => handleDownload(currentWebpSrc, 'webp')}
+              disabled={download.busy || undefined}
             >
               {DOWNLOAD_ICON}
               <span>{downloadedFormat === 'webp' ? (uiLabel('✓ Downloaded!', '✓ Скачано!')) : translateUiText(downloadWebpLabel, locale)}</span>
             </button>
           )}
         </div>}
+
+        {!isArtVariant && status && <div className="tof-media-download-status sim-lightbox__download-status" role="status">{status}</div>}
 
         {isArtVariant && (
           <div className="sim-lightbox__metadata">

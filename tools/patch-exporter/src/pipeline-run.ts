@@ -17,6 +17,7 @@ import { reconcileOowEnemyPngDownloads, validateOowEffectCatalogMedia } from './
 import { prepareLocalizationSources, publishLocaleProjection, writeLocalizationManifest, type LocalizationSource } from './localization';
 import { SUPPORTED_LOCALES } from '../../../packages/i18n/src/constants';
 import {readArtworkHistory} from '../../../scripts/normalize-game-data/artwork-history';
+import { stagePublishedArtworks } from './artwork-archive';
 import {writeArtworkReview} from './artwork-review';
 
 type WishBannerAssetRow = { assets?: Record<string, string | null> };
@@ -276,12 +277,14 @@ function prepareStage(options: PipelineOptions, stageDir: string): void {
   copyTree(path.join(curated, 'site'), stageDir);
   const historyTarget = path.join(stageDir, 'info/arts/artwork-history.json');
   const history = [historyTarget, path.join(options.locations.siteInputsDir, 'game-data/en/arts.json'),
-    path.join(options.locations.siteInputsDir, 'en/arts.json'), path.join(options.locations.siteInputsDir, 'artwork-history.json')]
+    path.join(options.locations.siteInputsDir, 'en/arts.json'), path.join(options.locations.siteInputsDir, 'artwork-history.json'),
+    path.join(options.workDir, 'artwork-archive/artwork-history.json'), path.join(options.outDir, 'public/game-data/en/arts.json')]
     .map(readArtworkHistory).filter(Boolean).sort((a, b) => b!.revision - a!.revision)[0];
   if (history) {
     fs.mkdirSync(path.dirname(historyTarget), {recursive: true});
     fs.writeFileSync(historyTarget, JSON.stringify(history));
   }
+  stagePublishedArtworks({siteInputs: options.locations.siteInputsDir, publicDir: path.join(options.outDir, 'public'), workDir: options.workDir, raw: options.rawDir, stage: stageDir});
   const version = readExportVersion(options.rawDir);
   if (version) fs.writeFileSync(path.join(stageDir, 'export-version.json'), JSON.stringify(version, null, 2));
 }
@@ -666,6 +669,15 @@ async function exportMedia(options: PipelineOptions, stageDir: string, publicDir
       const restored = new Set([...preservedPngs, ...preservedWebp.map((alias) => alias.sourceFile)].map(relative));
       missing = missing.filter((reference) => !restored.has(reference.toLowerCase()));
     }
+  }
+  // If a previously reviewed package changed, keep its verified original
+  // explicitly from the archive, not the newer unreviewed raw texture.
+  const artworkReport = path.join(stageDir, 'info/arts/data/artworks-new.json');
+  if (fs.existsSync(artworkReport)) {
+    const report = JSON.parse(fs.readFileSync(artworkReport, 'utf8')) as {preserved?: {sourcePath: string; preferArchive?: boolean}[]};
+    const originals = (report.preserved || []).filter(row => row.preferArchive)
+      .map(row => row.sourcePath + '.png');
+    if (originals.length) await exportMediaAssets({inputDir: preservedRoot, outputDir: publicDir, specificFiles: originals, jobs: options.jobs ?? cpuCount()});
   }
   const art = await copyReferencedSimulacraArtwork(stageDir, gameData, publicDir);
   const oowPngs = reconcileOowEnemyPngDownloads({

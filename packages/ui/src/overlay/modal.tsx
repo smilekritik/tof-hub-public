@@ -139,6 +139,7 @@ export const Modal: React.FC<ModalProps> & {
         aria-describedby={ariaDescribedBy}
       >
         <div
+          data-tof-modal-surface=""
           ref={dialogRef}
           tabIndex={-1}
           style={viewportTopInset>0?{maxHeight:`min(90dvh, calc(100dvh - ${viewportTopInset+32}px))`}:undefined}
@@ -163,7 +164,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
   const handleClose = onClose || modalContext.onClose;
 
   return (
-    <div
+    <div data-tof-modal-chrome=""
       className={`flex items-center justify-between px-5 py-4 border-b border-white/10 ${modalContext.appearance==='table'?'tool-table-panel-header':modalContext.appearance==='tool'?'tool-panel-header':'bg-[var(--surface-panel-header)]'} ${className}`.trim()}
       {...rest}
     >
@@ -233,7 +234,7 @@ export const ModalBody: React.FC<ModalBodyProps> = ({
   ...rest
 }) => {
   return (
-    <div
+    <div data-tof-modal-body=""
       className={`flex-1 overflow-y-auto p-5 text-sm text-[#d7d0dd] ${className}`.trim()}
       {...rest}
     >
@@ -248,7 +249,7 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({
   ...rest
 }) => {
   return (
-    <div
+    <div data-tof-modal-chrome=""
       className={`flex items-center justify-end gap-3 px-5 py-3.5 border-t border-white/10 ${useModalContext().appearance==='table'?'tool-table-panel-footer':useModalContext().appearance==='tool'?'tool-panel-footer':'bg-[var(--surface-panel-header)]'} ${className}`.trim()}
       {...rest}
     >
@@ -258,7 +259,7 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({
 };
 
 export function ModalControls({children,className='',...rest}:ModalBodyProps) {
-  return <div className={`tool-panel-controls ${className}`} {...rest}>{children}</div>;
+  return <div data-tof-modal-chrome="" className={`tool-panel-controls ${className}`} {...rest}>{children}</div>;
 }
 Modal.Controls = ModalControls;
 Modal.Header = ModalHeader;

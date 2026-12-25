@@ -1,137 +1,137 @@
 'use client';
 
 import { localizedUi } from '@tof-hub/i18n';
-import React, { useMemo } from 'react';
-import Link from 'next/link';
+import { adaptCompCatalog } from '@tof-hub/game-domain';
+import { gameAsset } from '@tof-hub/game-assets';
+import { Button, LoadingState } from '@tof-hub/ui';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { HubShowcase } from '@/components/section-hub/showcase';
 import { useI18n } from '@/lib/i18n';
 import { intlLocale } from '@/lib/i18n/format';
 import { localeText } from '@/lib/i18n/text';
-import { SectionHubCard, SectionHubLayout } from '@/components/section-hub';
-import { RailGlyph } from '@/components/tool-rail/tool-rail';
-import { hubText, type HubSummary } from '@/lib/hub-summary';
-import { resolveCompTraitIcon } from '@/features/comp/data';
+import { fetchGameData } from '@/lib/game-data-client';
+import type { HubSummary } from '@/lib/hub-summary';
+import type { BuildCatalog } from '@/features/build/types';
+import type { OptimizerDemo } from '@/features/optimizer/model';
+import type { RankingCatalogSource } from '@/features/ranking/catalog';
+import type { CompPreviewCatalog } from './comp-preview-catalog';
 import { TOOLS_HUB_COPY } from './copy';
 import { RankingCard } from './ranking-card';
-import { BuildPreview, CompPreview, OptimizerPreview, TitanPreview } from './tool-previews';
-import type { CompPreviewRow } from './comp-preview';
+import { TitanShowcase } from './titan-showcase';
 import type { TitanPreviewData } from './titan-preview';
-import styles from './tools-hub.module.css';
+import { WishPreview, type WishOrder } from './wish-preview';
+import { ToolPanel, ToolFooter } from './panel';
+import { warmPreviewImages } from './preview-assets';
 
-export interface ToolsHubViewProps {
-  /** game-data/hub-summary.json; null leaves the cards without previews. */
-  summary: HubSummary | null;
-  /** Rows of the Comp page's default squad (comp-preview.ts); empty without the Comp catalog. */
-  compPreview: CompPreviewRow[];
-  titanPreview: TitanPreviewData | null;
+function lazyModule<M>(load: () => Promise<M>) {
+  let value: M | undefined, pending: Promise<M> | undefined;
+  return {
+    peek: () => value,
+    load: () => {
+      if (value) return Promise.resolve(value);
+      if (!pending) pending = load().then(module => { value = module; return module; }).catch(error => {
+        pending = undefined;
+        throw error;
+      });
+      return pending;
+    },
+  };
 }
 
-const WISH_SHORTCUTS = [
-  { id: 'history', href: '/tools/wish/?tab=history', icon: 'history' },
-  { id: 'overview', href: '/tools/wish/?tab=overview', icon: 'equipment' },
-  { id: 'simulation', href: '/tools/wish/?tab=simulation', icon: 'simulation' },
-] as const;
+const buildModule = lazyModule(() => import('./live-build-preview'));
+const optimizerModule = lazyModule(() => import('./live-optimizer-preview'));
+const compModule = lazyModule(() => import('./live-comp-preview'));
 
-export function ToolsHubView({ summary, compPreview, titanPreview }: ToolsHubViewProps) {
-  const { locale } = useI18n();
-  const lang = locale;
-  const t = localeText(lang);
-  const copy = localizedUi(TOOLS_HUB_COPY, lang);
-  const plain = useMemo(() => new Intl.NumberFormat(intlLocale(lang)), [lang]);
-  const formatNumber = (value: number) => plain.format(value);
-  const tools = summary?.tools;
-  const banner = tools?.wish ?? null;
-  const bannerName = hubText(banner?.name, lang);
-  // Comp shows a simulacrum as its matrix portrait; reuse the Comp resolver for the same picture.
-  const simulacra = useMemo(
-    () => (tools?.comp.strip ?? []).map((item) => ({ ...item, image: resolveCompTraitIcon(item.id) || item.image })),
-    [tools],
-  );
+function PreparedModule<M>({ resource, render, fallback }: {
+  resource: ReturnType<typeof lazyModule<M>>;
+  render: (module: M) => ReactNode;
+  fallback: (failed: boolean, retry: () => void) => ReactNode;
+}) {
+  const [module, setModule] = useState<M | undefined>(() => resource.peek());
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (module) return;
+    let active = true;
+    resource.load().then(value => { if (active) setModule(() => value); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [resource, module, attempt]);
+  return module ? render(module) : fallback(failed, () => { setFailed(false); retry(value => value + 1); });
+}
 
-  return (
-    <SectionHubLayout title={copy.title} gridLabel={copy.sectionsAria} density="compact">
-      <RankingCard elements={tools?.ranking.strip ?? []} copy={copy} locale={lang} formatNumber={formatNumber} />
+// Both native Build and Optimizer use the same release catalog and the same promise-aware cache.
+// No full editor catalog is mounted or downloaded merely to show the other panels.
+const preparationOptions = () => ({ signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15_000) : undefined });
+const prepareBuildData = () => fetchGameData<BuildCatalog>('', 'build-page', preparationOptions());
 
-      <SectionHubCard
-        id="wish"
-        href="/tools/wish/"
-        title={copy.wish.title}
-        description={copy.wish.description}
-        actionLabel={copy.openPage}
-        span="half"
-      >
-        <div className={styles.wishPreview}>
-          {banner?.image || banner?.background ? (
-            // Same composition as the Wish page banner: background, character from the bottom right, dark fade.
-            <Link href="/tools/wish/" className={styles.banner} aria-label={bannerName}>
-              {banner.background ? (
-                <span className={styles.bannerBackground} style={{ backgroundImage: `url(${banner.background})` }} aria-hidden="true" />
-              ) : null}
-              {banner.image ? <img className={styles.bannerCharacter} src={banner.image} alt="" loading="lazy" decoding="async" /> : null}
-              <span className={styles.bannerText}>
-                <span className={styles.bannerLabel}>{copy.latestBanner}</span>
-                <span className={styles.bannerName}>{bannerName}</span>
-              </span>
-            </Link>
-          ) : null}
-          <nav className={styles.wishShortcuts} aria-label={copy.wish.shortcutsLabel}>
-            {WISH_SHORTCUTS.map((shortcut) => {
-              const item = copy.wish.shortcuts[shortcut.id];
-              return (
-                <Link key={shortcut.id} href={shortcut.href} className={styles.wishShortcut}>
-                  <span className={styles.wishShortcutIcon} aria-hidden="true">
-                    <RailGlyph name={shortcut.icon} />
-                  </span>
-                  <span className={styles.wishShortcutText}>
-                    <span className={styles.wishShortcutTitle}>{item.title}</span>
-                    <span className={styles.wishShortcutDescription}>{item.description}</span>
-                  </span>
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-      </SectionHubCard>
+async function prepareBuild() {
+  const [, catalog] = await Promise.all([buildModule.load(), prepareBuildData()]);
+  const draft = catalog.demoDraft;
+  const art = catalog.artworks.find(row => row.id === draft.art.id);
+  const icons = draft.weapons.map(weapon => catalog.weapons.find(row => row.id === weapon.id)?.icon);
+  const avatar = catalog.avatars.find(row => row.id === draft.profile.avatarId)?.icon;
+  const frame = catalog.avatarFrames.find(row => row.id === draft.profile.avatarFrameId)?.icon;
+  await warmPreviewImages([art?.url, avatar, frame, ...icons]);
+}
 
-      <SectionHubCard
-        id="build"
-        href="/tools/build/"
-        title={copy.build.title}
-        description={copy.build.description}
-        actionLabel={copy.openPage}
-        span="half"
-      >
-        <BuildPreview gear={tools?.build.strip ?? []} simulacra={simulacra} copy={copy.build} />
-      </SectionHubCard>
+async function prepareOptimizer() {
+  const [module, catalog, demo] = await Promise.all([optimizerModule.load(), prepareBuildData(), fetchGameData<OptimizerDemo>('', 'optimizer-demo', preparationOptions())]);
+  const entries = module.prepareOptimizerEntries(catalog, demo);
+  await warmPreviewImages(entries.flatMap(entry => {
+    const meta = catalog.gear.find(row => row.id === entry.current.id);
+    return meta ? Object.values(meta.icons) : [];
+  }));
+}
 
-      <SectionHubCard
-        id="optimizer"
-        href="/tools/optimizer/"
-        title={copy.optimizer.title}
-        description={copy.optimizer.description}
-        actionLabel={copy.openPage}
-      >
-        <OptimizerPreview stats={tools?.optimizer.strip ?? []} copy={copy.optimizer} />
-      </SectionHubCard>
-
-      <SectionHubCard
-        id="comp"
-        href="/tools/comp/"
-        title={copy.comp.title}
-        description={copy.comp.description}
-        actionLabel={copy.openPage}
-      >
-        <CompPreview rows={compPreview} copy={copy} />
-      </SectionHubCard>
-
-      <SectionHubCard
-        id="titan"
-        href="/tools/titan/"
-        title={t('Titan Calculator', 'Калькулятор титанки')}
-        description={t('Find the best Titan stats from a damage parse', 'Подберите статы титанки по записи урона')}
-        actionLabel={copy.openPage}
-      >
-        <TitanPreview data={titanPreview} locale={lang} />
-      </SectionHubCard>
-    </SectionHubLayout>
-  );
+export interface ToolsHubViewProps {
+  summary: HubSummary | null;
+  titanPreview: TitanPreviewData | null;
+  orders?: WishOrder[];
+  compPreview?: CompPreviewCatalog | null;
+  rankingData?: RankingCatalogSource | null;
+}
+export function ToolsHubView({ summary, titanPreview, orders = [], compPreview, rankingData }: ToolsHubViewProps) {
+  const { locale } = useI18n(), t = localeText(locale), copy = localizedUi(TOOLS_HUB_COPY, locale);
+  const nf = useMemo(() => new Intl.NumberFormat(intlLocale(locale)), [locale]);
+  const elements = summary?.tools.ranking.strip ?? [];
+  const banner = summary?.tools.wish ?? null;
+  const loadingFallback = (failed: boolean, retry: () => void) => <div style={{ display: 'grid', placeItems: 'center', flex: 1, minHeight: 0 }}>
+    {failed ? <div role="status"><p>{t('Data unavailable.', 'Данные недоступны.')}</p><Button onClick={retry}>{t('Retry', 'Повторить')}</Button></div> : <LoadingState message={t('Loading details…', 'Загрузка данных…')}/>}
+  </div>;
+  async function prepareComp() {
+    const current = compPreview?.locale === locale ? compPreview.catalog : null;
+    const [module, catalog] = await Promise.all([
+      compModule.load(),
+      current ? Promise.resolve(current) : fetchGameData<unknown>(locale, 'comp', preparationOptions()).then(adaptCompCatalog),
+    ]);
+    await module.prepareCompAssets(catalog);
+  }
+  const buildFooter = <ToolFooter href="/tools/build/" label={t('Create build card','Создать карточку')}>{t('PNG export','Экспорт в PNG')}</ToolFooter>;
+  const optimizerFooter = <ToolFooter href="/tools/optimizer/" label={t('Check my gear','Проверить рюкзак')}/>;
+  const compTitle = t('Comp showcase','Конструктор отряда');
+  return <HubShowcase title={copy.title} kind="tools" panels={[
+    {id:'ranking',title:copy.ranking.title,shortTitle:copy.ranking.title,description:t('Find the top players and gear for your element.','Найди лучших игроков и вещи для своей стихии.'),
+      prepare: rankingData ? undefined : () => fetchGameData('', 'runtime/ranking-page', preparationOptions()),
+      content:<RankingCard copy={copy} locale={locale} elements={elements} formatNumber={n=>nf.format(n)} initialRankingData={rankingData}/>},
+    {id:'build',title:copy.build.title,shortTitle:t('Build','Билд'),description:t('Create a character build and save it as a PNG.','Сохрани сборку персонажа в PNG.'),
+      prepare: prepareBuild,
+      content:<ToolPanel id="build" title={copy.build.title} description={t('Your complete build on one card: weapons, matrices, gear and combat stats. Import game data or build manually, then export to PNG.','Полный билд на одной карточке: оружие, матрицы, экипировка и боевые статы. Импорт из игры или ручная сборка, экспорт в PNG.')} footer={buildFooter}>
+        <PreparedModule resource={buildModule} render={module => <module.LiveBuildPreview/>} fallback={loadingFallback}/>
+      </ToolPanel>},
+    {id:'optimizer',title:copy.optimizer.title,shortTitle:t('Optimizer','Оптимайзер'),description:t('Find upgrades in your backpack.','Найди в рюкзаке вещи для усиления билда.'),
+      prepare: prepareOptimizer,
+      content:<PreparedModule resource={optimizerModule} render={module => <module.LiveOptimizerPreview title={copy.optimizer.title}/>}
+        fallback={(failed, retry) => <ToolPanel id="optimizer" title={copy.optimizer.title} footer={optimizerFooter}>{loadingFallback(failed, retry)}</ToolPanel>}/>},
+    {id:'wish',title:copy.wish.title,shortTitle:t('Wishes','Крутки'),description:t('Check pity and plan your special orders.','Проверь гарант и спланируй спецзаказы.'),
+      prepare: () => warmPreviewImages([banner?.background, banner?.image, ...orders.map(order => order.icon ? gameAsset(order.icon) : null)]),
+      content:<WishPreview banner={banner} orders={orders} copy={copy}/>},
+    {id:'comp',title:compTitle,shortTitle:t('Team','Отряд'),description:t('Plan team builds for parties and raids.','Планируй составы для группы и рейда.'),
+      prepare: prepareComp,
+      content:<PreparedModule resource={compModule} render={module => <module.LiveCompPreview copy={copy} elements={elements} initial={compPreview}/>}
+        fallback={(failed, retry) => <ToolPanel id="comp" title={compTitle} footer={<ToolFooter href="/tools/comp/" label={t('Create your own squad','Собрать свой отряд')}/>}>{loadingFallback(failed, retry)}</ToolPanel>}/>},
+    {id:'titan',title:t('Titan Calculator','Калькулятор титанки'),shortTitle:t('Titan','Титанка'),description:t('Find the best Titan stats for your build.','Подбери редкие статы под свой билд.'),
+      prepare: () => warmPreviewImages([...(titanPreview?.weapons.map(w => w.icon) ?? []), ...Object.values(titanPreview?.stats ?? {}).map(s => s.icon)]),
+      content:<TitanShowcase data={titanPreview}/>},
+  ]}/>;
 }

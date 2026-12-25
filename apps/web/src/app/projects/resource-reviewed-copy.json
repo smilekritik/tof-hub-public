@@ -1,0 +1,34 @@
+{
+  "descriptions": {
+    "https://www.toweroffantasy.info/": {
+      "en": "Game database covering Simulacra, weapons, matrices, relics, cosmetics and food. Newest listed arrivals are from version 4.0; updates are not guaranteed.",
+      "ru": "База данных по симулякрам, оружию, матрицам, реликвиям, косметике и еде. Последние указанные новинки относятся к версии 4.0; обновления не гарантированы."
+    },
+    "https://www.toweroffantasytools.com/": {
+      "en": "Gear comparison, character and gear presets, team setup and reference tools for weapons and matrices.",
+      "ru": "Сравнение экипировки, пресеты персонажей и экипировки, сборка команд и справочники по оружию и матрицам."
+    },
+    "https://docs.google.com/spreadsheets/d/1ZrJokNh_0AF_9welc7Etz6K8jlpzi5bXpiWz-mQZa78/edit#gid=1482052592": {
+      "en": "Maygi's DPS spreadsheet with damage formulas, team comparisons and gear comparison. Older-version reference; check formulas against your game version.",
+      "ru": "Таблица DPS от Maygi с формулами урона, сравнением команд и экипировки. Справочник по старым версиям; сверяйте формулы со своей версией игры."
+    },
+    "https://github.com/smilekritik/Tower-of-fantasy-exporter-scanner": {
+      "en": "Python scripts for scanning buffs in already exported JSON files, comparing game patches and converting results to Excel.",
+      "ru": "Python-скрипты для поиска бафов в уже экспортированных JSON, сравнения патчей и преобразования результатов в Excel."
+    },
+    "https://docs.google.com/spreadsheets/d/1RExuEj6DGWgaYnN2lmYjbEO-ip-KzwHyNfGK_0M8Uro": {
+      "en": "Collection of datamined tables, reference sheets and combat calculators, including historical data. Check the game version of each sheet.",
+      "ru": "Коллекция датамайн-таблиц, справочников и боевых калькуляторов, включая исторические данные. Проверяйте версию игры для каждой таблицы."
+    },
+    "https://www.reddit.com/r/TowerofFantasy/": {
+      "en": "Tower of Fantasy community on Reddit: news, guides and player discussions.",
+      "ru": "Сообщество Tower of Fantasy на Reddit: новости, гайды и обсуждения игроков."
+    }
+  },
+  "titles": {
+    "official": {
+      "en": "Official channels & community",
+      "ru": "Официальные каналы и сообщество"
+    }
+  }
+}

@@ -1,0 +1,118 @@
+import { test, expect } from '@playwright/test';
+
+for (const locale of ['en', 'ru'] as const) for (const width of [1440, 390]) {
+  test(`A2 hubs keep every preview, keyboard navigation and deep links: ${locale}, ${width}`, async ({ page, context, baseURL }) => {
+    test.setTimeout(240000);
+    await context.addCookies([{ name: 'tof_locale', value: locale, url: baseURL! }]);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 900 });
+    for (const [route, count] of [['info', 7], ['tools', 6], ['datamine', 8]] as const) {
+      await page.goto(`/${route}/`, { waitUntil: 'domcontentloaded' });
+      const tabs = page.locator('[data-section-hub] [role=tablist]').first().getByRole('tab');
+      await expect(tabs).toHaveCount(count);
+      for (let index = 0; index < count; index++) {
+        const tab = tabs.nth(index);
+        await expect(async () => {
+          await tab.click();
+          await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1000 });
+        }).toPass({ timeout: 30000 });
+        const panel = page.locator('[data-section-hub]').getByRole('tabpanel').first();
+        await expect(panel).toBeVisible();
+        await expect(panel.getByRole('heading', { level: 2 }).first()).toBeVisible();
+        const action = panel.locator(`a[href^="/${route}/"]`).last();
+        await expect(action).toBeVisible();
+        expect(await action.getAttribute('href')).not.toMatch(/localhost|127\.0\.0\.1|\/ignore\/|file:/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      }
+      await tabs.last().focus();
+      await page.keyboard.press('Home');
+      await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('End');
+      await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('[data-autoplay]')).toHaveAttribute('data-autoplay', 'off');
+    }
+    await page.goto('/info/#matrices', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-section-hub] [role=tablist]').first().getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+  });
+}
+
+test('A2 autoplay advances after three seconds and holds after interaction', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/info/', { waitUntil: 'domcontentloaded' });
+  const tabs = page.locator('[data-section-hub] [role=tablist]').first().getByRole('tab');
+  await expect(page.locator('[data-autoplay]')).toHaveAttribute('data-autoplay', 'running');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 5000));
+  const playbar = page.locator('[data-autoplay]');
+  // Advance mocked time explicitly. Programmatic clicks avoid Playwright's own
+  // actionability animation checks while the page clock is paused; the other
+  // cases exercise real pointer and keyboard navigation.
+  const toggle = playbar.getByRole('button');
+  await toggle.evaluate(button => (button as HTMLButtonElement).click());
+  await expect(playbar).toHaveAttribute('data-autoplay', 'off');
+  await toggle.evaluate(button => (button as HTMLButtonElement).click());
+  await expect(playbar).toHaveAttribute('data-autoplay', 'running');
+  const selected = await tabs.evaluateAll(nodes => nodes.findIndex(node => node.getAttribute('aria-selected') === 'true'));
+  expect(selected).toBeGreaterThanOrEqual(0);
+  await page.clock.runFor(2900);
+  await expect(tabs.nth(selected)).toHaveAttribute('aria-selected', 'true');
+  // Allow the 3s deadline plus the bounded (750ms) destination-art preparation.
+  await page.clock.runFor(1000);
+  await expect(tabs.nth((selected + 1) % 7)).toHaveAttribute('aria-selected', 'true');
+  await tabs.nth(2).evaluate(button => (button as HTMLButtonElement).click());
+  await expect(playbar).toHaveAttribute('data-autoplay', 'waiting');
+  // Observe the actual commit to within one 50ms tick, not an assumed click time.
+  for (let elapsed = 0; elapsed < 1000 && await tabs.nth(2).getAttribute('aria-selected') !== 'true'; elapsed += 50) {
+    await page.clock.runFor(50);
+  }
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await page.clock.runFor(29800);
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await page.clock.runFor(1200);
+  await expect(tabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+});
+
+// A cold preview must not replace the visible panel with a spinner. The later
+// selection may supersede it, and returning to a warm preview reuses cached data.
+test('Datamine prepares a cold preview without blanking the current panel', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let requests = 0;
+  let releaseRequest: () => void = () => undefined;
+  const held = new Promise<void>(resolve => { releaseRequest = resolve; });
+  await page.route('**/api/datamine/floor-preview/bygone/**', async route => {
+    requests++;
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto('/datamine/', { waitUntil: 'domcontentloaded' });
+    const tabs = page.locator('[data-section-hub] [role=tablist]').first().getByRole('tab');
+    const oow = tabs.nth(0);
+    const bygone = tabs.nth(2);
+    const panel = page.locator('[data-section-hub]').getByRole('tabpanel').first();
+    await expect(oow).toHaveAttribute('aria-selected', 'true');
+    const before = await panel.boundingBox();
+    expect(before).not.toBeNull();
+    await bygone.click();
+    await expect(bygone).toHaveAttribute('aria-busy', 'true');
+    await expect.poll(() => requests).toBeGreaterThan(0);
+    await expect(oow).toHaveAttribute('aria-selected', 'true');
+    expect(await panel.boundingBox()).toEqual(before);
+    await oow.click();
+    await expect(bygone).not.toHaveAttribute('aria-busy', 'true');
+    await expect(oow).toHaveAttribute('aria-selected', 'true');
+    releaseRequest();
+    await expect(oow).toHaveAttribute('aria-selected', 'true');
+    await bygone.click();
+    await expect(bygone).toHaveAttribute('aria-selected', 'true', { timeout: 30000 });
+    await expect(bygone).not.toHaveAttribute('aria-busy', 'true');
+    const coldRequests = requests;
+    expect(coldRequests).toBeGreaterThan(0);
+    await oow.click();
+    await expect(oow).toHaveAttribute('aria-selected', 'true');
+    await bygone.click();
+    await expect(bygone).toHaveAttribute('aria-selected', 'true');
+    expect(requests).toBe(coldRequests);
+  } finally { releaseRequest(); }
+});

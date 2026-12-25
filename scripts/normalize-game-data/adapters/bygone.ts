@@ -1,72 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatasetNormalizationResult } from '../types';
-import { deepClone } from '../split-merge';
-
-const FALLBACK_BYGONE_DATASET = {
-  schemaVersion: 2,
-  generatedAt: new Date().toISOString(),
-  totalFloors: 5,
-  totalUniqueFloors: 5,
-  floors: [
-    {
-      floor: 1,
-      is_boss_floor: false,
-      monster_level: 18,
-      round_gs: 10800,
-      hp_multiplier: 1.13,
-      atk_multiplier: 1.08,
-      final_hp: 203,
-      final_atk: 2,
-      weakness: [],
-      primary_enemy: {
-        canonicalEnemyId: 'elite_ldz_dljqr',
-        name_en: 'Elite LDZ DLJQR',
-        name_ru: 'Elite LDZ DLJQR',
-        element: 'None',
-        is_boss: false,
-      },
-      monsters: [],
-    },
-    {
-      floor: 5,
-      is_boss_floor: true,
-      monster_level: 22,
-      round_gs: 11300,
-      hp_multiplier: 1.43,
-      atk_multiplier: 1.21,
-      final_hp: 1015,
-      final_atk: 8,
-      weakness: [{ element: 'Physical', element_ru: 'Физический' }],
-      primary_enemy: {
-        canonicalEnemyId: 'mon_hum_006',
-        name_en: 'Minotaur',
-        name_ru: 'Минотавр',
-        element: 'Physical',
-        is_boss: true,
-      },
-      monsters: [],
-    },
-  ],
-};
-
 export function normalizeBygoneDataset(legacySourceDir: string): DatasetNormalizationResult {
   const filePath = path.join(legacySourceDir, 'datamine', 'bygone', 'data', 'bygone.json');
-  let rawData: any = null;
-
-  if (fs.existsSync(filePath)) {
-    try {
-      rawData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    } catch {
-      rawData = null;
-    }
+  // Missing or corrupt input must stop normalization, not replace a published snapshot with sample floors.
+  const rawData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  if (!Array.isArray(rawData?.floors) || !rawData.floors.length) {
+    throw new Error(`[bygone] No floor data in ${filePath}`);
   }
-
-  if (!rawData) {
-    rawData = deepClone(FALLBACK_BYGONE_DATASET);
-  }
-
-  const rawFloors: any[] = Array.isArray(rawData.floors) ? rawData.floors : [];
+  const rawFloors: any[] = rawData.floors;
 
   const coreFloors: any[] = [];
   const overlayEnFloors: any[] = [];
@@ -89,21 +31,21 @@ export function normalizeBygoneDataset(legacySourceDir: string): DatasetNormaliz
       final_atk: f.final_atk,
       scaling: f.scaling,
       computed_stats: f.computed_stats,
-      primary_enemy: {
+      primary_enemy: f.primary_enemy ? {
         canonicalEnemyId: prim.canonicalEnemyId || prim.class_name || null,
         element: prim.element || 'None',
         is_boss: Boolean(prim.is_boss),
         image: prim.image || null,
         imageThumb: prim.imageThumb || null,
-      },
+      } : null,
       monsters: f.monsters || [],
     };
 
     const overlayEn = {
       floor: floorNum,
-      primary_enemy: {
+      primary_enemy: f.primary_enemy ? {
         name: prim.name_en || prim.name || '',
-      },
+      } : null,
       weakness: Array.isArray(f.weakness)
         ? f.weakness.map((w: any) => ({ element: w.element || '' }))
         : [],
@@ -111,9 +53,9 @@ export function normalizeBygoneDataset(legacySourceDir: string): DatasetNormaliz
 
     const overlayRu = {
       floor: floorNum,
-      primary_enemy: {
+      primary_enemy: f.primary_enemy ? {
         name: prim.name_ru || prim.name_en || prim.name || '',
-      },
+      } : null,
       weakness: Array.isArray(f.weakness)
         ? f.weakness.map((w: any) => ({ element: w.element_ru || w.element || '' }))
         : [],
@@ -122,18 +64,18 @@ export function normalizeBygoneDataset(legacySourceDir: string): DatasetNormaliz
     // Materialized preserve full shape per BygoneFloorRawSchema
     const matEn = {
       ...f,
-      primary_enemy: {
+      primary_enemy: f.primary_enemy ? {
         ...prim,
         name: prim.name_en || prim.name || '',
-      },
+      } : null,
     };
 
     const matRu = {
       ...f,
-      primary_enemy: {
+      primary_enemy: f.primary_enemy ? {
         ...prim,
         name: prim.name_ru || prim.name_en || prim.name || '',
-      },
+      } : null,
     };
 
     coreFloors.push(coreFloor);

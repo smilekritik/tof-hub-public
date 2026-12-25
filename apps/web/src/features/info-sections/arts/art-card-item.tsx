@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { gameAsset } from '@tof-hub/game-assets';
-import { TransparencyCheckerboard } from '@tof-hub/ui';
+import { normalizeLocale } from '@tof-hub/i18n';
+import { MediaDownloadButton, TransparencyCheckerboard } from '@tof-hub/ui';
 import type { ArtCardItemProps } from './types';
 import { cleanArtTitle, formatFileSize, getArtCategoryBadge } from './constants';
 import styles from './arts.module.css';
@@ -43,7 +44,7 @@ export const ArtCardItem: React.FC<ArtCardItemProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
       onClick(index);
     }
@@ -120,11 +121,12 @@ export const ArtCardItem: React.FC<ArtCardItemProps> = ({
         )}
 
         {resolvedDownload && (
-          <a
-            href={resolvedDownload}
-            download={artwork.originalFileName || `${artwork.id}.png`}
+          <MediaDownloadButton
+            src={resolvedDownload}
+            filename={artwork.originalFileName || `${artwork.id}.png`}
+            format="png"
+            locale={normalizeLocale(locale || (isRu ? 'ru' : 'en'))}
             className={styles.downloadLink}
-            onClick={(e) => e.stopPropagation()}
             title={`${strings.download} — ${artwork.originalFileName || artwork.id}`}
           >
             <svg
@@ -142,7 +144,7 @@ export const ArtCardItem: React.FC<ArtCardItemProps> = ({
               />
             </svg>
             <span>{strings.download}</span>
-          </a>
+          </MediaDownloadButton>
         )}
       </div>
     </article>

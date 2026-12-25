@@ -2094,11 +2094,12 @@
 }
 
 .petAssetActions {
+  flex-wrap: wrap;
   display: flex;
   gap: 0.4rem;
 }
 
-.petAssetActions a {
+.petAssetActions button {
   border: 1px solid rgba(56, 189, 248, 0.32);
   border-radius: 0.3125rem;
   padding: 0.25rem 0.45rem;
@@ -2108,7 +2109,7 @@
   text-decoration: none;
 }
 
-.petAssetActions a:hover {
+.petAssetActions button:hover {
   background: rgba(56, 189, 248, 0.12);
 }
 
@@ -2925,10 +2926,11 @@
 }
 
 .petAssetActions {
+  flex-wrap: wrap;
   gap: 0.375rem;
 }
 
-.petAssetActions a {
+.petAssetActions button {
   flex: 1;
   display: inline-flex;
   align-items: center;
@@ -2942,13 +2944,13 @@
   transition: all 0.15s ease;
 }
 
-.petAssetActions a:first-child {
+.petAssetActions button:first-of-type {
   border-color: rgba(245, 158, 11, 0.45);
   background: rgba(120, 74, 8, 0.14);
   color: #f4b41a;
 }
 
-.petAssetActions a:last-child {
+.petAssetActions button:last-of-type {
   border-color: rgba(16, 185, 129, 0.5);
   background: rgba(5, 100, 78, 0.14);
   color: #20c997;
@@ -3044,7 +3046,12 @@
     padding-inline: 0.75rem;
   }
 
-  .petAssetActions a {
+  .petAssetActions button {
     padding-inline: 0.375rem;
   }
 }
+
+/* Approved neutral modal casing. Semantic colors and geometry stay native. */
+.moduleLegacyModal{background:var(--tof-modal-surface,#101218)!important;box-shadow:0 1.5rem 4.375rem rgba(0,0,0,.7)!important}
+.moduleLegacyStarBar{background:var(--surface-inset,#090b10)}
+.moduleLegacyAbility,.moduleLegacyOwner,.moduleLegacyUniversal{background:var(--tof-modal-chrome,#14161c)}

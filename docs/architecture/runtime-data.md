@@ -24,6 +24,12 @@ equipment/reference fields and weapon element combinations. Tests compare the
 result with projecting the full Build catalog. This changes the loading cost,
 not the scoring formula.
 
+## Overview previews
+
+Overview cards reuse the installed catalog and domain helpers. They do not download unrelated catalogs or mount every section at once. The server provides compact initial selections and the browser prepares the destination preview or next slideshow item on demand. Info derives examples from the generated hub summary and entity details; Tools uses native tool input and rendering components.
+
+Datamine's preview endpoints project the installed encounter, handbook and item datasets into bounded responses for the overviews. Current FCE bosses, latest available Challenge raids, floor curves, equipment examples and item metadata are derived from the native records, not from hard-coded game versions. Item examples retain true rarity, shard and trade information. Only the compact responses and selected media are requested by the overview. The short-lived server caches distinguish the installed release manifest and hub summary; independently updated Multype source files also invalidate its projection. The client shares in-flight requests and reuses resolved preview data. Missing source data stays unavailable rather than generating a substitute. The full catalog and existing formulas remain the authoritative detail pages.
+
 ## Raid observations
 
 `handbook/raid-rankings.json` is the full archive. Offline generation validates

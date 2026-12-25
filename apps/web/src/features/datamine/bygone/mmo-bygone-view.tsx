@@ -11,6 +11,7 @@ import { EnemyLineupCard } from '../components/enemy-lineup-card';
 import { BygoneHeader } from './bygone-header';
 import { BYGONE_COPY } from './bygone-copy';
 import { formatHpG, formatRangeStatus } from './bygone-domain';
+import { bygoneFloorHref, followBygoneFloorLink, parseBygoneFloor, type BygoneLinkContext } from './bygone-navigation';
 import { MmoBygoneChart, MmoBygoneNavigator } from './mmo-bygone-chart';
 import { mmoBygoneLineup, mmoBygoneRounds, mmoBygoneWindow, type MmoBygoneRound } from './mmo-bygone-domain';
 import {MmoBygoneEnemyDetails, type MmoEnemyInspection} from './mmo-bygone-enemy-details';
@@ -18,14 +19,14 @@ import type { BygoneChartTheme, BygoneRangeState } from './bygone-types';
 import styles from './bygone.module.css';
 import mmo from './mmo-bygone.module.css';
 
-function MmoFloorRow({round, portraits, identities, icons, selected, onSelect, onInspect}: {round: MmoBygoneRound; portraits?: HandbookMmoBygoneMedia['portraits']; identities?: HandbookMmoBygoneMedia['identities']; icons?: CombatStatIcons; selected: boolean; onSelect: () => void; onInspect: (inspection: MmoEnemyInspection) => void}) {
+function MmoFloorRow({round, portraits, identities, icons, selected, href, onSelect, onInspect}: {round: MmoBygoneRound; portraits?: HandbookMmoBygoneMedia['portraits']; identities?: HandbookMmoBygoneMedia['identities']; icons?: CombatStatIcons; selected: boolean; href: string; onSelect: () => void; onInspect: (inspection: MmoEnemyInspection) => void}) {
   const {locale, t, name, num, pct} = useHandbookText();
   const compact = new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 2});
   const enemies = mmoBygoneLineup(round);
   return <article className={mmo.floorRow} data-selected={selected} data-boss={round.isBossRound} aria-label={`${t('Floor', 'Этаж')} ${round.index}`}>
-    <div className={mmo.floorSummary}><h3 className={mmo.floorTitle}><button type="button" className={mmo.floorButton} aria-pressed={selected} aria-label={`${t('Floor', 'Этаж')} ${round.index}${round.isBossRound ? ` · ${t('Boss', 'Босс')}` : ''}`} onClick={onSelect}>
+    <div className={mmo.floorSummary}><h3 className={mmo.floorTitle}><a href={href} className={mmo.floorButton} aria-current={selected ? 'location' : undefined} aria-label={`${t('Floor', 'Этаж')} ${round.index}${round.isBossRound ? ` · ${t('Boss', 'Босс')}` : ''}`} onClick={event => followBygoneFloorLink(event, onSelect)}>
       {t('Floor', 'Этаж')} {round.index}{round.isBossRound && <span className={`${styles.badge} ${styles.badgeBoss}`}>{t('Boss', 'Босс')}</span>}
-    </button></h3>
+    </a></h3>
       <dl className={mmo.floorStats}>
         {round.common?.recommendedCombatScore != null && <div><dt>{t('Recommended CS', 'Рекомендуемый CS')}</dt><dd>{num(round.common.recommendedCombatScore)}</dd></div>}
         {round.monsterLevelCurveValue != null && <div><dt tabIndex={0} title={t('Curve value at this floor. Final combat level and rounding are unconfirmed.', 'Значение кривой на этом этаже. Итоговый боевой уровень и округление не установлены.')}>{t('Level · curve', 'Уровень · кривая')}</dt><dd>{num(round.monsterLevelCurveValue)}</dd></div>}
@@ -58,7 +59,7 @@ function MmoFloorRow({round, portraits, identities, icons, selected, onSelect, o
   </article>;
 }
 
-export function MmoBygoneView({ data, portraits, identities, combatIcons, selection }: {data: HandbookMmoBygoneData | null; portraits?: HandbookMmoBygoneMedia['portraits']; identities?: HandbookMmoBygoneMedia['identities']; combatIcons?: CombatStatIcons; selection?: {season?: string; floor?: string}}) {
+export function MmoBygoneView({ data, portraits, identities, combatIcons, selection, linkContext }: {data: HandbookMmoBygoneData | null; portraits?: HandbookMmoBygoneMedia['portraits']; identities?: HandbookMmoBygoneMedia['identities']; combatIcons?: CombatStatIcons; selection?: {season?: string; floor?: string}; linkContext?: BygoneLinkContext}) {
   const {locale, t, name, num} = useHandbookText();
   const copy = BYGONE_COPY[locale];
   const [seasonId, setSeason] = useEncounterSelection('season', data?.rounds.at(-1)?.id ?? '', selection?.season);
@@ -66,11 +67,14 @@ export function MmoBygoneView({ data, portraits, identities, combatIcons, select
   const rounds = useMemo(() => mmoBygoneRounds(season, identities), [season, identities]);
   const first = rounds[0]?.index ?? 0, last = rounds.at(-1)?.index ?? first;
   const [floorId, setFloor, ready] = useEncounterSelection('floor', String(last), selection?.floor);
-  const selected = rounds.find(round => String(round.index) === floorId) ?? rounds.at(-1);
-  const [range, setRange] = useState<BygoneRangeState>(() => selection?.floor ? {...mmoBygoneWindow(rounds, Number(selection.floor) || last), preset: 'custom'} : {minFloor: first, maxFloor: last, preset: 'all'});
+  const requestedRound = rounds.find(round => round.index === parseBygoneFloor(floorId));
+  const selected = requestedRound ?? rounds.at(-1);
+  const [range, setRange] = useState<BygoneRangeState>(() => selection?.floor && requestedRound
+    ? {...mmoBygoneWindow(rounds, requestedRound.index), preset: 'custom'}
+    : {minFloor: first, maxFloor: last, preset: 'all'});
   const [filter, setFilter] = useState<'all' | 'boss'>('all');
   const [search, setSearch] = useState('');
-  const [theme, setTheme] = useState<BygoneChartTheme>('light');
+  const [theme, setTheme] = useState<BygoneChartTheme>(linkContext?.chartTheme === 'dark' ? 'dark' : 'light');
   const [inspection, setInspection] = useState<MmoEnemyInspection | null>(null);
   const closeInspection = useCallback(() => setInspection(null), []);
   const directory = useRef<HTMLDivElement>(null);
@@ -117,6 +121,7 @@ export function MmoBygoneView({ data, portraits, identities, combatIcons, select
   if (!data || !season || !selected) return <div className={styles.container}><div className={styles.layout}><BygoneHeader mode="mmo" /><EmptyState title={t('No MMO floors available', 'Этажи MMO недоступны')} /></div></div>;
   const previousRound = filteredRounds.filter(round => round.index < selected.index).at(-1);
   const nextRound = filteredRounds.find(round => round.index > selected.index);
+  const floorHref = (floor: number) => bygoneFloorHref(floor, {...linkContext, mode: 'mmo', season: season.id, chartTheme: linkContext?.chartTheme ? theme : null});
   return <div className={`${styles.container} ${mmo.root}`} data-chart-theme={theme} data-encounter-ready={ready}><div className={styles.layout}>
     <BygoneHeader mode="mmo" />
     <section className={styles.section} aria-labelledby="mmo-bygone-charts"><div className={styles.sectionInner}>
@@ -145,11 +150,15 @@ export function MmoBygoneView({ data, portraits, identities, combatIcons, select
         <div className={styles.searchWrap}><input className={styles.searchInput} type="search" value={search} aria-label={t('Find a floor or enemy', 'Найти этаж или противника')} placeholder={t('Find a floor or enemy…', 'Найти этаж или противника…')} onChange={event => {const value = event.target.value; setSearch(value); if (/^\d+$/.test(value) && filteredRounds.some(round => round.index === Number(value))) {setFloor(value); setRange({...mmoBygoneWindow(rounds, Number(value)), preset: 'custom'});}}} /></div>
       </div>
       <div className={styles.filterBar}><div className={styles.segmentedSwitch} role="group" aria-label={t('Floor filters', 'Фильтры этажей')}>{(['all', 'boss'] as const).map(value => <button key={value} type="button" className={`${styles.switchBtn} ${filter === value ? styles.isActive : ''}`} aria-pressed={filter === value} onClick={() => chooseFilter(value)}>{value === 'all' ? copy.filterAll : t('Boss floors', 'Этажи с боссом')}</button>)}</div>
-        <div className={styles.actionGroup}><button type="button" className={`${styles.button} ${styles.buttonSubtle}`} disabled={!previousRound} aria-label={t('Previous floor', 'Предыдущий этаж')} onClick={() => {if (previousRound) chooseFloor(previousRound.index);}}>←</button><span className={mmo.status}>{t('Floor', 'Этаж')} {selected.index}</span><button type="button" className={`${styles.button} ${styles.buttonSubtle}`} disabled={!nextRound} aria-label={t('Next floor', 'Следующий этаж')} onClick={() => {if (nextRound) chooseFloor(nextRound.index);}}>→</button></div>
+        <div className={styles.actionGroup}>
+          {previousRound ? <a href={floorHref(previousRound.index)} className={`${styles.button} ${styles.buttonSubtle} ${mmo.floorNavLink}`} aria-label={t('Previous floor', 'Предыдущий этаж')} onClick={event => followBygoneFloorLink(event, () => chooseFloor(previousRound.index))}>←</a> : <button type="button" className={`${styles.button} ${styles.buttonSubtle}`} disabled aria-label={t('Previous floor', 'Предыдущий этаж')}>←</button>}
+          <span className={mmo.status}>{t('Floor', 'Этаж')} {selected.index}</span>
+          {nextRound ? <a href={floorHref(nextRound.index)} className={`${styles.button} ${styles.buttonSubtle} ${mmo.floorNavLink}`} aria-label={t('Next floor', 'Следующий этаж')} onClick={event => followBygoneFloorLink(event, () => chooseFloor(nextRound.index))}>→</a> : <button type="button" className={`${styles.button} ${styles.buttonSubtle}`} disabled aria-label={t('Next floor', 'Следующий этаж')}>→</button>}
+        </div>
       </div>
       <div ref={directory} className={`${styles.tableWrap} ${mmo.rows}`} role="region" aria-label={t('Floor lineups', 'Состав этажей')} tabIndex={0}>
       <div className={mmo.tableHeader} aria-hidden="true"><span>{t('Floor', 'Этаж')}</span><span>{t('Enemy lineup', 'Состав противников')}</span></div><div className={styles.floorRowList}>
-        {visible.map(round => <MmoFloorRow key={round.index} round={round} portraits={portraits} identities={identities} icons={combatIcons} selected={selected.index === round.index} onSelect={() => chooseFloor(round.index)} onInspect={setInspection} />)}
+        {visible.map(round => <MmoFloorRow key={round.index} round={round} portraits={portraits} identities={identities} icons={combatIcons} selected={selected.index === round.index} href={floorHref(round.index)} onSelect={() => chooseFloor(round.index)} onInspect={setInspection} />)}
         {!visible.length && <p className={mmo.empty}>{t('No matching floors.', 'Этажи не найдены.')}</p>}
       </div></div>
     </div></section>

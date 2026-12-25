@@ -37,6 +37,7 @@ export type PreviewManifest = {
   images: Record<string, string>;
   entities: PreviewEntity[];
   datasets?: Record<string, string>;
+  defaultSeasons?: {oow?: Partial<Record<'standard'|'mmo',string>>; bygoneMmo?: string};
 };
 
 export function routeCopy(path: string): readonly [string, string] | undefined {

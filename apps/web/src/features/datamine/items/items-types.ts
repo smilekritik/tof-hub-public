@@ -1,4 +1,4 @@
-import type { DatamineItemsDataset, ItemTradeData, ItemTradeReference } from '@tof-hub/contracts';
+import type { DatamineItemsDataset, ItemTradeData, ItemTradeReference, TradeSection } from '@tof-hub/contracts';
 import type { Rarity } from '@tof-hub/game-domain';
 
 export type ItemsMode = 'gacha' | 'mmo';
@@ -49,8 +49,28 @@ export interface ItemsFilterState {
   pageSize: number;
 }
 
+export interface ItemsSelection {
+  id: string;
+  data: DatamineItemsDataset;
+  total: number;
+  hasRenamed: boolean;
+  tradeCategories: TradeSection[];
+}
+
+/** Legacy links used both item and q with the same value. A different q remains a text search. */
+export function resolveItemsQuery(item?: string | null, q?: string | null) {
+  const search = q || item || '';
+  return {search, selectedId: item && (!q || q === item) ? item : null};
+}
+
+export function itemHref(id: string, mode: ItemsMode): string {
+  return `/datamine/items/?${new URLSearchParams({mode, item: id})}`;
+}
+
 export interface ItemsViewProps {
   initialData?: DatamineItemsDataset | null;
+  initialSelectedId?: string | null;
+  initialSelection?: ItemsSelection | null;
   tradeRules?: ItemTradeReference | null;
   initialLocale?: string;
   initialMode?: ItemsMode | null;

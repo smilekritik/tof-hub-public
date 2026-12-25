@@ -59,7 +59,7 @@ export function exportBygoneCsv(
       f.hp_buff_stacks,
       powercreep ? powercreep.percent.toFixed(6) : '',
       f.atk_buff_stacks,
-      f.monster_level || 70,
+      f.monster_level ?? '',
       `"${weaknesses}"`,
       f.is_boss_floor ? 1 : 0,
       f.is_duplicate ? 1 : 0,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BASELINE_BYGONE_FLOORS, mergeBygoneData } from './bygone-data';
+import { mergeBygoneData } from './bygone-data';
 import {
   formatHpG,
   formatPowercreep,
@@ -13,53 +13,6 @@ import {
 import { BYGONE_COPY } from './bygone-copy';
 
 describe('Bygone Phantasm Feature Module', () => {
-  describe('Baseline Catalog Integrity', () => {
-    it('contains exactly 600 floors', () => {
-      expect(BASELINE_BYGONE_FLOORS.length).toBe(600);
-    });
-
-    it('has 584 unique floors and 16 duplicate floors', () => {
-      const nonDups = BASELINE_BYGONE_FLOORS.filter((f) => !f.is_duplicate);
-      const dups = BASELINE_BYGONE_FLOORS.filter((f) => f.is_duplicate);
-      expect(nonDups.length).toBe(584);
-      expect(dups.length).toBe(16);
-    });
-
-    it('verifies floor 1 initial values', () => {
-      const f1 = BASELINE_BYGONE_FLOORS[0];
-      expect(f1.floor).toBe(1);
-      expect(f1.is_boss_floor).toBe(false);
-      expect(f1.is_duplicate).toBe(false);
-      expect(f1.hp_buff_stacks).toBe(13);
-      expect(f1.displayed_difficulty).toBe(113);
-      expect(f1.primary_enemy?.canonicalEnemyId).toBe('elite_ldz_dljqr');
-    });
-
-    it('verifies floor 5 boss encounter', () => {
-      const f5 = BASELINE_BYGONE_FLOORS[4];
-      expect(f5.floor).toBe(5);
-      expect(f5.is_boss_floor).toBe(true);
-      expect(f5.primary_enemy?.name_en).toBe('Minotaur');
-      expect(f5.primary_enemy?.name_ru).toBe('Минотавр');
-    });
-
-    it('verifies floor 584 terminal curve values', () => {
-      const f584 = BASELINE_BYGONE_FLOORS[583];
-      expect(f584.floor).toBe(584);
-      expect(f584.is_duplicate).toBe(false);
-      expect(f584.hp_buff_stacks).toBe(100974450);
-      expect(f584.atk_buff_stacks).toBe(33339);
-    });
-
-    it('verifies floor 600 repeat state', () => {
-      const f600 = BASELINE_BYGONE_FLOORS[599];
-      expect(f600.floor).toBe(600);
-      expect(f600.is_duplicate).toBe(true);
-      expect(f600.duplicated_from_floor).toBe(584);
-      expect(f600.hp_buff_stacks).toBe(100974450);
-    });
-  });
-
   describe('Domain & Mathematical Calculations', () => {
     it('formats HP in G, K, and raw counts', () => {
       expect(formatHpG(100974450)).toBe('100.9G');
@@ -85,9 +38,11 @@ describe('Bygone Phantasm Feature Module', () => {
     });
 
     it('computes floor-to-floor powercreep correctly', () => {
-      const f1 = BASELINE_BYGONE_FLOORS[0]; // hp = 13
-      const f2 = BASELINE_BYGONE_FLOORS[1]; // hp = 15
-      const pc = getFloorPowercreep(BASELINE_BYGONE_FLOORS, f2);
+      const floors = [
+        { floor: 1, hp_buff_stacks: 13, is_duplicate: false },
+        { floor: 2, hp_buff_stacks: 15, is_duplicate: false },
+      ];
+      const pc = getFloorPowercreep(floors, floors[1]);
       expect(pc).not.toBeNull();
       expect(pc?.previousFloor).toBe(1);
       // ((15 - 13) / 13) * 100 = 15.3846%
@@ -107,8 +62,8 @@ describe('Bygone Phantasm Feature Module', () => {
       expect(getEnemyDisplayName(null, false)).toBe('Unknown Monster');
     });
 
-    it('omits scaling-template enemy names after floor 500', () => {
-      expect(getMissingBygoneEnemyName(500, false)).toBe('Scaling Template: BigSecret_Boss');
+    it('does not mistake an unknown enemy for a scaling template', () => {
+      expect(getMissingBygoneEnemyName(500, false)).toBe('Enemy lineup unconfirmed');
       expect(getMissingBygoneEnemyName(501, false)).toBe('');
       expect(getMissingBygoneEnemyName(501, true)).toBe('');
     });
@@ -144,33 +99,33 @@ describe('Bygone Phantasm Feature Module', () => {
     });
   });
 
-  describe('Merge Strategy', () => {
-    it('returns baseline when server data is null or empty', () => {
-      expect(mergeBygoneData(null)).toEqual(BASELINE_BYGONE_FLOORS);
-      expect(mergeBygoneData(undefined)).toEqual(BASELINE_BYGONE_FLOORS);
-      expect(mergeBygoneData({ totalFloors: 0, floors: [] })).toEqual(BASELINE_BYGONE_FLOORS);
+  describe('Snapshot provenance', () => {
+    const row = { floor: 5, is_boss_floor: true, hp_buff_stacks: 99 };
+
+    it('never substitutes archive floors for an empty, missing or ungraphable snapshot', () => {
+      for (const dataset of [null, undefined, { totalFloors: 0, floors: [] },
+        { totalFloors: 1, floors: [{ floor: 1, is_boss_floor: false }] }]) {
+        expect(mergeBygoneData(dataset)).toEqual([]);
+      }
     });
 
-    it('merges live overrides over baseline', () => {
-      const liveData = {
-        totalFloors: 1,
-        floors: [
-          {
-            floor: 1,
-            is_boss_floor: false,
-            monster_level: 25,
-            hp_buff_stacks: 99,
-            displayed_difficulty: 199,
-          },
-        ],
-      };
-      const merged = mergeBygoneData(liveData as any);
-      expect(merged[0].floor).toBe(1);
-      expect(merged[0].hp_buff_stacks).toBe(99);
-      expect(merged[0].displayed_difficulty).toBe(199);
-      expect(merged[0].monster_level).toBe(25);
-      // Preserves primary enemy from baseline
-      expect(merged[0].primary_enemy?.canonicalEnemyId).toBe('elite_ldz_dljqr');
+    it('retains an explicitly historical reference but never imports archive stats or weaknesses', () => {
+      const [f] = mergeBygoneData({ totalFloors: 1, floors: [{ ...row, primary_enemy: { name: '' }, weakness: [] }] });
+      expect(f).toMatchObject({ floor: 5, hp_buff_stacks: 99, displayed_difficulty: 199, monster_level: null,
+        atk_buff_stacks: null, final_hp: null, weakness: [], enemySource: 'historical',
+        primary_enemy: { name_en: 'Minotaur' } });
+    });
+
+    it('does not fill a current enemy with old identity or art or resurrect an old repeat', () => {
+      const floors = mergeBygoneData({ totalFloors: 3, floors: [
+        { ...row, primary_enemy: { canonicalEnemyId: 'current' }, monster_level: 0 },
+        { ...row, floor: 585, is_duplicate: false, duplicated_from_floor: null, primary_enemy: null },
+        { ...row, floor: 588, is_duplicate: true, duplicated_from_floor: 587 },
+      ] });
+      expect(floors[0]).toMatchObject({ enemySource: 'snapshot', monster_level: 0,
+        primary_enemy: { canonicalEnemyId: 'current', name_en: '', image: null } });
+      expect(floors[1]).toMatchObject({ primary_enemy: null, enemySource: null, duplicated_from_floor: null });
+      expect(floors[2].duplicated_from_floor).toBe(587);
     });
   });
 });

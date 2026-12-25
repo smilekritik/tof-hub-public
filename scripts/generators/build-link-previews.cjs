@@ -23,6 +23,7 @@ function plain(value, max = 180) {
   return text.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[ ,;:]+$/, '') + '…';
 }
 const entities = new Map();
+const defaultSeasons = {oow:{}};
 function add(section, param, row, extra = {}, options = {}) {
   const id = String(options.id ?? row.id ?? row.slug ?? '');
   if (!id) return;
@@ -65,19 +66,40 @@ for (const mode of ['standard', 'mmo']) for (const r of list(cards?.[mode])) {
     image:r.preview || r.art, aliases:[r.slug?.replace(/^s\d+-/, '')]});
 }
 const oowDir = path.join(root, 'en/oow/seasons');
+const oowSummary = read('en/oow');
+const seasonIds = {standard:[],mmo:[]};
 if (fs.existsSync(oowDir)) for (const file of fs.readdirSync(oowDir).filter(f => /^(?:mmo_)?s\d+\.json$/.test(f)).sort()) {
   const d = read(`en/oow/seasons/${file.replace(/\.json$/, '')}`);
   const mode = file.startsWith('mmo_') ? 'mmo' : 'standard';
   const season = String(d.season ?? Number(file.match(/s(\d+)/)[1]));
+  seasonIds[mode].push(season);
   const info = `${mode === 'mmo' ? 'MMO' : 'Standard'} · Season ${season}`;
   add('Origin of War', 's', {id:season, name:`Origin of War · Season ${season}`}, {mode}, {route:'/datamine/oow/', description:`${info} · ${d.floorCount ?? d.floors?.length ?? ''} floors. Enemies, buffs and difficulty scaling.`, image:d.bossImage || d.strongestEnemy?.image});
   for (const floor of list(d.floors)) {
     const names = [...new Set(list(floor.enemies).map(enemy => enemy.nameEn).filter(Boolean))];
     add('Origin of War', 'floor', {id:floor.floor, name:`Origin of War · Floor ${floor.floor}`}, {mode,s:season}, {route:'/datamine/oow/', description:`${info}. ${names.join(', ') || 'Enemies and floor buffs'}.`, image:floor.enemies?.[0]?.image});
-    for (const enemy of list(floor.enemies)) add('Origin of War', 'mob', {id:enemy.key, name:enemy.nameEn}, {mode,s:season,floor:String(floor.floor)}, {route:'/datamine/oow/', description:`${info} · Floor ${floor.floor}${enemy.level ? ` · Level ${enemy.level}` : ''}. Enemy details and attributes.`, image:enemy.detailImageFull || enemy.image});
+    for (const enemy of list(floor.enemies)) add('Origin of War', 'mob', {id:enemy.key, name:enemy.nameEn}, {mode,s:season,floor:String(floor.floor)}, {route:'/datamine/oow/', description:`${info} · Floor ${floor.floor}${enemy.level ? ` · Level ${enemy.level}` : ''}. Enemy details and attributes.`, image:enemy.detailImageFull || enemy.image, aliases:[enemy.codeName,enemy.bossId]});
   }
 }
-for (const floor of list(read('en/bygone')?.floors)) add('Bygone Phantasm', 'floor', {id:floor.floor, name:`Bygone Phantasm · Floor ${floor.floor}`}, {}, {route:'/datamine/bygone/', description:floor.primary_enemy?.name_en ? `${floor.primary_enemy.name_en}. Enemy attributes and floor scaling.` : 'Enemy attributes and floor scaling.', image:floor.primary_enemy?.image});
+for (const mode of ['standard','mmo']) {
+  const current=String((mode==='mmo'?oowSummary?.mmoCurrentSeason:oowSummary?.currentSeason)?.season ?? '');
+  const seasons=seasonIds[mode];
+  if(seasons.length)defaultSeasons.oow[mode]=seasons.includes(current)?current:seasons.reduce((a,b)=>Number(a)>Number(b)?a:b);
+}
+for (const floor of list(read('en/bygone')?.floors)) if (floor.is_duplicate !== true && Number.isSafeInteger(floor.floor) && floor.floor>0) add('Bygone Phantasm', 'floor', {id:floor.floor, name:`Bygone Phantasm · Floor ${floor.floor}`}, {}, {route:'/datamine/bygone/', description:floor.primary_enemy?.name_en ? `${floor.primary_enemy.name_en}. Enemy attributes and floor scaling.` : 'Enemy attributes and floor scaling.', image:floor.primary_enemy?.image});
+const mmoSeasons=list(read('handbook/mmo-bygone')?.rounds)
+  .filter(season=>typeof season.id==='string'&&season.id&&list(season.rounds).some(row=>Number.isSafeInteger(row.index)&&row.index>0));
+const latestMmo=mmoSeasons.at(-1);
+if(latestMmo){
+  defaultSeasons.bygoneMmo=latestMmo.id;
+  for(const season of mmoSeasons)for(const row of list(season.rounds)){
+    if(!Number.isSafeInteger(row.index)||row.index<=0)continue;
+    // The existing mode-only URL aliases the latest season; older seasons have explicit identity.
+    const identity=season.id===latestMmo.id?{mode:'mmo'}:{mode:'mmo',season:season.id};
+    add('Bygone Phantasm','floor',{id:row.index,name:'Bygone Phantasm · Floor '+row.index},identity,
+      {route:'/datamine/bygone/',description:'Enemy attributes and floor scaling.'});
+  }
+}
 const hub = read('main-hub');
 const images = {'/':hub?.art?.info, '/info/':hub?.art?.info, '/datamine/':hub?.art?.datamine, '/tools/':hub?.art?.tools};
 fs.mkdirSync(root, {recursive:true});
@@ -94,6 +116,6 @@ for (const [pathname, entries] of groups) {
   datasets[pathname] = dataset;
   fs.writeFileSync(path.join(root, `${dataset}.json`), JSON.stringify({schemaVersion:1, entities:entries}) + '\n');
 }
-fs.writeFileSync(path.join(root, 'link-previews.json'), JSON.stringify({schemaVersion:1, images, datasets, entities:[]}) + '\n');
+fs.writeFileSync(path.join(root, 'link-previews.json'), JSON.stringify({schemaVersion:1, images, datasets, entities:[], defaultSeasons}) + '\n');
 fs.writeFileSync(path.join(root, 'link-preview-paths.json'), JSON.stringify({schemaVersion:1, paths:all.map(entity => entity.path)}) + '\n');
 console.log(`Link previews: ${all.length} English entity links in ${groups.size} route datasets`);

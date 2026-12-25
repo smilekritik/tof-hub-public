@@ -3,16 +3,44 @@ import fs from 'node:fs';
 
 test('OoW enemy cards open their detailed stats from the keyboard', async ({page}) => {
   await page.goto('/datamine/oow/?s=23&floor=22');
-  const card = page.locator('#oow-floor-23-22 [data-enemy-kind][role="button"]').first();
+  const card = page.locator('#oow-floor-23-22 a[data-enemy-kind][href*="mob="]').first();
   await expect(card).toBeVisible({timeout: 45000});
   await card.screenshot({path: 'ignore/documentation-media/generated/oow-shared-enemy-card.png', animations: 'disabled'});
   await card.focus();
   await card.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog').locator(':scope > div').first()).toHaveCSS('background-color', 'rgb(16, 18, 24)');
   await expect(page.getByRole('dialog').locator('img.resistance-icon')).toHaveCount(5);
   await page.screenshot({path: 'ignore/documentation-media/generated/oow-shared-enemy-dialog.png', animations: 'disabled'});
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('OoW boss dialog stays below the responsive header in short viewports', async ({page, context, baseURL}) => {
+  await context.addCookies([{name: 'tof_locale', value: 'en', url: baseURL!}]);
+  await page.setViewportSize({width: 1920, height: 900});
+  await page.goto('/datamine/oow/?s=24&floor=18&mob=s24_f18_w1_3');
+  const dialog = page.getByRole('dialog', {name: 'Franken'});
+  const card = dialog.locator(':scope > div').first();
+  const close = dialog.getByRole('button', {name: 'Close', exact: true});
+  await expect(dialog).toBeVisible({timeout: 45000});
+  for (const viewport of [{width: 1920, height: 900}, {width: 1366, height: 560}, {width: 1000, height: 400}, {width: 390, height: 600}]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(() => card.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      const headerBottom = document.querySelector('[data-site-header]')!.getBoundingClientRect().bottom;
+      return rect.top >= headerBottom + 8 && rect.bottom <= innerHeight - 8;
+    })).toBe(true);
+    await expect(close).toBeInViewport();
+    if (viewport.height <= 600) {
+      expect(await card.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+      await card.evaluate(element => {element.scrollTop = element.scrollHeight;});
+      await expect.poll(() => card.evaluate(element => Math.abs(element.scrollHeight - element.clientHeight - element.scrollTop))).toBeLessThanOrEqual(1);
+      await card.evaluate(element => {element.scrollTop = 0;});
+    }
+  }
+  await close.click();
+  await expect(dialog).toHaveCount(0);
 });
 
 for (const locale of ['en', 'ru'] as const) for (const hasOriginal of [false, true]) {
@@ -111,11 +139,13 @@ test("matrix ranks, shared preview, Escape and restored dialog", async ({ page }
   await page.locator('[id^="matrix-card-"]').first().click();
   const detail = page.getByRole("dialog");
   await expect(detail).toBeVisible();
+  await expect(detail.locator('[data-tof-modal-surface]')).toHaveCSS('background-color', 'rgb(16, 18, 24)');
   const rank = page.getByRole("tab", { name: "★0", exact: true });
   await rank.click();
   await expect(rank).toHaveAttribute("aria-selected", "true");
   await detail.getByRole("button", { name: /Click to zoom and download/ }).click();
   await expect(page.locator(".sim-lightbox")).toBeVisible();
+  await expect(page.locator('.sim-lightbox__dialog')).toHaveCSS('background-color', 'rgb(16, 18, 24)');
   await expect(page.getByRole("button", { name: "Download PNG", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".sim-lightbox")).toHaveCount(0);

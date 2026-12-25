@@ -32,3 +32,27 @@ Each enemy keeps its `classPath`, the name and image provenance and the files it
 
 - `BigSecretSeasonRoundDataTable_Overseas.json` lists rounds (`RoundIndex`, `SubSceneType`, `SubLevelIDs`, `IsBossRound`, `IsSaveRound`) but does not say which of several eligible pools the server picks. A floor is assigned a lineup only when exactly one pool is eligible; otherwise its candidates remain available in `monsterPools`.
 - Scaling beyond floor 500 follows the template curve, which does not imply a verified lineup.
+
+## What is current on the Gacha chart
+
+In the 6.6.2 Korea Dev 2 export (2026-12-23), the HP curve in
+`Hotta/Content/ResourcesOverSea/CoreBlueprints/DataTable/Dungeon/BigSecretBuffCount_Overseas.json`
+(`Rows.HpBuffCount.Keys[].Time/Value`, floor / stack count) has its last distinct
+point at floor 587: 127,198,680 HP stacks. Floors 588–600 repeat 587. The
+`MonsterLevel` curve in that table supplies levels; absent level data stays
+unknown in the UI and blank in CSV. Stacks are not an individual enemy's HP.
+
+The same export lists 89 encounter pools but establishes no per-floor primary
+enemy. For floors 1–500 the chart retains names from the older pool-assignment
+algorithm as **historical estimates**, not observations. They can supply a
+reference label only; they cannot fill stats, weaknesses, or a partially known
+enemy. Missing snapshot data does not produce an archived chart. MMO uses a
+separate dataset and is unaffected.
+
+The legacy JSON fields `final_hp` and `final_atk` are not verified per-enemy
+combat stats. In the 6.6.2 dataset all 500 floors up to floor 500 lack a
+confirmed primary enemy and use the processor's placeholder bases 180/2
+(400 regular floors) or 710/7 (100 boss floors). Above floor 500 these fields
+are calculations from the extracted `BigSecret_Boss` scaling template, not
+a specific enemy. The visible chart and CSV use raw buff-stack curves, not
+these legacy estimates. Retain the distinction when consuming the JSON.

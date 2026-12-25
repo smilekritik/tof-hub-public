@@ -1,0 +1,18 @@
+{
+  "live": {
+    "live-global": "Global Live",
+    "cn-live": "China Live"
+  },
+  "playtest": {
+    "global": "Global Pioneer",
+    "cn": "China CBT"
+  },
+  "dev1": {
+    "korea1": "Korea Dev 1",
+    "taiwan1": "Taiwan Test 1"
+  },
+  "dev2": {
+    "korea2": "Korea Dev 2",
+    "taiwan2": "Taiwan Test 2"
+  }
+}

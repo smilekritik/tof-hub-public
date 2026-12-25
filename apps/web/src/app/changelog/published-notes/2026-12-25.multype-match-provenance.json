@@ -1,0 +1,9 @@
+{
+  "section": "Multype",
+  "tag": "FIX",
+  "href": "/datamine/multype/",
+  "text": {
+    "en": "When a buff filename matches several reference IDs equally well, the table now shows the alternatives instead of picking one by name. The JSON export includes those IDs and their match scores.",
+    "ru": "Если имени buff-файла одинаково подходят несколько ID, таблица показывает варианты вместо выбора первого по алфавиту. В JSON-экспорте доступны их ID и оценки совпадения."
+  }
+}

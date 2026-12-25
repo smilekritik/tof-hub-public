@@ -13,7 +13,7 @@ import { normalizeRaidSelection, selectedRaidSeason } from './raid-selection';
 import styles from '../components/encounter.module.css';
 import { exportCardPng } from '../fce/fce-export';
 import { BossDefenses, BossStatsToggle, useBossStatsVisible, type BossDefensesData } from '../components/boss-defenses';
-import { challengeDefenses } from './boss-stats';
+import { challengeDefenses, challengeRaidVariant } from './boss-stats';
 import { DEFAULT_RAID_NAME_COLOR, RAID_NAME_COLORS } from './raid-name-colors';
 import raidStyles from './raids.module.css';
 import {EncounterChoices} from '../components/encounter-choices';
@@ -105,7 +105,7 @@ function fitRaidCard(card: HTMLElement) {
   }
 }
 
-function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, tactics, art, artTitle, background, fileName, nameColor, windows, rewards, defenses, critIcon, hpIcon }: {
+export function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, tactics, art, artTitle, background, fileName, nameColor, windows, rewards, defenses, critIcon, hpIcon }: {
   eyebrow: string;
   title: string;
   bosses: string[];
@@ -513,7 +513,7 @@ function OriginalRaidsContent({ data, selection, header, ready, critIcon, hpIcon
   const [raidId, selectionReady] = useRaidSelection(rankingData?.seasons, firstRaid?.id ?? '', selection);
   const raid = data?.raids.find(entry => entry.id === raidId) ?? firstRaid;
   // The Original page shows only Challenge (the paired `_D_II` row); Heroic stays out of the UI by request.
-  const challenge = (entry: typeof raid) => entry?.variants.find(value => value.id.endsWith('_D_II')) ?? entry?.variants[1] ?? entry?.variants[0];
+  const challenge = challengeRaidVariant;
   const variant = challenge(raid);
   const stat = (value: number | null | undefined) => value == null ? '—' : num(value);
   const bossNames = new Map((raid?.bosses ?? []).map(boss => [boss.id, name(boss.name, boss.id)]));

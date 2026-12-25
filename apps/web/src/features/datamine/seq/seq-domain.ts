@@ -132,10 +132,10 @@ export function formatCritResist(value: number | null | undefined): string {
 /**
  * Filters sequential rows according to stage view selection (All vs 16+).
  */
-export function getVisibleSequentialRows(
-  rows: SeqStageItem[],
+export function getVisibleSequentialRows<T extends Pick<SeqStageItem,'stage'>>(
+  rows: T[],
   stageView: SeqStageView = '16plus'
-): SeqStageItem[] {
+): T[] {
   if (!Array.isArray(rows)) return [];
   if (stageView === '16plus') {
     return rows.filter((entry) => entry.stage >= 16);

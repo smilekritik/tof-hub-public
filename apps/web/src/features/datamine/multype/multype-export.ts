@@ -28,6 +28,7 @@ export function exportMultypeJson(
           primaryKey: val.primaryValueKey,
           allKeys: val.allValueKeys,
           hasRename: val.hasRename,
+          ...(mode === 'ai-guess' && val.tiedCandidates.length ? { tiedCandidates: val.tiedCandidates } : {}),
         })),
       })),
     })),

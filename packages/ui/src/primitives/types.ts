@@ -198,6 +198,7 @@ export interface LightboxAnimation {
 
 export interface LightboxImage {
   src: string;
+  preview?: { src: string; width?: number; height?: number };
   webpSrc?: string;
   animation?: LightboxAnimation;
   alt?: string;

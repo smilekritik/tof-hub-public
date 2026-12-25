@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { SUPPORTED_LOCALES } from '@tof-hub/i18n';
 import {
   BASELINE_MULTYPE_MAPPING,
   BASELINE_MULTYPE_RENAMES,
@@ -21,6 +22,21 @@ import {
 import { MULTYPE_COPY, CATEGORY_LABELS_RU } from './multype-copy';
 
 describe('Multype Datamine Feature', () => {
+  it('localizes suggested-name match information for each supported culture', () => {
+    const matchLabels = ['aiGuess', 'tiedMatches', 'knowledgeLabel', 'matchScore', 'aiMatchExact', 'aiMatchStrong', 'aiMatchPartial'] as const;
+    for (const locale of SUPPORTED_LOCALES) {
+      for (const key of matchLabels) {
+        expect(MULTYPE_COPY[locale][key], `${locale} ${key}`).not.toBe('');
+        if (locale !== 'en') expect(MULTYPE_COPY[locale][key], `${locale} ${key}`).not.toBe(MULTYPE_COPY.en[key]);
+      }
+    }
+    for (const locale of ['zh-Hans', 'zh-Hans-SG'] as const) {
+      for (const key of matchLabels) {
+        expect(MULTYPE_COPY[locale][key]).toBe(MULTYPE_COPY['zh-CN'][key]);
+      }
+    }
+  });
+
   describe('Baseline Catalog Integrity', () => {
     it('contains all 16 canonical categories in baseline mapping', () => {
       const categories = Object.keys(BASELINE_MULTYPE_MAPPING);
@@ -199,6 +215,7 @@ describe('Multype Datamine Feature', () => {
             sourceKey: 'GE_ArtifactSSR005_BeAtkUp.json',
             candidates: [{
               label: 'Spacetime Rift',
+              entityType: 'relics', entityId: 'ArtifactSSR005',
               confidence: 0.98,
               evidence: ['filename identity “artifactssr005”'],
             }],
@@ -209,11 +226,10 @@ describe('Multype Datamine Feature', () => {
       const item = vm.groups[0].subColumns[0].values[0];
       expect(item.displayLabel).toBe('Spacetime Rift');
       expect(item.originalLabel).toBe('GE_ArtifactSSR005_BeAtkUp');
-      expect(item.aiGuessConfidence).toBe(0.98);
-      expect(item.tooltipLines).toContain('98% · exact ID match');
+      expect(item.aiGuessConfidence).toBeNull();
+      expect(item.tooltipLines).toContain('Name from the site dictionary');
       expect(item.tooltipLines).toContain('Source buff files');
-      expect(MULTYPE_COPY.en.aiMatchExact).toBe('exact ID match');
-      expect(MULTYPE_COPY.ru.aiMatchExact).toBe('точное совпадение ID');
+
       expect(MULTYPE_COPY.en.aiSourceFiles).toBe('Source buff files');
       expect(MULTYPE_COPY.ru.aiSourceFiles).toBe('Исходные buff-файлы');
       expect(MULTYPE_COPY.en.manualRename).toBe('Manual rename');
@@ -222,6 +238,36 @@ describe('Multype Datamine Feature', () => {
       expect(MULTYPE_COPY.ru.generalCategory).toBe('Общее / без категории');
       expect(MULTYPE_COPY.en.aiMatrixSet).toBe('Set');
       expect(MULTYPE_COPY.ru.aiMatrixSet).toBe('Комплект');
+    });
+
+    it('does not resolve an equal-scoring filename match by candidate order or shared label', () => {
+      const file = 'Buff_example.json';
+      const candidate = { label: 'Shared name', entityId: 'buff_1', entityType: 'buffs', confidence: 0.98, evidence: [] };
+      const other = { ...candidate, entityId: 'buff_2' };
+      for (const order of [[candidate, other], [other, candidate]]) {
+        const run = (renames: Record<string, string>, search = '') => buildMultypeViewModel(
+          { NoModule: { Mult: [file] } }, { valueRenames: renames },
+          { mode: 'ai-guess', search, mainFilter: 'all', subFilter: 'all', renameFilter: 'all', elementFilter: 'all', palette: 'dark', scale: 1 },
+          'en', { [file]: { sourceKey: file, candidates: order } }
+        ).groups[0].subColumns[0].values[0];
+        const value = run({}, 'buff_2');
+        expect(value.displayLabel).toBe('Buff_example');
+        expect(value.tiedCandidates.map(c => c.entityId).sort()).toEqual(['buff_1', 'buff_2']);
+        expect(value.tiedCandidates.every(c => c.score === 0.98)).toBe(true);
+        expect(value.aiGuessConfidence).toBeNull();
+        expect(run({ [file]: 'Owner name' }).displayLabel).toBe('Owner name');
+      }
+    });
+
+    it('distinguishes a unique filename match from a file without a suggestion', () => {
+      const candidate = { label: 'Candidate', entityId: 'buff_1', entityType: 'buffs', confidence: 0.84, evidence: ['reference buffs.json'] };
+      const guesses = { 'A.json': { sourceKey: 'A.json', candidates: [candidate, { ...candidate, entityId: 'buff_2', confidence: 0.8 }] } };
+      const state = { mode: 'ai-guess' as const, search: '', mainFilter: 'all', subFilter: 'all', renameFilter: 'all' as const, elementFilter: 'all' as const, palette: 'dark' as const, scale: 1 };
+      const mapping = { NoModule: { Sub: ['A.json', 'B.json'] } };
+      const run = (renameFilter: 'all' | 'unrenamed') => buildMultypeViewModel(mapping, {}, { ...state, renameFilter }, 'en', guesses).groups[0].subColumns[0].values;
+      expect(run('all')).toHaveLength(1);
+      expect(run('all')[0]).toMatchObject({ displayLabel: 'Candidate', aiGuessConfidence: 0.84, aiGuessEvidence: ['reference buffs.json'], tiedCandidates: [] });
+      expect(run('unrenamed').map(v => v.displayLabel)).toEqual(['B']);
     });
 
     it('enriches matrix set names into character 2p/4p and retains suit name for tooltip', () => {
@@ -376,6 +422,7 @@ describe('Multype Datamine Feature', () => {
             sourceKey: 'GE_ArtifactSSR005_BeAtkUp.json',
             candidates: [{
               label: 'Spacetime Rift',
+              entityType: 'relics', entityId: 'ArtifactSSR005',
               confidence: 0.98,
               evidence: ['filename identity'],
             }],

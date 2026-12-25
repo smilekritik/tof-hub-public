@@ -1,3 +1,4 @@
+import {readCanonicalSitemaps} from './sitemap-index';
 import fs from 'node:fs';
 import path from 'node:path';
 import {test,expect} from '@playwright/test';
@@ -61,7 +62,7 @@ test('search policy indexes tools and entities while keeping saved builds uninde
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toContain('Disallow: /tools/build/mockup/');expect(robots).toContain('Disallow: /api/');
   expect(robots.split(/\r?\n/)).not.toContain('Disallow: /tools/build/');expect(robots).not.toContain('Disallow: /tools/wish/');
-  const xml = await (await request.get('/sitemap.xml')).text();
+  const xml = await readCanonicalSitemaps(request);
   expect(xml).toContain('/tools/build/</loc>');expect(xml).toContain('/tools/optimizer/</loc>');
   expect(xml).toContain('/info/simulacra/?server=');
   expect(xml).not.toContain('/tools/build/profiles/');expect(xml).not.toContain('/tools/queue/');

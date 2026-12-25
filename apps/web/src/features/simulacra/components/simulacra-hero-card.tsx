@@ -23,6 +23,7 @@ interface SimulacraHeroCardProps {
   strings: SimulacraStrings;
   onOpenLightbox: (src: string, caption?: string, webpSrc?: string) => void;
   weaponLevel: number;
+  presentation?: 'preview';
 }
 
 function getElemIconSuffix(norm: string): string {
@@ -81,6 +82,7 @@ export const SimulacraHeroCard: React.FC<SimulacraHeroCardProps> = ({
   strings,
   onOpenLightbox,
   weaponLevel,
+  presentation,
 }) => {
   const artWrapRef = useRef<HTMLDivElement | null>(null);
   const artImgRef = useRef<HTMLImageElement | null>(null);
@@ -329,7 +331,7 @@ export const SimulacraHeroCard: React.FC<SimulacraHeroCardProps> = ({
 
   return (
     <div
-      className={`sim-header-card ${styles.simCharHero} ${isMmo ? styles.simCharHeroMmo : ""}`}
+      className={`sim-header-card ${styles.simCharHero} ${isMmo ? styles.simCharHeroMmo : ""} ${presentation === 'preview' ? styles.simHeroPreview : ''}`}
       id="sim-char-hero"
     >
       {/* Hero Art Wrap */}

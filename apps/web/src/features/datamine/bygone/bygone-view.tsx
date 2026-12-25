@@ -31,6 +31,7 @@ import styles from './bygone.module.css';
 import { CHART_TITLE_CANVAS_FONT, drawChartWatermark } from '../components/chart-branding';
 import { ChartHoverCard } from '../components/chart-hover-card';
 import { BygoneHeader } from './bygone-header';
+import { bygoneFloorSelection, bygoneFloorHref, followBygoneFloorLink } from './bygone-navigation';
 
 const CHART_WIDTH = 1800;
 const CHART_HEIGHT = 760;
@@ -53,7 +54,7 @@ function getChartWeaknessImage(element: string): HTMLImageElement | null {
   return image;
 }
 
-export function BygoneView({ initialData, initialLocale, initialChartTheme }: BygoneViewProps) {
+export function BygoneView({ initialData, initialLocale, initialChartTheme, initialFloor, linkContext }: BygoneViewProps) {
   const { locale: activeLocale } = useI18n();
   const currentLocale = activeLocale || initialLocale;
   const isRu = currentLocale === 'ru';
@@ -61,21 +62,12 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme }: By
 
   // Base Data
   const allFloors: BygoneFloorItem[] = useMemo(() => mergeBygoneData(initialData), [initialData]);
-  const latestUniqueFloor = useMemo(
-    () => allFloors.reduce((maxFloor, floor) =>
-      !floor.is_duplicate && floor.floor > maxFloor ? floor.floor : maxFloor, 0),
-    [allFloors]
-  );
-
-  // View States, seeded from the server-parsed ?chartTheme= so shared
-  // links render with the selected theme on the first paint.
+  // Shared links render the requested floor window on the server and the first paint.
+  const firstSelection = useMemo(() => bygoneFloorSelection(allFloors, initialFloor), [allFloors, initialFloor]);
   const [chartTheme, setChartTheme] = useState<BygoneChartTheme>(initialChartTheme ?? 'light');
-  const [showRepeats, setShowRepeats] = useState<boolean>(false);
-  const [rangeState, setRangeState] = useState<BygoneRangeState>(() => ({
-    minFloor: Math.max(1, latestUniqueFloor - 19),
-    maxFloor: latestUniqueFloor,
-    preset: 'latest20',
-  }));
+  const [showRepeats, setShowRepeats] = useState(firstSelection.showRepeats);
+  const [rangeState, setRangeState] = useState<BygoneRangeState>(firstSelection.range);
+  const [selectedFloor, setSelectedFloor] = useState(firstSelection.selectedFloor);
   const [directoryFilter, setDirectoryFilter] = useState<BygoneFilterTab>('all');
   const [floorSearchQuery, setFloorSearchQuery] = useState<string>('');
 
@@ -139,67 +131,49 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme }: By
     [maxAvailableFloor]
   );
 
-  // Initialize theme, hash, and history listeners
+  const selectFloor = useCallback((floor: number) => {
+    const selection = bygoneFloorSelection(allFloors, String(floor), showRepeats);
+    setSelectedFloor(selection.selectedFloor);
+    setShowRepeats(selection.showRepeats);
+    setRangeState(selection.range);
+    setFloorSearchQuery('');
+  }, [allFloors, showRepeats]);
+
+  // URL changes (including the legacy #floor-N links) restore the selected window.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-
     function applyUrlState() {
-      // State is seeded from the server-parsed URL: only correct on
-      // disagreement, and only consult storage when the URL is silent.
       const params = new URLSearchParams(window.location.search);
-      const themeParam = params.get('chartTheme');
-      if (themeParam === 'light' || themeParam === 'dark') {
-        setChartTheme((prev) => (prev === themeParam ? prev : themeParam));
-      } else {
-        try {
-          const stored = localStorage.getItem('tof-datamine-bygone-chart-theme');
-          if (stored === 'light' || stored === 'dark') {
-            setChartTheme((prev) => (prev === stored ? prev : stored));
-          }
-        } catch {}
-      }
-
-      const hash = params.get('floor') || (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
-      if (hash) {
-        const match = hash.match(/^(?:f|floor-?)?(\d+)$/i);
-        if (match) {
-          const floorNum = parseInt(match[1], 10);
-          if (floorNum >= 1 && floorNum <= 600) {
-            const newMin = Math.max(1, floorNum - 9);
-            const newMax = Math.min(600, newMin + 19);
-            setRange(newMin, newMax, 'custom');
-          }
-        }
-      }
+      try {
+        const themeParam = params.get('chartTheme') || localStorage.getItem('tof-datamine-bygone-chart-theme');
+        if (themeParam === 'light' || themeParam === 'dark') setChartTheme(themeParam);
+      } catch {}
+      const requested = params.get('floor') || window.location.hash.replace(/^#/, '');
+      const selection = bygoneFloorSelection(allFloors, requested);
+      setSelectedFloor(selection.selectedFloor);
+      setShowRepeats(selection.showRepeats);
+      setRangeState(selection.range);
+      setDirectoryFilter('all');
+      setFloorSearchQuery('');
     }
-
     applyUrlState();
+    window.addEventListener('hashchange', applyUrlState);
+    window.addEventListener('popstate', applyUrlState);
+    return () => {
+      window.removeEventListener('hashchange', applyUrlState);
+      window.removeEventListener('popstate', applyUrlState);
+    };
+  }, [allFloors, initialFloor]);
 
-    function onHashChange() {
-      applyUrlState();
-    }
-
-    function onPopState() {
-      applyUrlState();
-    }
-
+  useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && zoomModal.isOpen) {
         e.preventDefault();
         setZoomModal((prev) => ({ ...prev, isOpen: false }));
       }
     }
-
-    window.addEventListener('hashchange', onHashChange);
-    window.addEventListener('popstate', onPopState);
     window.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      window.removeEventListener('hashchange', onHashChange);
-      window.removeEventListener('popstate', onPopState);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [setRange, zoomModal.isOpen]);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zoomModal.isOpen]);
 
   // Sync theme to document body and storage
   const handleSetTheme = useCallback((theme: BygoneChartTheme) => {
@@ -634,8 +608,8 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme }: By
           y={activeTooltip.y}
           eyebrow={`${copy.floor} ${f.floor}`}
           portrait={showEnemy ? f.primary_enemy?.imageThumb || f.primary_enemy?.image || null : null}
-          name={showEnemy ? enemyName : undefined}
-          value={chartKind === 'hp' ? formatHpG(f.hp_buff_stacks) : formatPowercreep(powercreep?.percent ?? 0)}
+          name={showEnemy ? (f.enemySource === 'historical' ? `${enemyName} · ${copy.historicalEnemy}` : enemyName) : undefined}
+          value={chartKind === 'hp' ? formatHpG(f.hp_buff_stacks) : formatPowercreep(powercreep?.percent)}
           meta={
             chartKind === 'hp'
               ? `${copy.powercreep} ${powercreep ? formatPowercreep(powercreep.percent) : '—'}`
@@ -663,6 +637,8 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme }: By
       </>
     );
   };
+
+  if (!allFloors.length) return <main className={styles.layout}><BygoneHeader mode="gacha" /><p>{copy.unavailable}</p></main>;
 
   return (
     <div className={styles.container}>
@@ -1089,7 +1065,11 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme }: By
                     >
                       <div className={styles.rowLeft}>
                         <div className={styles.floorBadge}>
-                          <span>{translateUiText('Floor', activeLocale)} {f.floor}</span>
+                          <a className={styles.floorLink} href={bygoneFloorHref(f.floor, {...linkContext, chartTheme: linkContext?.chartTheme ? chartTheme : null})}
+                            aria-current={selectedFloor === f.floor ? 'location' : undefined}
+                            onClick={event => followBygoneFloorLink(event, () => selectFloor(f.floor))}>
+                            {translateUiText('Floor', activeLocale)} {f.floor}
+                          </a>
                           {f.is_boss_floor && (
                             <span className={`${styles.badge} ${styles.badgeBoss}`}>★ {translateUiText('BOSS', activeLocale)}</span>
                           )}
@@ -1126,7 +1106,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme }: By
                               </div>
                             )}
                           </div>
-                          <span className={styles.rowEnemyName}>{enemyName}</span>
+                          <span className={styles.rowEnemyName}>{enemyName}{f.enemySource === 'historical' && <small> · {copy.historicalEnemy}</small>}</span>
                         </div>}
 
                         {/* Weaknesses */}
@@ -1181,7 +1161,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme }: By
                         <div className={styles.statCell}>
                           <span>{copy.level}</span>
                           <strong style={{ color: 'var(--bygone-gold)' }}>
-                            {translateUiText('Lv.', activeLocale)} {f.monster_level || 70}
+                            {f.monster_level === null ? '—' : `${translateUiText('Lv.', activeLocale)} ${f.monster_level}`}
                           </strong>
                         </div>
                         <div className={styles.statCell}>

@@ -1,5 +1,18 @@
 # Screenshot provenance
 
+## December 2026 redesign
+
+On 25 December 2026 I captured the English [live site](https://tof.smilekritik.beer/) in Chrome. Build shows the demo profile card alone. Optimizer uses the demo inventory. The Gefion detail view comes from a local browser check of the same redesign. The WebP files preserve the captured pixels.
+
+| Image | View |
+| --- | --- |
+| [Home](hub-overview.webp) · [Mobile home](hub-mobile.webp) | Info, Tools, Datamine and the version tracker |
+| [Characters](hub-characters.webp) · [Gefion](hub-gefion.webp) | Simulacra catalog and Global weapon details |
+| [Build card](hub-build.webp) · [Optimizer](hub-optimizer.webp) | Demo card from `/tools/build/` and inventory from `/tools/optimizer/` |
+| [Bosses](hub-bosses.webp) | Darkness: Taotie in the boss mechanics archive at `/datamine/fce/` |
+
+## October 2026 archive
+
 Captured on **2026-10-30** and **2026-10-31** in Chrome from the
 [live ToF Hub website](https://tof.smilekritik.beer/). The screenshots use English,
 a 1600 × 1000 desktop viewport or a 390 × 844 mobile viewport, and reduced motion.

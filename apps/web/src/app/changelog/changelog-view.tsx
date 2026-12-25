@@ -54,7 +54,7 @@ export function ChangelogView({releases}: {releases: ChangelogRelease[]}) {
   }, [releases, selectedSection]);
 
   return (
-    <div className="editorial-page editorial-layout">
+    <div className={`editorial-page editorial-layout ${styles.page}`}>
       <section className={styles.releases} aria-labelledby="changelog-releases">
         <div className="editorial-section__head">
           <h1 id="changelog-releases" className={styles.title}>{t.releasesTitle}</h1>

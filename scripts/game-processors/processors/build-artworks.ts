@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {artworkPackageKey, backgroundArtworkId, canonicalArtworkPath, classifyArtworkBackground, type BackgroundFamily} from './artwork-background-selection';
 
 function option(name) {
   const hit = process.argv.slice(2).find((a) => a.startsWith(`--${name}=`));
@@ -26,18 +27,14 @@ function pngSize(file) {
   const fd = fs.openSync(file, 'r');
   try {
     const header = Buffer.alloc(24);
-    fs.readSync(fd, header, 0, 24, 0);
-    if (header.readUInt32BE(12) !== 0x49484452) return null;
-    return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
+    if (fs.readSync(fd, header, 0, 24, 0) !== 24 || !header.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) || header.readUInt32BE(12) !== 0x49484452) return null;
+    const width = header.readUInt32BE(16), height = header.readUInt32BE(20);
+    return width > 0 && height > 0 ? {width, height} : null;
   } finally {
     fs.closeSync(fd);
   }
 }
 
-function normalizeSourcePath(value) {
-  const clean = String(value || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
-  return /^Content\//i.test(clean) ? `Hotta/${clean}` : clean;
-}
 
 const cleanSlug = (s) => s.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
 const listPngs = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.png')).sort() : []);
@@ -56,23 +53,6 @@ function discover(raw) {
   const ui = path.join(raw, 'Hotta/Content/Resources/UI');
   const gashapon = path.join(ui, 'AdvancedGashapon');
   const icons = path.join(gashapon, 'ActivityGroup', 'icon');
-  const walk = (dir) => {
-    if (!fs.existsSync(dir) || dir.startsWith(icons)) return;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isDirectory()) walk(path.join(dir, entry.name));
-    }
-    const rel = path.relative(gashapon, dir);
-    const top = rel ? rel.split(path.sep)[0] : '';
-    for (const file of listPngs(dir)) {
-      const size = pngSize(path.join(dir, file));
-      if (!size || file.toLowerCase().includes('button')) continue;
-      const ratio = size.width / size.height;
-      if (size.width < 1280 || size.height < 600 || ratio < 1.4 || ratio > 2.8) continue;
-      found.push({ dir, file, id: cleanSlug(`gashapon_${top}_${path.parse(file).name}`), category: 'wallpapers', subCategory: 'gashapon', themeTag: top || 'general', wide: true,
-        title: top ? { en: `${top} Wallpaper`, ru: `Фон ${top}` } : { en: 'Gashapon Wallpaper', ru: 'Фон гасяпона' } });
-    }
-  };
-  walk(gashapon);
   for (const [dir, subCategory, tag] of [[path.join(ui, 'login', 'loading'), 'loading', 'global'], [path.join(raw, 'Hotta/Content/L10N/zh-Hans/Resources/UI/login/loading'), 'loading_zh', 'original']]) {
     for (const file of listPngs(dir)) {
       const number = (file.match(/\d+/) || [''])[0];
@@ -103,132 +83,247 @@ function discover(raw) {
   return found.map((item) => ({ ...item, sourcePath: path.relative(raw, path.join(item.dir, path.parse(item.file).name)).split(path.sep).join('/') }));
 }
 
-/** Only inspect already selected PNGs. Never follow a path supplied by the review file. */
-function eventBackgrounds(raw, known, decisions, review) {
-  const ui = path.join(raw, 'Hotta/Content/Resources/UI');
-  const result = [];
-  function visit(dir) {
-    for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
-      const file = entry.name;
-      const full = path.join(dir, file);
-      if (entry.isDirectory()) {
-        if (!/^LeisureRoom$/i.test(file)) visit(full);
-        continue;
-      }
-      if (!entry.isFile() || !/\.png$/i.test(file)) continue;
-      const base = path.parse(file).name;
-      const sourcePath = path.relative(raw, path.join(dir, base)).split(path.sep).join('/');
-      const key = sourcePath.toLowerCase();
-      if (known.has(key)) continue;
-      const season = /^huodongZH2_.*bg/i.test(base);
-      const roadmap = /^UI_BBJHHD_Bkg\d+$/i.test(base);
-      const event = key.includes('/ui/activity/');
-      if (!season && !roadmap && !(event && (key.includes('/newggy/') || /bg|bkg|wallpaper/i.test(base)))) continue;
+/** Only scan bounded game texture families. The raw tree and archives stay read-only. */
+function backgroundCandidates(raw: string, known: Set<string>, families: BackgroundFamily[]) {
+  const roots = ['Hotta/Content/Resources/UI/Activity', 'Hotta/Content/Resources/UI/AdvancedGashapon',
+    'Hotta/Content/Resources/UI/chouka', 'Hotta/Content/Resources/UI/fuben/taofazuozhan',
+    'Hotta/Content/Resources/UI/GWZJ/renwu/beijing', ...families.map(family => family.root)]
+    .map(canonicalArtworkPath).filter(Boolean).sort((a,b) => a.length - b.length);
+  const visited = new Set<string>();
+  const found: any[] = [];
+  function visit(dir: string) {
+    if (!fs.existsSync(dir) || /[\\/](?:LeisureRoom|Dorms|MLESushe|skill_button)(?:[\\/]|$)/i.test(dir)) return;
+    for (const entry of fs.readdirSync(dir, {withFileTypes: true}).sort((a,b) => a.name.localeCompare(b.name))) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { visit(full); continue; }
+      if (!entry.isFile() || !/\.png$/i.test(entry.name)) continue;
+      const sourcePath = path.relative(raw, path.join(dir, path.parse(entry.name).name)).split(path.sep).join('/');
+      const key = artworkPackageKey(sourcePath);
+      if (!key || known.has(key) || visited.has(key)) continue;
+      visited.add(key);
       const size = pngSize(full);
       if (!size) continue;
-      const ratio = size.width / size.height;
-      if (!season && (size.width < 1280 || size.height < 600 || ratio < 1.4 || ratio > 2.8)) continue;
-      const version = key.match(/\/newggy\/(\d+(?:_\d+)+)\//)?.[1];
-      const automatic = season || (roadmap && version);
-      if (!automatic) {
-        const fingerprint = createHash('sha256').update(fs.readFileSync(full)).digest('hex');
-        const decision = decisions[key];
-        const status = decision?.fingerprint === fingerprint ? decision.status : undefined;
-        review.push({sourcePath, ...size, fingerprint, status});
-        if (status !== 'approve') continue;
-      }
-      const slug = cleanSlug(key.split('/resources/ui/')[1]).slice(0, 100);
-      const id = 'event_bg_' + slug + '_' + createHash('sha256').update(key).digest('hex').slice(0, 10);
-      const label = version?.replaceAll('_', '.');
-      const title = roadmap && label
-        ? {en: `Version ${label} — Event Background`, ru: `Версия ${label} — Фон события`}
-        : {en: `Event Background — ${base}`, ru: `Фон события — ${base}`};
-      result.push({id, sourcePath, category: 'wallpapers', subCategory: 'events', themeTag: version ? 'version_' + version : 'event_background', title});
+      const candidate = classifyArtworkBackground(sourcePath, size.width, size.height, families);
+      if (!candidate) continue;
+      found.push({id: backgroundArtworkId(sourcePath), sourcePath, category: 'wallpapers', ...candidate});
     }
   }
-  if (fs.existsSync(ui)) visit(ui);
-  return result;
+  for (const root of roots) if (!roots.some(parent => parent !== root && root.startsWith(parent + '/'))) visit(path.join(raw, root));
+  return found;
 }
 
-function run() {
+type FingerprintDecision = {status: 'approve' | 'exclude'; fingerprint: string; reason?: string; duplicateOf?: string; title?: {en: string; ru: string}; subCategory?: string; themeTag?: string};
+const pngDigest = (file: string) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+function readJson(file: string, fallback: any) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback;
+}
+
+/** Near duplicates quarantine automatic candidates for visual review. Never merge
+ * merely similar images: different crops and recolors can be genuine artwork. */
+function prepareVisualGuard() {
+  let sharp: any = null;
+  try {
+    sharp = require(process.env.TOF_SHARP_MODULE || require.resolve('sharp', {paths: [path.resolve('apps/web')]}));
+    sharp.cache(false);
+  } catch {}
+  const signatures = new Map<string, {hash: bigint; opaque: number; colors: number}>();
+  async function signature(file: string) {
+    if (signatures.has(file)) return signatures.get(file)!;
+    if (!sharp) return null;
+    try {
+      const bytes = await sharp(file).resize(64, 64, {fit: 'fill'}).toColourspace('srgb').ensureAlpha().raw().toBuffer();
+      let opaque = 0;
+      const colors = new Set<number>();
+      for (let i = 0; i < bytes.length; i += 4) {
+        if (bytes[i+3] >= 230) opaque++;
+        if (bytes[i+3] >= 128) colors.add((bytes[i] >> 5) * 64 + (bytes[i+1] >> 5) * 8 + (bytes[i+2] >> 5));
+      }
+      const pixels = await sharp(file).flatten({background:'#202020'}).resize(9,8,{fit:'fill'}).greyscale().raw().toBuffer();
+      let hash = 0n;
+      for (let i = 0; i < 72; i++) if (i % 9 !== 8) hash = (hash << 1n) | BigInt(pixels[i] > pixels[i+1]);
+      const value = {hash, opaque: opaque / (bytes.length / 4), colors: colors.size};
+      signatures.set(file, value);
+      return value;
+    } catch { return null; }
+  }
+  function similar(a: bigint,b: bigint) {
+    let bits = a ^ b;
+    for (let i=0; bits && i<5; i++) bits &= bits-1n;
+    return !bits;
+  }
+  return {signature, similar};
+}
+
+async function run() {
   const projectRoot = option('project-root');
   const raw = option('raw-dir');
   if (!projectRoot || !raw) throw new Error('Usage: build-artworks.js --project-root=<stage> --raw-dir=<raw>');
-  const catalogFile = path.join(projectRoot, 'info', 'arts', 'artworks-catalog.json');
-  const catalog = fs.existsSync(catalogFile) ? JSON.parse(fs.readFileSync(catalogFile, 'utf8')).items : [];
-  const items = [];
-  const missing = [];
-  const preserved = [];
-  const known = new Set<any>();
-
-  const materialize = (entry, extra: Record<string, any> = {}) => {
-    const sourcePath = normalizeSourcePath(entry.sourcePath);
-    const rawPng = path.join(raw, `${sourcePath}.png`);
-    const preservedPng = path.join(projectRoot, 'datamine', 'shared', 'media', `${sourcePath}.png`);
-    const png = fs.existsSync(rawPng) ? rawPng : fs.existsSync(preservedPng) ? preservedPng : null;
-    known.add(sourcePath.toLowerCase());
-    known.add(entry.id);
-    if (!png) return missing.push({ id: entry.id, sourcePath }), null;
-    if (png === preservedPng) preserved.push({ id: entry.id, sourcePath, bytes: fs.statSync(png).size });
-    const size = pngSize(png) || { width: 0, height: 0 };
-    const bytes = fs.statSync(png).size;
-    const ratio = aspect(size.width, size.height, entry.subCategory === 'gashapon');
-    const flat = `/datamine/shared/media/artworks/${entry.id}`;
-    return {
-      ...entry,
-      sourcePath,
-      width: size.width,
-      height: size.height,
-      aspectRatio: ratio.aspectRatio,
-      aspectLabel: entry.aspectLabel || ratio.aspectLabel,
-      url: `${flat}.webp`,
-      webpUrl: `${flat}.webp`,
-      pngUrl: `/datamine/shared/media/artworks/png/${entry.id}.png`,
-      thumbUrl: `/datamine/shared/media/artworks/thumbs/${entry.id}.webp`,
-      originalFileName: entry.originalFileName || `${path.basename(sourcePath)}.png`,
-      sizeBytes: bytes,
-      pngSizeBytes: bytes,
-      ...extra,
-    };
+  const artDir = path.join(projectRoot, 'info', 'arts');
+  const outDir = path.join(artDir, 'data');
+  const cacheFile = process.env.TOF_RUN_CACHE_DIR ? path.join(process.env.TOF_RUN_CACHE_DIR, 'artworks-result.json') : null;
+  const write = (result: any) => {
+    fs.mkdirSync(outDir, {recursive: true});
+    fs.writeFileSync(path.join(outDir, 'artworks.json'), JSON.stringify(result.output, null, 2));
+    fs.writeFileSync(path.join(outDir, 'artworks-new.json'), JSON.stringify(result.discovery, null, 2));
+    fs.writeFileSync(path.join(outDir, 'artworks-review.json'), JSON.stringify(result.review));
   };
-
-  for (const entry of catalog) {
-    const item = materialize(entry);
-    if (item) items.push(item);
+  // Base and locale lanes use the same raw export and editorial artwork metadata.
+  // The pipeline clears this run-only cache before processing a fresh export.
+  if (cacheFile && fs.existsSync(cacheFile)) {
+    const cached = readJson(cacheFile, null);
+    if (cached?.raw === raw) { write(cached); return; }
   }
-  const discovered = [];
-  const decisionsFile = process.env.TOF_ARTWORK_DECISIONS;
-  const decisions = decisionsFile && fs.existsSync(decisionsFile) ? JSON.parse(fs.readFileSync(decisionsFile, 'utf8')) : {};
-  const review = [];
-  for (const candidate of discover(raw)) {
-    if (known.has(candidate.sourcePath.toLowerCase()) || known.has(candidate.id)) continue;
-    const { dir, file, wide, ...entry } = candidate;
-    const item = materialize(entry, { autoDiscovered: true });
-    if (item) {
-      items.push(item);
-      discovered.push({ id: item.id, sourcePath: item.sourcePath, category: item.category, title: item.title });
+
+  const exportVersion = readJson(path.join(projectRoot, 'export-version.json'), {}).version || null;
+  const catalog = readJson(path.join(artDir, 'artworks-catalog.json'), {items: []}).items;
+  const published = readJson(path.join(artDir, 'published-artworks.json'), {items: []}).items;
+  const families: BackgroundFamily[] = readJson(path.join(artDir, 'artwork-background-families.json'), {families: []}).families;
+  const decisions: Record<string, FingerprintDecision> = {
+    ...readJson(path.join(artDir, 'artwork-background-decisions.json'), {}),
+    ...(process.env.TOF_ARTWORK_DECISIONS ? readJson(process.env.TOF_ARTWORK_DECISIONS, {}) : {}),
+  };
+  const items: any[] = [];
+  const missing: any[] = [];
+  const preserved: any[] = [];
+  const discovered: any[] = [];
+  const duplicates: any[] = [];
+  const review: any[] = [];
+  const known = new Set<string>();
+  const sources = new Map<string, {file: string; item: any}>();
+
+  function sourceFile(sourcePath: string) {
+    const current = path.join(raw, sourcePath + '.png');
+    const archived = path.join(projectRoot, 'datamine/shared/media', sourcePath + '.png');
+    return fs.existsSync(current) ? {file: current, archived: false}
+      : fs.existsSync(archived) ? {file: archived, archived: true} : null;
+  }
+
+  function materialize(entry: any, extra: Record<string, any> = {}) {
+    const sourcePath = canonicalArtworkPath(entry.sourcePath);
+    if (!sourcePath || !entry.id) return;
+    const key = artworkPackageKey(sourcePath);
+    let source = sourceFile(sourcePath);
+    let forceArchive = false;
+    if (source && entry.sourceFingerprint) {
+      const actual = pngDigest(source.file);
+      if (actual !== entry.sourceFingerprint) {
+        const confirmed = decisions[key];
+        if (!source.archived && confirmed?.status === 'approve' && confirmed.fingerprint === actual) {
+          entry = {...entry, sourceFingerprint: actual, sourceVersion: exportVersion,
+            title: confirmed.title || entry.title, subCategory: confirmed.subCategory || entry.subCategory, themeTag: confirmed.themeTag || entry.themeTag};
+        } else {
+          const size = pngSize(source.file);
+          if (size && !source.archived) review.push({sourcePath, ...size, fingerprint: actual, reason: 'Previously approved artwork changed; keep the last reviewed original until approval.'});
+          const archive = path.join(projectRoot, 'datamine/shared/media', sourcePath + '.png');
+          if (fs.existsSync(archive) && pngDigest(archive) === entry.sourceFingerprint) {
+            source = {file: archive, archived: true};
+            forceArchive = true;
+          } else source = null;
+        }
+      }
+    }
+    known.add(key);
+    known.add(entry.id);
+    const size = source && pngSize(source.file);
+    if (!source || !size) { missing.push({id: entry.id, sourcePath}); return; }
+    const bytes = fs.statSync(source.file).size;
+    if (source.archived) preserved.push({id: entry.id, sourcePath, bytes, ...(forceArchive ? {preferArchive: true} : {})});
+    const ratio = aspect(size.width, size.height, entry.subCategory === 'gashapon');
+    const flat = '/datamine/shared/media/artworks/' + entry.id;
+    const row = {...entry, sourcePath, width: size.width, height: size.height,
+      aspectRatio: ratio.aspectRatio, aspectLabel: entry.aspectLabel || ratio.aspectLabel,
+      url: flat + '.webp', webpUrl: flat + '.webp', pngUrl: '/datamine/shared/media/artworks/png/' + entry.id + '.png',
+      thumbUrl: '/datamine/shared/media/artworks/thumbs/' + entry.id + '.webp',
+      originalFileName: entry.originalFileName || path.basename(sourcePath) + '.png',
+      sizeBytes: bytes, pngSizeBytes: bytes, ...(entry.sourceFingerprint ? {sourceOrigin: source.archived ? 'archive' : 'current'} : {}), ...extra};
+    sources.set(key, {file: source.file, item: row});
+    return row;
+  }
+
+  // Editorial metadata takes precedence. Previously published automatic entries
+  // remain stable even if tighter discovery rules would not rediscover them.
+  for (const entry of [...catalog, ...published]) {
+    const key = artworkPackageKey(entry.sourcePath);
+    // Existing editorial IDs remain valid even when the same texture had two
+    // historical categories. New candidates are deduplicated by path and bytes.
+    if (!key || known.has(entry.id)) continue;
+    const row = materialize(entry);
+    if (row) items.push(row);
+  }
+
+  const legacy = discover(raw).map(({dir, file, wide, ...entry}) => ({...entry, automatic: true, reason: 'Established artwork family.', legacy: true}));
+  const candidates = [...legacy, ...backgroundCandidates(raw, known, families)].filter(entry => !known.has(artworkPackageKey(entry.sourcePath)));
+  const digests = new Map<string, string>();
+  if (candidates.length) for (const [key, {file}] of sources) {
+    const sha = pngDigest(file);
+    if (!digests.has(sha)) digests.set(sha, key);
+  }
+  const guard = prepareVisualGuard();
+  const processed = new Set<string>();
+  for (const item of candidates) {
+    const {automatic, reason, legacy: legacyFamily, ...entry} = item;
+    const key = artworkPackageKey(entry.sourcePath);
+    if (!key || known.has(key) || processed.has(key)) continue;
+    processed.add(key);
+    // New IDs depend on the whole game package path. Legacy IDs remain when
+    // unique; a same-named new texture in another folder is never silently lost.
+    if (known.has(entry.id)) entry.id = backgroundArtworkId(entry.sourcePath);
+    const file = path.join(raw, entry.sourcePath + '.png');
+    const size = pngSize(file);
+    if (!size) continue;
+    const fingerprint = pngDigest(file);
+    const saved = decisions[key];
+    const decision = saved?.fingerprint === fingerprint ? saved : undefined;
+    const existing = digests.get(fingerprint);
+    if (existing) {
+      const duplicateOf = sources.get(existing)?.item.sourcePath || existing;
+      duplicates.push({sourcePath: entry.sourcePath, duplicateOf, fingerprint});
+      review.push({sourcePath: entry.sourcePath, ...size, fingerprint, status: 'exclude', reason: 'Identical PNG already published.', duplicateOf});
+      continue;
+    }
+    let status = decision?.status;
+    let similarTo: string | undefined;
+    if (!status && automatic) {
+      // High-confidence names still need a diversity/opacity and near-duplicate
+      // check. Transparent splash art and loading screens keep their legacy
+      // geometry policy, but do not bypass the duplicate check.
+      const signature = await guard.signature(file);
+      if (signature) {
+        for (const {file: other, item: previous} of sources.values()) {
+          if (Math.abs(previous.width / previous.height - size.width / size.height) > 0.1) continue;
+          const otherSignature = await guard.signature(other);
+          if (otherSignature && guard.similar(signature.hash, otherSignature.hash)) { similarTo = previous.sourcePath; break; }
+        }
+        if (!similarTo && (legacyFamily || (signature.opaque >= 0.92 && signature.colors >= 45))) status = 'approve';
+      }
+    }
+    review.push({sourcePath: entry.sourcePath, ...size, fingerprint, status, reason: decision?.reason || reason,
+      similarTo, subCategory: entry.subCategory});
+    if (status !== 'approve') continue;
+    const resolved = decision?.status === 'approve' ? {
+      ...entry, title: decision.title || entry.title, subCategory: decision.subCategory || entry.subCategory,
+      themeTag: decision.themeTag || entry.themeTag,
+    } : entry;
+    const row = materialize({...resolved, sourceFingerprint: fingerprint, sourceVersion: exportVersion}, {autoDiscovered: true});
+    if (row) {
+      items.push(row);
+      digests.set(fingerprint, key);
+      discovered.push({id: row.id, sourcePath: row.sourcePath, category: row.category, title: row.title, fingerprint});
     }
   }
 
-  for (const entry of eventBackgrounds(raw, known, decisions, review)) {
-    const item = materialize(entry, {autoDiscovered: true});
-    if (item) {
-      items.push(item);
-      discovered.push(entry);
-    }
-  }
-  const count = (predicate) => items.filter(predicate).length;
-  const categories: Record<string, any> = {};
+  const categories: Record<string, number> = {};
   for (const item of items) categories[item.category] = (categories[item.category] || 0) + 1;
-  categories.loading = count((i) => String(i.subCategory || '').includes('loading'));
-  categories.gashapon_bg = count((i) => i.subCategory === 'gashapon');
-  const output = { total: items.length, categories, items };
-  const outDir = path.join(projectRoot, 'info', 'arts', 'data');
-  fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, 'artworks.json'), JSON.stringify(output, null, 2));
-  fs.writeFileSync(path.join(outDir, 'artworks-new.json'), JSON.stringify({ discovered, missing, preserved }, null, 2));
-  fs.writeFileSync(path.join(outDir, 'artworks-review.json'), JSON.stringify({review, decisions}));
-  console.log(`[build-artworks] ${items.length} artworks (${discovered.length} new from the export, ${preserved.length} preserved catalog textures, ${missing.length} catalog entries without an available texture).`);
+  categories.loading = items.filter(item => String(item.subCategory || '').includes('loading')).length;
+  categories.gashapon_bg = items.filter(item => item.subCategory === 'gashapon').length;
+  const result = {raw, output: {total: items.length, categories, items},
+    discovery: {discovered, missing, preserved, duplicates}, review: {review, decisions}};
+  write(result);
+  if (cacheFile) {
+    fs.mkdirSync(path.dirname(cacheFile), {recursive: true});
+    fs.writeFileSync(cacheFile, JSON.stringify(result));
+  }
+  console.log(`[build-artworks] ${items.length} artworks (${discovered.length} discovered, ${preserved.length} preserved catalog textures, ${duplicates.length} identical PNGs skipped, ${missing.length} unavailable).`);
 }
 
-run();
+run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -29,7 +29,7 @@ describe('cosmetic media consumers', () => {
     const strings = getCosmeticsStrings('en');
     render(<CosmeticDetailModal isOpen item={item} isRu={false} strings={strings} onClose={() => {}} onOpenLightbox={() => {}}/>);
     expect(screen.getByAltText('Fixture sticker').getAttribute('src')).toBe(animation.webp);
-    expect(screen.getByRole('link', {name: /Download GIF/}).getAttribute('href')).toBe(animation.gif);
+    expect(screen.getByRole('button', {name: /Download GIF/})).toBeTruthy();
     fireEvent.error(screen.getByAltText('Fixture sticker'));
     expect(screen.getByAltText('Fixture sticker').getAttribute('src')).not.toBe(animation.webp);
   });

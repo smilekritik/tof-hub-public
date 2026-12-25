@@ -3,6 +3,11 @@ import type { LocalizedText } from '../common/localization';
 
 export type MatrixSlot = 'emotion' | 'mind' | 'faith' | 'memory';
 
+/** Preserve the native ordered set-effect contract for older payloads with repeated counts. */
+export function orderedMatrixEffectPieceCount(effect: { piece_count?: number; count?: number }, index: number): number {
+  return index === 0 ? 2 : effect.piece_count === 2 ? 4 : effect.piece_count || effect.count || 4;
+}
+
 export interface MatrixPiece {
   slot: MatrixSlot | string;
   id: string;

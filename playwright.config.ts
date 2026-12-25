@@ -9,7 +9,7 @@ export default defineConfig({
   outputDir: "./ignore/test-results",
   testMatch: process.env.PLAYWRIGHT_ALL_TESTS
     ? "**/*.spec.ts"
-    : ["**/core.spec.ts", "**/ranking-saved-results.spec.ts", "**/fce-boss-selector.spec.ts", "**/simulacra-hero-layout.spec.ts", "**/simulacra-combo-locales.spec.ts", "**/simulacra-detail-recovery.spec.ts", "**/seo.spec.ts", "**/errors.spec.ts", "**/info.spec.ts", "**/locales.spec.ts", "**/shared-ui.spec.ts", "**/about.spec.ts", "**/multype-guide.spec.ts", "**/footer-pages.spec.ts", "**/story.spec.ts", "**/feedback.spec.ts", "**/feedback-admin.spec.ts", "**/wish.spec.ts", "**/wish-import.spec.ts"],
+    : ["**/core.spec.ts", "**/hub-showcase.spec.ts", "**/ranking-saved-results.spec.ts", "**/fce-boss-selector.spec.ts", "**/simulacra-hero-layout.spec.ts", "**/simulacra-combo-locales.spec.ts", "**/simulacra-detail-recovery.spec.ts", "**/seo.spec.ts", "**/errors.spec.ts", "**/info.spec.ts", "**/locales.spec.ts", "**/shared-ui.spec.ts", "**/about.spec.ts", "**/multype-guide.spec.ts", "**/footer-pages.spec.ts", "**/story.spec.ts", "**/feedback.spec.ts", "**/feedback-admin.spec.ts", "**/wish.spec.ts", "**/wish-import.spec.ts"],
   snapshotPathTemplate: "./tests/fixtures/snapshots/{arg}{ext}",
   timeout: 45000,
   expect: {

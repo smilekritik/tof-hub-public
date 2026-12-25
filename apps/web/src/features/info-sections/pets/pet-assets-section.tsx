@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { TransparencyCheckerboard } from '@tof-hub/ui';
+import { MediaDownloadButton, TransparencyCheckerboard } from '@tof-hub/ui';
 import { gameAsset } from '@tof-hub/game-assets';
 import { getElementLabel, getRoleLabel } from '@tof-hub/game-domain';
 import type { Locale } from '@tof-hub/i18n';
@@ -23,7 +23,7 @@ interface PetAssetsSectionProps {
   locale: Locale;
   strings: PetsStrings;
   moduleFamilies?: PetModuleFamily[];
-  onOpenLightbox: (src: string, caption: string) => void;
+  onOpenLightbox: (src: string, caption: string, webpSrc?: string) => void;
 }
 
 export const PetAssetsSection: React.FC<PetAssetsSectionProps> = ({
@@ -194,12 +194,13 @@ export const PetAssetsSection: React.FC<PetAssetsSectionProps> = ({
             {visibleAssets.map((asset) => {
               const webpUrl = gameAsset(asset.path, 'webp');
               const pngUrl = gameAsset(asset.path, 'png');
+              const filename = (asset.path.split('/').at(-1) || asset.id).replace(/\.[^.]+$/, '');
               return (
                 <article key={asset.id} className={styles.petAssetCard}>
                   <button
                     type="button"
                     className={styles.petAssetPreview}
-                    onClick={() => onOpenLightbox(pngUrl, asset.title)}
+                    onClick={() => onOpenLightbox(pngUrl, asset.title, webpUrl)}
                     aria-label={`${asset.title} — ${strings.petAssetOpen}`}
                   >
                     <TransparencyCheckerboard />
@@ -214,8 +215,8 @@ export const PetAssetsSection: React.FC<PetAssetsSectionProps> = ({
                       </button>
                     </div>
                     <div className={styles.petAssetActions}>
-                      <a href={pngUrl} target="_blank" rel="noreferrer">PNG</a>
-                      <a href={webpUrl} target="_blank" rel="noreferrer">WebP</a>
+                      <MediaDownloadButton src={pngUrl} filename={`${filename}.png`} format="png" locale={locale}>PNG</MediaDownloadButton>
+                      <MediaDownloadButton src={webpUrl} filename={`${filename}.webp`} format="webp" locale={locale}>WebP</MediaDownloadButton>
                     </div>
                   </div>
                 </article>

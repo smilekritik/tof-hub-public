@@ -1182,3 +1182,9 @@
 
 .foodCardGold { --row-rarity: rgba(245, 217, 122, .8); }
 .iconBoxGold { border-color: rgba(245, 217, 122, .6); background: rgba(245, 217, 122, .13); }
+
+/* Approved neutral modal casing. Semantic colors and geometry stay native. */
+.foodDetailModal{background:var(--tof-modal-surface,#101218);box-shadow:0 1.5rem 3.75rem rgba(0,0,0,.85)}
+.foodModalHeader,.foodModalSectionCard{background:var(--tof-modal-chrome,#14161c)}
+.foodModalSectionContent{background:var(--surface-inset,#090b10)}
+.foodModalIngredientCard:not([data-rarity]){background:var(--surface-inset,#090b10)}

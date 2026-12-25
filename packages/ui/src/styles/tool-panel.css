@@ -67,3 +67,9 @@
 .tool-table-panel {background:var(--tool-table-surface);border-color:var(--tool-panel-border)}
 .tool-table-panel-header,.tool-table-panel-footer {background:var(--tool-table-header);border-color:var(--tool-panel-border)}
 .tool-table-card {background:var(--tool-input-surface);border-color:var(--tool-panel-border)}
+
+/* Modal casing is independent of page tables and controls. */
+:root{--tof-modal-surface:#101218;--tof-modal-chrome:#14161c}
+[role="dialog"][aria-modal="true"] > [data-tof-modal-surface],
+[role="dialog"][aria-modal="true"] [data-tof-modal-body]{background:var(--tof-modal-surface)}
+[role="dialog"][aria-modal="true"] [data-tof-modal-chrome]{background:var(--tof-modal-chrome)}

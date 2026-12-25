@@ -298,6 +298,7 @@ export interface SimulacraCardItemProps {
 export interface SimulacraDetailViewProps {
   character: SimulacraDatasetItemRaw;
   roster: SimulacraDatasetItemRaw[];
+  modeRoster: SimulacraDatasetItemRaw[];
   locale: Locale;
   serverMode: ServerMode;
   strings: SimulacraStrings;

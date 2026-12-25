@@ -1,0 +1,9 @@
+{
+  "section": "Info",
+  "tag": "FEATURE",
+  "href": "/info/arts/",
+  "text": {
+    "en": "Raid backgrounds can be reviewed without picking up interface panels or boss instructions.",
+    "ru": "При поиске фонов рейдов для галереи отсеиваются панели интерфейса и инструкции к боссам."
+  }
+}

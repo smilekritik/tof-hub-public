@@ -1,0 +1,9 @@
+{
+  "section": "Hub & Site",
+  "tag": "FIX",
+  "href": "/",
+  "text": {
+    "en": "When a version check is unavailable, the homepage keeps all eight client branches visible and shows dashes instead of old versions and dates.",
+    "ru": "Если проверка версий недоступна, на главной остаются все восемь веток клиента. Вместо устаревших версий и дат показываются прочерки."
+  }
+}

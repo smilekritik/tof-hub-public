@@ -1,0 +1,119 @@
+[
+  {
+    "id": "hub",
+    "file": null,
+    "source": "apps/web/src/app/icon.svg",
+    "provenance": "native ToF Hub favicon; resource icon files are not packaged in the public source checkout",
+    "bytes": 332,
+    "sha256": "9a05dfc92a8b33e58fc7c06db2cbcb0ac38102ef4264e195f8b3ab2db30b64c0"
+  },
+  {
+    "id": "index",
+    "page": "https://www.toweroffantasy.info/",
+    "pageStatus": 200,
+    "file": null,
+    "source": "https://www.toweroffantasy.info/favicon.png",
+    "provenance": "declared in destination page head",
+    "mime": "image/png",
+    "bytes": 36820,
+    "sha256": "7c4a169152025f23c2a0b5e513e684fa79b00487ce30854ea622696220fd6f74"
+  },
+  {
+    "id": "map",
+    "page": "https://tower-of-fantasy-map.hotgames.gg/",
+    "pageStatus": 200,
+    "file": null,
+    "source": "https://tower-of-fantasy-map.hotgames.gg/favicon.ico",
+    "provenance": "declared in destination page head",
+    "mime": "image/vnd.microsoft.icon",
+    "bytes": 2238,
+    "sha256": "f20cb54d95ba694159bf34cc9285ab86fe7817d5c5ec713be52747195ae3ad8e"
+  },
+  {
+    "id": "tools",
+    "page": "https://www.toweroffantasytools.com/",
+    "pageStatus": 200,
+    "file": null,
+    "source": "https://www.toweroffantasytools.com/favicon.ico",
+    "provenance": "declared in destination page head",
+    "mime": "image/vnd.microsoft.icon",
+    "bytes": 15406,
+    "sha256": "94ae6a91026f14ac8377476cf3c69ec3a9e34150fca237fc3f97bc67ec1e51db"
+  },
+  {
+    "id": "toolbox",
+    "page": "https://tof-odougubako.raindrop.jp/",
+    "pageStatus": 200,
+    "file": null,
+    "source": "https://tof-odougubako.raindrop.jp/favicon-32x32.png?v=1798011386",
+    "provenance": "declared in destination page head",
+    "mime": "image/png",
+    "bytes": 4286,
+    "sha256": "1a6902b85aaf84bf861b8c172e2ab343d27c51d15a74dc2b9c81e6b0e87a2882"
+  },
+  {
+    "id": "github",
+    "page": "https://github.com/smilekritik/Tower-of-fantasy-exporter-scanner",
+    "pageStatus": 200,
+    "file": null,
+    "source": "https://github.githubassets.com/favicons/favicon.png",
+    "provenance": "declared in destination page head",
+    "mime": "image/png",
+    "bytes": 958,
+    "sha256": "74cf90ac2fe6624ab1056cacea11cf7ed4f8bef54bbb0e869638013bba45bc08"
+  },
+  {
+    "id": "x",
+    "page": "https://x.com/ToF_EN_Official",
+    "pageStatus": 200,
+    "file": null,
+    "source": "https://x.com/favicon.ico",
+    "provenance": "destination origin favicon",
+    "mime": "image/x-icon",
+    "bytes": 549,
+    "sha256": "cc4939af5d16855f2bea8322dbf33461ebc6bfd092fa3e2291d87d3d83ebd8ed"
+  },
+  {
+    "id": "reddit",
+    "page": "https://www.reddit.com/r/TowerofFantasy/",
+    "pageStatus": 200,
+    "file": null,
+    "source": "https://www.redditstatic.com/shreddit/assets/favicon/64x64.png",
+    "provenance": "declared in destination page head",
+    "mime": "image/png",
+    "bytes": 3886,
+    "sha256": "f60ae5a33ee8d16c71a0ff6b45e3c2524f9ccaf3cd33e6636c6493dd4ec2d953"
+  },
+  {
+    "id": "bilibili",
+    "page": "https://space.bilibili.com/586631367",
+    "pageStatus": 200,
+    "file": null,
+    "source": "https://www.bilibili.com/favicon.ico",
+    "provenance": "declared in destination page head",
+    "mime": "image/x-icon",
+    "bytes": 4286,
+    "sha256": "2681561eb24e7435fea1acf26f3af95e4efc9f7d451587b58bef62f030f337e9"
+  },
+  {
+    "id": "wiki",
+    "page": "https://toweroffantasy.fandom.com/wiki/Tower_of_Fantasy_Wiki",
+    "file": null,
+    "reason": [
+      "page: HTTP 403",
+      "https://toweroffantasy.fandom.com/favicon.ico — HTTP 403",
+      "https://www.fandom.com/favicon.ico — HTTP 403"
+    ]
+  },
+  {
+    "id": "sheets",
+    "page": "https://docs.google.com/spreadsheets/",
+    "pageStatus": 200,
+    "file": null,
+    "source": "https://ssl.gstatic.com/docs/spreadsheets/favicon3.ico",
+    "provenance": "official platform favicon host",
+    "mime": "image/x-icon",
+    "bytes": 24838,
+    "sha256": "b4407478dcd25903b7e3719cbd1a3ff42e1f51ae74d690be7a7af11e1964ef57"
+  }
+]

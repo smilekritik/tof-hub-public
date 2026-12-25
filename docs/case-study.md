@@ -71,7 +71,7 @@ Maygi's spreadsheets were not the only community work I admired. Before getting 
 
 **Incin - a better way to see your pulls**
 
-There was a service called [Incin](https://www.incin.net/orders/view) that displayed your in-game pull history. It has been gone for a long time now, but I loved what it did. ToF's own history interface was poor and only showed pulls from the latest patch. Having a proper overview outside the game was a <span style="white-space:nowrap;">huge improvement.&nbsp;<img src="stickers/not-bad.gif" width="48" height="48" alt="Not Bad - animated Tower of Fantasy chat sticker" loading="lazy" decoding="async" style="display:inline-block;vertical-align:middle;margin:0 4px;"></span>
+There was a service called Incin that displayed your in-game pull history. It has been gone for a long time now, but I loved what it did. ToF's own history interface was poor and only showed pulls from the latest patch. Having a proper overview outside the game was a <span style="white-space:nowrap;">huge improvement.&nbsp;<img src="stickers/not-bad.gif" width="48" height="48" alt="Not Bad - animated Tower of Fantasy chat sticker" loading="lazy" decoding="async" style="display:inline-block;vertical-align:middle;margin:0 4px;"></span>
 
 I imagine its creators were doing their own research into the game's data. My guess is that there was an exposed API that made retrieving that history relatively convenient. I don't know whether it was officially supported, but the service itself was well made.
 
@@ -608,7 +608,7 @@ I keep the source paths and unresolved questions in the [game-data notes](game-d
 
 ### Simulacra
 
-My visual starting point was **[tof.gg](https://tof.gg/)**. Its creators had built a similar game reference and kept it online for more than a year. I liked the modern design and wanted to recreate that presentation closely, then fill it through my own automated pipelines. I wasn't sure how much of their content was manual or generated.
+My visual starting point was **tof.gg**. Its creators had built a similar game reference and kept it online for more than a year. I liked the modern design and wanted to recreate that presentation closely, then fill it through my own automated pipelines. I wasn't sure how much of their content was manual or generated.
 
 To populate that interface from an export, I connected character records to their weapons, skills, advancements and artwork. Rebuilding a page then depended on those references instead of entering each character's details by hand.
 
@@ -776,7 +776,7 @@ The companion [branch patcher](../tools/tof-client-patcher/README.md) helps obta
 
 ## Part 4. Formulas, measured and corrected
 
-Build, Ranking and Optimizer use [`packages/game-domain`](../packages/game-domain). The reference generator uses a pinned revision of [apache1123/tof-tools](https://github.com/apache1123/tof-tools), with refinements recorded alongside game-data evidence and equipment observations.
+Build, Ranking and Optimizer use [`packages/game-domain`](https://github.com/smilekritik/tof-hub-public/tree/main/packages/game-domain). The reference generator uses a pinned revision of [apache1123/tof-tools](https://github.com/apache1123/tof-tools), with refinements recorded alongside game-data evidence and equipment observations.
 
 ### A special thank you to rikuzero1
 
@@ -1357,7 +1357,7 @@ I built the research collection, website and tools with help, independent checks
 | Test-client links and the initial guidance that opened another route into the data | Afrodiy |
 | Duo-equipment inheritance tests and the discussion used in the formulas | Kune; [AntonioS3's Reddit post](https://www.reddit.com/r/TowerofFantasy/comments/1cqzb6j/potential_major_bug_with_dual_element_systemsub/), with clarifications and tests from noname6600 and rikuzero1 |
 | Upstream equipment definitions and model used by the pinned reference generator | [apache1123/tof-tools](https://github.com/apache1123/tof-tools) |
-| Initial visual reference for the Simulacra and game-reference pages | [tof.gg](https://tof.gg/) |
+| Initial visual reference for the Simulacra and game-reference pages | tof.gg |
 | Tools used to inspect and export the Unreal Engine files | FModel and UnrealExporter/CUE4Parse |
 
 If I haven't mentioned you by name, I'm sorry. I tried to highlight the people who had the greatest impact on my time in the game and on the project's development. I'm glad I had the chance to play or talk about ToF with all of you.

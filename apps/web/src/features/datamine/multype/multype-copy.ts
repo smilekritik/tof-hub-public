@@ -1,4 +1,4 @@
-import { createLocaleCopies, type Locale } from '@tof-hub/i18n';
+import { createLocaleCopies } from '@tof-hub/i18n';
 export interface MultypeCopy {
   eyebrow: string;
   title: string;
@@ -94,6 +94,9 @@ export interface MultypeCopy {
   howToHelp: string;
   manualRename: string;
   generalCategory: string;
+  tiedMatches: string;
+  knowledgeLabel: string;
+  matchScore: string;
   aiMatchExact: string;
   aiMatchStrong: string;
   aiMatchPartial: string;
@@ -101,7 +104,7 @@ export interface MultypeCopy {
   aiMatrixSet: string;
 }
 
-export const MULTYPE_COPY: Record<Locale, (Record<'en' | 'ru', MultypeCopy>)['en']> = createLocaleCopies(({
+export const MULTYPE_COPY = createLocaleCopies(({
   en: {
     eyebrow: 'MULTYPE',
     title: 'Multiplicative buffs',
@@ -123,7 +126,7 @@ export const MULTYPE_COPY: Record<Locale, (Record<'en' | 'ru', MultypeCopy>)['en
     renamed: 'Renamed',
     combined: 'Combined',
     datamined: 'Datamined',
-    aiGuess: 'AI guess',
+    aiGuess: 'Suggested names',
     search: 'Search',
     searchPlaceholder: 'Search original keys or renamed labels...',
     clearSearch: 'Clear search',
@@ -198,9 +201,12 @@ export const MULTYPE_COPY: Record<Locale, (Record<'en' | 'ru', MultypeCopy>)['en
     howToHelp: 'How to help →',
     manualRename: 'Manual rename',
     generalCategory: 'General / No Category',
-    aiMatchExact: 'exact ID match',
-    aiMatchStrong: 'strong ID match',
-    aiMatchPartial: 'partial ID match',
+    tiedMatches: 'Equally ranked matches',
+    knowledgeLabel: 'Name from the site dictionary',
+    matchScore: 'Filename match score',
+    aiMatchExact: 'Filename token matches a reference ID',
+    aiMatchStrong: 'Filename token matches a reference field',
+    aiMatchPartial: 'Partial filename match',
     aiSourceFiles: 'Source buff files',
     aiMatrixSet: 'Set',
   },
@@ -225,7 +231,7 @@ export const MULTYPE_COPY: Record<Locale, (Record<'en' | 'ru', MultypeCopy>)['en
     renamed: 'Переименованные',
     combined: 'Вместе',
     datamined: 'Исходные',
-    aiGuess: 'Догадка AI',
+    aiGuess: 'Подбор названий',
     search: 'Поиск',
     searchPlaceholder: 'Поиск по исходным ключам и новым названиям...',
     clearSearch: 'Очистить поиск',
@@ -300,9 +306,12 @@ export const MULTYPE_COPY: Record<Locale, (Record<'en' | 'ru', MultypeCopy>)['en
     howToHelp: 'Как помочь →',
     manualRename: 'Ручной rename',
     generalCategory: 'Общее / без категории',
-    aiMatchExact: 'точное совпадение ID',
-    aiMatchStrong: 'сильное совпадение ID',
-    aiMatchPartial: 'частичное совпадение ID',
+    tiedMatches: 'Равнозначные совпадения',
+    knowledgeLabel: 'Название из словаря сайта',
+    matchScore: 'Оценка сходства по имени файла',
+    aiMatchExact: 'Часть имени файла совпадает с ID в справочнике',
+    aiMatchStrong: 'Часть имени файла совпадает с полем справочника',
+    aiMatchPartial: 'Частичное совпадение имени файла',
     aiSourceFiles: 'Исходные buff-файлы',
     aiMatrixSet: 'Комплект',
   },

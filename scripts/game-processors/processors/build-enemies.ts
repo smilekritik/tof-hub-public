@@ -1,6 +1,7 @@
 import { readGameSourceFileSync } from './game-source-reader';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveProjectRoot, resolveRawDir } from './processor-paths';
 
 function readJsonFile(filePath) {
   if (!fs.existsSync(filePath)) return null;
@@ -11,34 +12,6 @@ function readJsonFile(filePath) {
     console.error(`[build-enemies] Error reading JSON at ${filePath}:`, e.message);
     return null;
   }
-}
-
-function resolveProjectRoot() {
-  const customArg = process.argv.find((arg) => arg.startsWith('--project-root='));
-  if (customArg) return path.resolve(customArg.slice('--project-root='.length));
-  let cur = __dirname;
-  for (let i = 0; i < 5; i++) {
-    if (fs.existsSync(path.join(cur, 'package.json'))) return cur;
-    cur = path.resolve(cur, '..');
-  }
-  return path.resolve(__dirname, '../..');
-}
-
-function resolveRawDir(projectRoot) {
-  const customArg = process.argv.find((arg) => arg.startsWith('--raw-dir='));
-  if (customArg) return path.resolve(customArg.split('=')[1]);
-
-  const candidateDirs = [
-    path.join(projectRoot, 'raw_exports'),
-    path.join(projectRoot, '..', 'temperary'),
-    path.join(projectRoot, 'temperary'),
-    path.join(projectRoot, '..', 'raw_exports')
-  ];
-
-  for (const dir of candidateDirs) {
-    if (fs.existsSync(dir)) return dir;
-  }
-  return path.join(projectRoot, 'raw_exports');
 }
 
 function findFile(rawDir, relCandidates) {
@@ -259,7 +232,9 @@ function resolveEnemyName(codename, row, locResolver) {
 
 function buildEnemiesDataset() {
   const projectRoot = resolveProjectRoot();
-  const rawDir = resolveRawDir(projectRoot);
+  const rawDir = resolveRawDir(projectRoot, {
+    relativeCandidates: ['raw_exports', '../temperary', 'temperary', '../raw_exports'],
+  });
   const stageDatamineDir = path.join(projectRoot, 'datamine');
 
   const standardPath = findFile(rawDir, [

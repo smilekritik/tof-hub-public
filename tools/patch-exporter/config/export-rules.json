@@ -2929,6 +2929,615 @@
       "type": "png",
       "required": false,
       "why": "season and event backgrounds in new UI folders"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/FB/GuardingTower/GT_game/2/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/FB/GuardingTower/GT_game/fuke202508/LSFZ/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12])[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/Horseracing/Horse_Activity/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/JMYY/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/SSDJ/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/SealedBook/renwu/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/SeriesActivityBase/HAYGKH/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/SeriesActivityBase/NDXQ/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/SeriesActivityBase/SXKX/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/SeriesActivityBase/YSSX/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/SpaceMovie/N/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/SpaceMovie/X/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/TheAsianGames/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/ZBWW/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/huodong/NewGgy/XinRen/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/qymz/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/sealedbook_eva/YYQWX/main/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/xyqy/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Activity/xyqy/XJAY/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/AdvancedGashapon/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/AnniversaryMecha/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/AnniversaryMecha/MechaRogue/shop/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/AnniversaryMecha/jijiacang/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/AutoChess/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/BLEDJS/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/BidKing/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Biochemistry/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/BossInvasion/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/BreakFate/activity_taofa/daodan/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Cafe/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/ChosenGarden/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/CoconutBattle/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/DangAn/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Eva_main/huiyilu/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/GWZJ/pingtu/pingtu/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/HostageRescueGame/ui/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Intruder/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/JDZF/main/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/JKSY/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/JXKG/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/JXKG/fyyx/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/KaChe/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/LoveSupport/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Mount/gaise/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Orienteering/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/QTE/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Racing/Track/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/RhythmGame/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/ScenicSpot/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/SeasonRecycle_MMO/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/SecretAction/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/SecretTest/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/SoloLeague/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/SquatJump/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/SteampunkMarket/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/StorySelect_Rookie/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/Talent/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/TechSystem/publish/Sea/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/ThrowBomb/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/TreasureMap/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/WeiZhuang/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/ZFTP/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/campbattle/battlemainform/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/chouka/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/chouka/Newchouka/UP28_NY/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/emby/emby/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/fanli/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/fuben/taofazuozhan/BG(?:[_-][a-z0-9]+|[0-9]+)?\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/increasedcharm/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/login/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/mingzou/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/nuoyinzhili/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/paopao/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/plugin/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/qlcj/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/taikong/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/worldwarsystem/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/xiaoxiaole/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/xiuxian/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/zhongduan/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/Resources/UI/zuizhongbingqi/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/SevenForest/Blueprint/UI/BigSecretClone/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/SevenForest/Blueprint/UI/ChessboardGame/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/SevenForest/Blueprint/UI/EludeFist/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
+    },
+    {
+      "category": "textures",
+      "type": "png",
+      "required": false,
+      "pattern": "Hotta/Content/SevenForest/Blueprint/UI/HuntingTower/(?:[^/]+/)*[^/]*(?:bg|bkg|bgk|background|wallpaper|beijing|huodongZH[12]|_bj)[^/]*\\.uasset:png",
+      "why": "Reviewed artwork background family; only candidate texture filenames"
     }
   ],
   "requirements": [

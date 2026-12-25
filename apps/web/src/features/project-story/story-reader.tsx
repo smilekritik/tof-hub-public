@@ -1,6 +1,7 @@
 'use client';
 
-import {useEffect, useRef, useState, type MouseEvent, type ReactNode} from 'react';
+import {useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode} from 'react';
+import {useSiteHeaderInset} from '@/components/site-shell/use-site-header-inset';
 import {Lightbox} from '@tof-hub/ui';
 import type {StoryChapter} from './render-story';
 import styles from './story.module.css';
@@ -13,6 +14,7 @@ const COPY = {
 
 export function StoryReader({chapters, children, language}: {chapters: StoryChapter[]; children: ReactNode; language:'en'|'ru'}) {
   const copy = COPY[language];
+  const headerInset = useSiteHeaderInset(true);
   const root = useRef<HTMLDivElement>(null);
   const mobileContents = useRef<HTMLDetailsElement>(null);
   const translatedAnchor = useRef<string | null>(null);
@@ -49,6 +51,8 @@ export function StoryReader({chapters, children, language}: {chapters: StoryChap
         if (heading.getBoundingClientRect().top > readingLine) break;
         current = heading;
       }
+      const scroller = document.scrollingElement;
+      if (scroller && scroller.scrollTop > 0 && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 2) current = headings.at(-1);
       const id = current?.id ?? '';
       const owner = owners.get(id) ?? chapters[0]?.id ?? '';
       setActive(owner);
@@ -147,7 +151,7 @@ export function StoryReader({chapters, children, language}: {chapters: StoryChap
     setImage({src:anchor.href, alt:preview.alt});
   };
 
-  return <div ref={root} className={styles.reader} onClick={openImage} data-story-ready={ready}>
+  return <div ref={root} className={styles.reader} onClick={openImage} data-story-ready={ready} style={{'--story-header-height':`${headerInset || 60}px`} as CSSProperties}>
     <aside className={styles.sidebar} lang={language}>
       <nav aria-label={copy.contents}>
         <p className={styles.contentsLabel}>{copy.contents}</p>
@@ -159,8 +163,8 @@ export function StoryReader({chapters, children, language}: {chapters: StoryChap
         <button type="button" disabled={!ready} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? copy.play : copy.pause}</button>
         <a href={`https://github.com/smilekritik/tof-hub-public/blob/main/docs/case-study${language === 'ru' ? '.ru' : ''}.md`} target="_blank" rel="noopener noreferrer">{copy.source} ↗</a>
       </div>
-      <details ref={mobileContents} className={styles.mobileContents} lang={language}>
-        <summary>{copy.contents}</summary>
+      <details ref={mobileContents} className={styles.mobileContents} lang={language} onKeyDown={event=>{if(event.key==="Escape"&&mobileContents.current?.open){event.preventDefault();mobileContents.current.open=false;mobileContents.current.querySelector("summary")?.focus();}}}>
+        <summary><span>{copy.contents}</span><span className={styles.mobileCurrent} title={chapters.find(chapter=>chapter.id===active)?.title}>{chapters.find(chapter=>chapter.id===active)?.title}</span></summary>
         <nav aria-label={copy.contents}>{links}</nav>
       </details>
       {children}

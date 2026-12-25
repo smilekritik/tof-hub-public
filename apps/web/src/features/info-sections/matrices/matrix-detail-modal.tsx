@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Modal, GameBadge as Badge } from "@tof-hub/ui";
 import { gameAsset, gameAssetPng, gameAssetWebp } from "@tof-hub/game-assets";
-import { getElementLabel, getRoleLabel, normalizeElement, normalizeRole } from "@tof-hub/game-domain";
+import { getElementLabel, getRoleLabel, normalizeElement, normalizeRole, orderedMatrixEffectPieceCount } from "@tof-hub/game-domain";
 import {
   MATRIX_SLOT_CONFIGS,
   CANONICAL_CHAR_ID_MAP,
@@ -304,7 +304,7 @@ export const MatrixDetailModal: React.FC<MatrixDetailModalProps> = ({
                 // The legacy contract renders the ordered 2-piece and 4-piece
                 // effects. Keep the fallback deterministic when older payloads
                 // incorrectly repeat the first count on the second effect.
-                const pieceCount = idx === 0 ? 2 : effect.piece_count === 2 ? 4 : effect.piece_count || effect.count || 4;
+                const pieceCount = orderedMatrixEffectPieceCount(effect, idx);
                 const effectTitle = strings.pieceSet.replace("{count}", String(pieceCount));
 
                 // Find effect text for current selected star

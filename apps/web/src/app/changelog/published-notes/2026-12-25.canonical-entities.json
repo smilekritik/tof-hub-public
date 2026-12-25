@@ -1,0 +1,9 @@
+{
+  "section": "Hub & Site",
+  "tag": "FIX",
+  "href": "/datamine/bygone/",
+  "text": {
+    "en": "Canonical links now preserve the exact mode, season, floor and enemy. The sitemap separates public sections and excludes duplicate placeholder floors.",
+    "ru": "Канонические ссылки учитывают режим, сезон, этаж и противника. Карта сайта разделена по публичным разделам и исключает дублирующие этажи-заглушки."
+  }
+}

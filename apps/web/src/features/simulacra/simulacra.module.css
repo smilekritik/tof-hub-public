@@ -2969,6 +2969,7 @@ details[open] > .simPassiveSummary .simPassiveIndicator {
 }
 
 .simAssetActions {
+  flex-wrap: wrap;
   display: flex;
   gap: 0.375rem;
 }
@@ -4440,3 +4441,34 @@ details[open] > .simPassiveSummary .simPassiveIndicator,
   background: rgba(16, 185, 129, 0.18);
   color: #5eead4;
 }
+
+
+/* Simulacra listing: native layout and semantic game colors; surface colors only. */
+.simHeroPreview{display:grid;grid-template-columns:minmax(0,43%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-width:0;min-height:180px;max-height:230px;box-shadow:none;background:#14161c;border-color:rgba(255,255,255,.1)}
+.simHeroPreview .simCharHeroArtWrap{height:100%;min-height:0;aspect-ratio:auto;max-height:230px;min-width:0}
+.simHeroPreview .simCharHeroArt{object-fit:cover}
+.simHeroPreview .simCharHeroBadges{max-width:calc(100% - 65px);flex-wrap:wrap}
+.simHeroPreview .simCharHeroBody{align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:12px;padding:14px;min-width:0}
+.simHeroPreview .simCharHeroHeader{display:flex;flex-direction:column;align-items:stretch;gap:9px}
+.simHeroPreview .simCharHeroIdentity{flex:none;min-width:0}
+.simHeroPreview .simCharHeroName{font-size:clamp(18px,2vw,23px);line-height:1.24;overflow-wrap:anywhere;hyphens:none}
+.simHeroPreview .simCharHeroWeaponName{font-size:14px;margin-top:3px;line-height:1.25}
+.simHeroPreview .simHeroPrimaryStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-inline-size:0;max-inline-size:none;gap:3px}
+.simHeroPreview .simHeroPrimaryStat{min-width:0;flex-wrap:wrap;justify-content:center;padding-block:4px;gap:4px}
+.simHeroPreview .simHeroPrimaryLabel{font-size:11px}
+.simHeroPreview .simStatBoxValWrap{display:inline-flex;gap:4px}
+.simHeroPreview .simStatGradeImg{width:auto;height:20px;max-width:100%}
+.simHeroPreview .simBaseStatsGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.simHeroPreview .simStatBox{padding:7px 4px;gap:3px;min-width:0}
+.simHeroPreview .simStatBoxIcon{display:block;width:13px;height:13px}
+.simHeroPreview .simStatBoxLabel{display:flex;gap:3px;min-height:26px;font-size:10px;justify-content:center;letter-spacing:0;line-height:1.25;margin:0}
+.simHeroPreview .simStatBoxVal{font-family:inherit;font-variant-numeric:tabular-nums;font-weight:800;font-size:17px}
+@media(max-width:600px){.simHeroPreview .simCharHeroBody{padding:9px;gap:7px}.simHeroPreview .simCharHeroName{font-size:18px}.simHeroPreview .simCharHeroWeaponName{font-size:12px}.simHeroPreview .simStatBoxVal{font-size:14px}.simHeroPreview .simCharHeroBadges{max-width:none}.simHeroPreview .simStatBoxLabel{font-size:9px}}
+:global(.simulacra-listing) .simCard{background:#14161c!important}
+:global(.simulacra-listing) .simCard :global(.sim-grid-card__info){background:#14161c!important}
+
+/* User-approved normal secondary text; keep the original group-hover white. */
+:global(.simulacra-listing) .simCard:not(:hover) :global(.sim-grid-card__weapon){color:#A5ADBD!important}
+
+
+.matrixSlotTooltip{background:var(--tof-modal-surface,#101218);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.85)}

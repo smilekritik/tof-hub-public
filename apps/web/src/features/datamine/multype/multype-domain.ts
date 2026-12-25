@@ -1,3 +1,4 @@
+import type { MultypeRenamesDataset } from '@tof-hub/contracts';
 import { localized } from '@tof-hub/i18n';
 import { type Locale } from '@tof-hub/i18n';
 import type {
@@ -311,15 +312,7 @@ export function buildMultypeViewModel(
   renames: RenamesDict,
   filterState: MultypeFilterState,
   locale: Locale = 'en',
-  aiGuesses: Record<string, {
-    sourceKey: string;
-    candidates: Array<{
-      label: string;
-      labelRu?: string;
-      confidence: number;
-      evidence: string[];
-    }>;
-  }> = {}
+  aiGuesses: NonNullable<MultypeRenamesDataset['aiGuesses']> = {}
 ): MultypeViewModel {
   const isRu = locale === 'ru';
   const copy = localized(MULTYPE_COPY, locale) || MULTYPE_COPY.en;
@@ -405,10 +398,16 @@ export function buildMultypeViewModel(
         const renameResult = resolveValueRename(renames, mainKey, subKey, cleanValueKey);
         const hasRename = Boolean(renameResult.rename);
         const guess = aiGuesses[cleanValueKey] || aiGuesses[valueBaseKey];
-        const bestGuess = guess?.candidates?.[0];
-        const rawAiGuessLabel = bestGuess
-          ? (isRu ? bestGuess.labelRu || bestGuess.label : bestGuess.label)
-          : '';
+        // The scanner ranks filename matches; alphabetical order is not evidence.
+        const candidates = guess?.candidates ?? [];
+        const first = candidates[0];
+        const top = candidates.filter(c => c.confidence === first?.confidence);
+        const tied = first && top.some(c => c.entityId !== first.entityId || c.entityType !== first.entityType);
+        const alternatives = tied ? top.map(c => ({
+          label: (isRu && c.labelRu) || c.label, entityId: c.entityId, entityType: c.entityType,
+          score: c.confidence, evidence: c.evidence,
+        })) : [];
+        const bestGuess = tied ? undefined : first;
         const enriched = resolveEnrichedAiGuess(
           cleanValueKey,
           bestGuess?.label,
@@ -416,12 +415,13 @@ export function buildMultypeViewModel(
           isRu,
           locale
         );
-        const aiGuessLabel = enriched.label || rawAiGuessLabel;
+        const hasKnowledge = enriched.matchedType !== 'generic';
+        const aiGuessLabel = hasKnowledge || bestGuess ? enriched.label : '';
         const aiGuessSuitName = enriched.suitName;
         const hasDisplayedRename = hasRename || (
           filterState.mode === 'ai-guess' && Boolean(aiGuessLabel)
         );
-        const aiGuessConfidence = bestGuess?.confidence ?? (enriched.matchedType !== 'generic' ? 0.98 : null);
+        const aiGuessConfidence = hasKnowledge ? null : bestGuess?.confidence ?? null;
         const aiMatchKind = aiGuessConfidence === null
           ? ''
           : aiGuessConfidence >= 0.97
@@ -434,13 +434,7 @@ export function buildMultypeViewModel(
           return;
         }
 
-        // AI-guess mode shows only renamed content: manual renames and AI
-        // guesses (explicit candidates or knowledge-base matches). Fully
-        // unrenamed datamine keys stay hidden unless the rename filter
-        // explicitly asks for them. Note: hasDisplayedRename is true even
-        // for raw keys via the generic enriched fallback, so check the AI
-        // content explicitly here.
-        const hasAiContent = Boolean(bestGuess) || enriched.matchedType !== 'generic';
+        const hasAiContent = Boolean(first) || hasKnowledge;
         if (
           filterState.mode === 'ai-guess' &&
           filterState.renameFilter !== 'unrenamed' &&
@@ -472,6 +466,8 @@ export function buildMultypeViewModel(
           canonicalBaseKey.toLowerCase().includes(query) ||
           renameResult.rename.toLowerCase().includes(query) ||
           displayLabel.toLowerCase().includes(query) ||
+          (filterState.mode === 'ai-guess' && alternatives.some(a =>
+            a.label.toLowerCase().includes(query) || a.entityId.toLowerCase().includes(query))) ||
           Boolean(aiGuessSuitName && aiGuessSuitName.toLowerCase().includes(query));
 
         if (!valueMatchesQuery) {
@@ -492,7 +488,9 @@ export function buildMultypeViewModel(
           tooltipTitle: displayLabel,
           tooltipLines: filterState.mode === 'ai-guess'
             ? [
-                aiGuessConfidence !== null ? `${Math.round(aiGuessConfidence * 100)}% · ${aiMatchKind}` : '',
+                hasKnowledge ? copy.knowledgeLabel
+                  : bestGuess ? aiMatchKind
+                  : hasRename ? copy.manualRename : '',
                 copy.aiSourceFiles,
                 valueBaseKey,
               ]
@@ -500,7 +498,8 @@ export function buildMultypeViewModel(
           isDeduped: false,
           aiGuessLabel,
           aiGuessConfidence,
-          aiGuessEvidence: bestGuess?.evidence || (enriched.matchedType !== 'generic' ? [cleanValueKey] : []),
+          aiGuessEvidence: hasKnowledge ? [cleanValueKey] : bestGuess?.evidence ?? [],
+          tiedCandidates: alternatives,
           aiGuessSuitName,
         });
       });
@@ -518,7 +517,10 @@ export function buildMultypeViewModel(
         const byDisplay = new Map<string, MultypeValueItem>();
 
         candidateValues.forEach((entry) => {
-          const existing = byDisplay.get(entry.displayLabel);
+          // Preserve each tied file's evidence instead of merging it into a resolved label.
+          const groupKey = filterState.mode === 'ai-guess' && entry.tiedCandidates.length
+            ? JSON.stringify([entry.displayLabel, entry.primaryValueKey]) : entry.displayLabel;
+          const existing = byDisplay.get(groupKey);
           if (existing) {
             existing.allValueKeys.push(entry.primaryValueKey);
             existing.tooltipLines.push(entry.originalLabel);
@@ -535,7 +537,7 @@ export function buildMultypeViewModel(
             return;
           }
 
-          byDisplay.set(entry.displayLabel, {
+          byDisplay.set(groupKey, {
             ...entry,
             allValueKeys: [...entry.allValueKeys],
             tooltipLines: [...entry.tooltipLines],

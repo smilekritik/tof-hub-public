@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { artworkFamilyExportPatterns, canonicalArtworkPath, exactArtworkExportPattern, type BackgroundFamily } from '../../../scripts/game-processors/processors/artwork-background-selection';
 
 /**
  * Rebuilds config/export-rules.json `rules` from what the pipeline actually reads
@@ -125,6 +126,44 @@ export function referencedSiteTextures(publicDir: string): string[] {
   return [...found].sort();
 }
 
+/** Explicit artwork packages never expand to every texture in an otherwise
+ * unreferenced UI folder. Reviewed families are selected by background filenames. */
+export function declaredArtworkInputs(repoRoot: string, publicDir: string) {
+  const curated = path.join(repoRoot, 'scripts/game-processors/curated/info/arts');
+  const read = (file: string, fallback: any) => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback;
+  const families: BackgroundFamily[] = read(path.join(curated, 'artwork-background-families.json'), {families: []}).families;
+  const catalog = read(path.join(curated, 'artworks-catalog.json'), {items: []}).items;
+  const published = read(path.join(publicDir, 'game-data/en/arts.json'), {items: []}).items;
+  const decisions = read(path.join(curated, 'artwork-background-decisions.json'), {});
+  const explicit = new Map<string, string>();
+  for (const row of [...catalog, ...published]) {
+    const source = canonicalArtworkPath(row.sourcePath);
+    if (source) explicit.set(source.toLowerCase(), source);
+  }
+  // Decisions can arrive before the data materialization step. Paths in the
+  // reviewed registry are lowercased identities; extraction is case-insensitive.
+  for (const [key, value] of Object.entries(decisions) as [string, {status?: string}][]) {
+    if (value.status === 'approve' && !explicit.has(key)) {
+      const source = canonicalArtworkPath(key);
+      if (source) explicit.set(key, source);
+    }
+  }
+  return {paths: [...explicit.values()].sort(), patterns: artworkFamilyExportPatterns(families)};
+}
+
+export function appendArtworkExportRules(rules: Array<{category: string; pattern: string; type: 'json' | 'png'; required: boolean; why?: string; smallMode?: boolean}>, input: ReturnType<typeof declaredArtworkInputs>) {
+  for (const pattern of input.patterns) if (!rules.some(rule => rule.pattern === pattern)) rules.push({
+    category: 'textures', type: 'png', required: false, pattern, why: 'Reviewed artwork background family; only candidate texture filenames',
+  });
+  const covers = rules.filter(rule => rule.type === 'png').map(rule => new RegExp('^' + rule.pattern + '$', 'i'));
+  for (const source of input.paths) {
+    const pattern = exactArtworkExportPattern(source);
+    if (!pattern || covers.some(rule => rule.test(source + '.uasset:png'))) continue;
+    rules.push({category: 'textures', type: 'png', required: false, pattern, why: 'Exact reviewed artwork package'});
+    covers.push(new RegExp('^' + pattern + '$', 'i'));
+  }
+}
+
 function option(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
   return index === -1 ? undefined : process.argv[index + 1];
@@ -149,6 +188,9 @@ function main(): void {
   const publicDir = path.resolve(option('public') ?? path.join(__dirname, '../../../apps/web/public'));
   const siteTextures = referencedSiteTextures(publicDir);
   required.push(...siteTextures);
+  const artworkInputs = declaredArtworkInputs(path.resolve(__dirname, '../../..'), publicDir);
+  const explicitArtworkPaths = new Set(artworkInputs.paths.map(source => (source + '.png').toLowerCase()));
+  required.push(...artworkInputs.paths.map(source => source + '.png'));
   console.log(`Site-referenced textures kept: ${siteTextures.length} (${publicDir})`);
   // Alternative table locations the code already handles (Resources vs ResourcesOverSea, renamed folders)
   // are not read when the traced client lacks them; keep them so a client that moves a table still exports it.
@@ -170,7 +212,7 @@ function main(): void {
       continue;
     }
     const type = file.endsWith('.png') ? 'png' : file.endsWith('.json') ? 'json' : null;
-    if (!type || underRecursive(file, type)) continue;
+    if (!type || underRecursive(file, type) || (type === 'png' && explicitArtworkPaths.has(file.toLowerCase()))) continue;
     dirs[type].add(file.slice(0, file.lastIndexOf('/')));
   }
 
@@ -199,6 +241,8 @@ function main(): void {
       if (!rules.some(rule => rule.pattern === pattern)) rules.push({ category: type === 'json' ? 'tables' : 'textures', pattern, type, required: false });
     }
   }
+
+  appendArtworkExportRules(rules, artworkInputs);
 
   const requiredSet = new Set(required.map((file) => file.toLowerCase()));
   const keptRequirements = refreshDeclared ? config.requirements : config.requirements.filter((req: { paths?: string[] }) =>

@@ -4,11 +4,11 @@ import {parseProfileSlot, type BuildCapture, type ProfileSummary} from '@tof-hub
 import {loadServerGameData} from '@/lib/game-data-server';
 import {deserializeSquadState} from '@/features/comp/codecs';
 import {buildMetadata} from './index';
+import {hasEntitySelection, resolvePreviewEntity} from './entity-identity';
 import {NOINDEX_ROUTES, routeCopy, routeTitle, type PreviewEntity, type PreviewManifest} from './routes';
 
 export type SeoSearch = Record<string, string | string[] | undefined>;
 export type SeoPageProps = {searchParams?: Promise<SeoSearch>};
-const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
 
 export const loadPreviewManifest = cache(async (): Promise<PreviewManifest> => {
   const data = await loadServerGameData<PreviewManifest | null>('', 'link-previews', {throwOnNotFound:false});
@@ -24,14 +24,6 @@ const loadPreviewEntities = cache(async (pathname: string): Promise<PreviewEntit
 });
 
 export type LinkPreview = PreviewEntity & {noindex?: boolean; canonicalPath?: string; pageTitle?: string};
-const selectors: Record<string, string[]> = {
-  '/info/simulacra/':['char'], '/info/matrices/':['suit'], '/info/relics/':['relic'],
-  '/info/pets/':['pet','module'], '/info/food/':['item','dish','potion'],
-  '/info/cosmetics/':['outfit','id'], '/info/arts/':['art','id'],
-  '/datamine/items/':['item'], '/datamine/fce/':['boss'], '/datamine/oow/':['mob','floor','s','season'],
-  '/datamine/bygone/':['floor'],
-};
-
 /** Lookup is constrained to generated entities; arbitrary URL parameters never become metadata or file paths. */
 export const getLinkPreview = cache(async (href: string): Promise<LinkPreview> => {
   const url = new URL(href, 'https://preview.invalid');
@@ -54,33 +46,9 @@ export const getLinkPreview = cache(async (href: string): Promise<LinkPreview> =
       title:squad.title?.trim().slice(0,100) || 'Shared team',
       description:`${squad.server === 'mmo' ? 'MMO' : 'Standard'} · ${squad.players.length} players${names.length ? ` · ${names.slice(0,6).join(', ')}` : ''}. Weapons, matrices, traits and relics.`};
   }
-  const selector = selectors[pathname]?.find(key => url.searchParams.get(key));
-  if (!selector) return base;
-  const requested = url.searchParams.get(selector)!.toLowerCase();
-  const requestedMode = url.searchParams.get('server') || url.searchParams.get('mode');
-  const requestedSeason = url.searchParams.get('s') || url.searchParams.get('season');
+  if (!hasEntitySelection(pathname,url.searchParams)) return base;
   const entities = await loadPreviewEntities(pathname);
-  const matches = entities.filter(entity => {
-    if (!entity.path.startsWith(`${pathname}?`)) return false;
-    const candidate = new URL(entity.path, url);
-    if (candidate.pathname !== pathname) return false;
-    const canonicalSelector = selector === 'id' ? (pathname === '/info/arts/' ? 'art' : 'outfit') : ['dish','potion'].includes(selector) ? 'item' : selector === 'season' ? 's' : selector;
-    if (selectors[pathname]?.find(key => candidate.searchParams.get(key)) !== canonicalSelector) return false;
-    const id = candidate.searchParams.get(canonicalSelector)?.toLowerCase();
-    if (id !== requested && !entity.aliases?.some(alias => alias.toLowerCase() === requested)) return false;
-    const mode = candidate.searchParams.get('server') || candidate.searchParams.get('mode');
-    if (requestedMode && mode && (requestedMode === 'mmo') !== (mode === 'mmo')) return false;
-    if (selector === 'item' && pathname === '/info/food/' && url.searchParams.has('view') && candidate.searchParams.get('view') !== url.searchParams.get('view')) return false;
-    return !requestedSeason || !['mob','floor'].includes(selector) || candidate.searchParams.get('s') === requestedSeason;
-  });
-  const selected = matches.sort((a,b) => {
-    const aUrl = new URL(a.path,url), bUrl = new URL(b.path,url);
-    const values = (candidate: URL) => [...candidate.searchParams.values()];
-    const exact = (candidate: URL) => values(candidate).some(value => value.toLowerCase() === requested) ? 1 : 0;
-    const season = (candidate: URL) => Number(candidate.searchParams.get('boss')?.match(/^s(\d+)-/)?.[1] || 0);
-    const standard = (candidate: URL) => (candidate.searchParams.get('server') || candidate.searchParams.get('mode')) === 'mmo' ? 0 : 1;
-    return exact(bUrl)-exact(aUrl) || standard(bUrl)-standard(aUrl) || season(bUrl)-season(aUrl);
-  })[0];
+  const selected = resolvePreviewEntity(pathname,url,entities,manifest.defaultSeasons);
   return selected ? {...selected, noindex:false} : {...base, noindex:true};
 });
 
@@ -109,8 +77,7 @@ async function savedBuildPreview(pathname: string, base: LinkPreview): Promise<L
 export async function generatePageMetadata(path: string, props: SeoPageProps = {}): Promise<Metadata> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(await props.searchParams || {})) {
-    const item = first(value);
-    if (item) params.set(key, item);
+    for (const item of Array.isArray(value) ? value : [value]) if (item !== undefined) params.append(key,item);
   }
   const preview = await getLinkPreview(`${path}${params.size ? `?${params}` : ''}`);
   return buildMetadata({title:preview.pageTitle ?? preview.title, description:preview.description, path:preview.path,

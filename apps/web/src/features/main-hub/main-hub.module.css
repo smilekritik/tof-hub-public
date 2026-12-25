@@ -95,3 +95,62 @@
 @media (max-width: 960px) { .layout { padding: 1.75rem 1.25rem 2.25rem; } .columns { grid-template-columns: minmax(0, 1fr) 19.375rem; gap: 1.125rem; } .cardContent { padding: 1.5rem 1.25rem; } .cardContent > p { width: 75%; } .art { left: 32%; opacity: .55; }  }
 @media (max-width: 720px) { .layout { padding: 1rem 1rem 1.5rem; } .columns { grid-template-columns: minmax(0, 1fr); } .rail { padding-top: 0.375rem; } .hubs { min-height: 0; } .hubCard { min-height: 15.375rem; } .cardContent > p { width: 66%; } .art { opacity: .65; left: 36%; mask-image: linear-gradient(90deg, transparent, #000 70%); }  .tracker { padding: 1.375rem; } .branch { padding-block: 1.0625rem; } }
 @media (prefers-reduced-motion: reduce) { .layout *, .layout *::after { transition: none; } .hubCard:hover .art img { transform: none; } .hubCard[data-main-hub="tools"]:hover .art img { transform: scale(1.4); } }
+
+/* A: conservative polish of the native artwork strips. Existing content and components are unchanged. */
+.layout {--hub-panel:var(--surface-panel,#101218);--hub-border:rgba(255,255,255,.105);--hub-muted:#aba9b2;}
+.cardContent > p {font-size:.875rem;line-height:1.55;color:#d0ced7;max-width:30rem;}
+.shortcuts {gap:.375rem .5rem;max-width:86%;}
+/* An opaque link face maintains contrast even where game artwork meets the button row. */
+.shortcuts a {background:#1b1e26;border-color:rgba(255,255,255,.13);min-height:1.875rem;color:#eeedf2;}
+.shortcuts a:hover {background:#252933;border-color:rgba(255,255,255,.24);}
+.shortcuts a:focus-visible {outline-color:var(--hub-gold);}
+.action {font-size:.75rem;font-weight:500;gap:.45rem;align-items:center;margin-top:.875rem;}
+.action::after {content:'›';font-size:1.125rem;line-height:.75;}
+.art {left:42%;mask-image:linear-gradient(90deg,transparent 0%,#000 46%);}
+.hubCard[data-main-hub="info"] .art img {object-position:center 22%;}
+.hubCard[data-main-hub="tools"] .art img {object-position:86% 50%;transform:scale(1.34);transform-origin:83% center;}
+.hubCard[data-main-hub="tools"]:hover .art img,.hubCard[data-main-hub="tools"]:focus-within .art img {transform:scale(1.36);}
+.hubCard[data-main-hub="datamine"] .art img {object-position:86% 50%;}
+.monitorStatus {font-size:.6875rem;}
+.groupTitle {font-size:.625rem;letter-spacing:.045em;}
+.scaleNote,.fileType {font-size:.6875rem;line-height:1.5;}
+.patcher > p:not(.fileType),.instructions {font-size:.75rem;line-height:1.45;}
+.branchButton:disabled {cursor: default;}
+.branchButton:not(:disabled):hover {background:rgba(255,255,255,.035);}
+@media (min-width:1100px) and (max-height:800px){.monitorStatus,.scaleNote {font-size:.625rem;line-height:1.3}.groupTitle {font-size:.5625rem}.fileType{font-size:.625rem}.cardContent > p {font-size:.8125rem}.shortcuts a {min-height:1.75rem}.action {margin-top:.75rem}}
+@media (min-width:721px) and (max-width:1160px){.shortcuts {max-width:100%}.art {left:36%;opacity:.68}.cardContent > p {width:78%}.columns {gap:.875rem}}
+@media (max-width:720px){
+  .hubs{grid-template-rows:none;grid-auto-rows:auto;}
+  .hubCard {min-height:0;}
+  .cardContent {padding:1.125rem 1rem 1rem;justify-content:flex-start;}
+  .cardContent h2 {font-size:1.8125rem;}
+  .cardContent > p {width:65%;max-width:none;min-height:5.25rem;font-size:.8125rem;line-height:1.45;margin:.5rem 0 1rem;}
+  .art {left:38%;right:0;top:0;bottom:auto;height:9.75rem;opacity:.72;mask-image:linear-gradient(90deg, transparent,#000 48%);}
+  .art::after {content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--hub-panel),transparent 30%);}
+  .hubCard[data-main-hub="info"] .art img {object-position:60% 22%;}
+  .hubCard[data-main-hub="tools"] .art {left:42%;mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.14) 35%,#000 72%);}
+  .hubCard[data-main-hub="tools"] .art img {object-position:98% center;transform:scale(1.22);transform-origin:right center;}
+  .hubCard[data-main-hub="tools"]:hover .art img,.hubCard[data-main-hub="tools"]:focus-within .art img {transform:scale(1.24);}
+  .hubCard[data-main-hub="datamine"] .art img {object-position:95% center;}
+  .shortcuts {max-width:100%;gap:.375rem;}
+  .shortcuts a {min-height:2.25rem;padding-inline:.625rem;max-width:100%;white-space:normal;line-height:1.25;}
+  .action {margin-top:.875rem;min-height:1.5rem;}
+  .tracker{padding:1rem;}
+  .trackerHeader{flex-wrap:wrap;gap:.375rem;align-items:baseline;}
+  .branchGroup{padding-inline:.5rem;}
+  .branch{padding-block:.5rem;}
+  .branchTop{font-size:.8125rem;}
+  .branchMeta{font-size:.75rem;line-height:1.3;}
+  .rail{padding-top:.125rem;}
+}
+@media(max-width:350px){.cardContent > p {width:72%;}.art{left:35%;opacity:.55}.layout{padding-inline:.75rem}.trackerHeader h2{flex-basis:100%}.shortcuts a{padding-inline:.5rem}}
+@media(prefers-reduced-motion:reduce){.hubCard[data-main-hub="tools"]:hover .art img,.hubCard[data-main-hub="tools"]:focus-within .art img{transform:scale(1.34)}}
+
+/* Native Modal / table appearance: neutral surfaces, never change the global table/control tokens. */
+.layout :global(.tool-table-panel) {
+  --tool-table-surface:var(--surface-panel,#101218);
+  --tool-table-header:#14161c;
+  --tool-panel-border:rgba(255,255,255,.105);
+}
+.layout :global(.tool-table-panel) :global(.text-slate-400) {color:#b4b2bb;}
+.layout :global(.tool-table-panel) :global(.text-slate-200) {color:#dedce3;}

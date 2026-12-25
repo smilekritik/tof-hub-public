@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 
 const MAX_SCANNED_BYTES = 4 * 1024 * 1024;
 const PUBLIC_ROUTES = new Set(['about', 'api', 'changelog', 'contribute', 'datamine', 'feedback', 'info', 'privacy', 'projects', 'story', 'tools', 'og']);
+const PUBLIC_SITEMAP_FILES = new Set(['apps/web/src/app/sitemap.xml/route.ts','apps/web/src/app/sitemap/[section]/route.ts']);
 const SCRIPT_ENTRIES = new Set(['bootstrap.mjs','check-build-inputs.mjs','check-public-source.mjs','generate-import-examples.ts','import-json.mjs','install-public-data.mjs','README.md','setup.mjs','update-service.mjs','validate-import-examples.ts']);
 const BINARY_OR_MEDIA = /\.(?:pem|key|pfx|p12|exe|dll|zip|7z|svg|png|webp|jpe?g|gif|mp4|webm|woff2?|ttf|dump)$/i;
 // Reviewed editorial illustrations for the public case study, not exported game catalogs.
@@ -28,10 +29,11 @@ for (const file of files) {
   if (/^(?:deploy-live|notes|local-deploy|ignore|\.data|\.claude|\.codebase-memory)\//.test(file)) report(file, 'private working files');
   if (/^pipeline\/(?:raw|staging|normalized|reports)\/(?!\.gitkeep$)/.test(file)) report(file, 'pipeline working output');
   if (file === 'scripts/game-processors/curated/info/arts/artwork-history.json') report(file, 'mutable artwork discovery input belongs to the bootstrap/data pipeline');
+  if (file === 'scripts/game-processors/curated/info/arts/artwork-background-decisions.json') report(file, 'game-derived artwork review registry belongs to local data');
   if (/^scripts\/[^/]+$/.test(file) && !SCRIPT_ENTRIES.has(file.slice('scripts/'.length))) report(file, 'unexpected top-level script; use the current scripts directory layout');
 
   const route = /^apps\/web\/src\/app\/([^/]+)\//.exec(file)?.[1];
-  if (route && !PUBLIC_ROUTES.has(route)) report(file, 'unexpected top-level route');
+  if (route && !PUBLIC_ROUTES.has(route) && !PUBLIC_SITEMAP_FILES.has(file)) report(file, 'unexpected top-level route');
 
   if (!fs.existsSync(file) || fs.statSync(file).size > MAX_SCANNED_BYTES || ALLOWED_MEDIA.test(file)) continue;
   const text = fs.readFileSync(file, 'utf8');
@@ -40,6 +42,10 @@ for (const file of files) {
     for (const match of importers.matchAll(/^  ((?:apps|packages|tools)\/[^:]+):$/gm)) {
       if (!fs.existsSync(`${match[1]}/package.json`)) report(file, `workspace importer has no public package: ${match[1]}`);
     }
+  }
+  if (file === 'scripts/game-processors/curated/info/arts/artworks-catalog.json') {
+    const catalog = JSON.parse(text);
+    if (catalog.items?.some(item => item.sourceFingerprint || item.sourceVersion || item.sourceOrigin)) report(file, 'game-derived artwork provenance belongs to local data');
   }
   if (file === 'tools/patch-exporter/config/export-rules.json') {
     const rules = JSON.parse(text);

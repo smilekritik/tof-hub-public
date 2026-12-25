@@ -1,0 +1,9 @@
+{
+  "section": "Info",
+  "tag": "FIX",
+  "href": "/info/simulacra/changelog/",
+  "text": {
+    "en": "Simulacra history keeps the selected game mode on initial load and when returning to the catalog.",
+    "ru": "История симулякров сохраняет выбранный режим игры при загрузке и возвращении в каталог."
+  }
+}

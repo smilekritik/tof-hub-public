@@ -1,0 +1,57 @@
+{
+  "en": {
+    "analytics": "Statistics also include screen size and language. If tool-event tracking is enabled, it records predefined filter categories, action types, operation results and durations, not raw search text or imported payloads.",
+    "build": "The complete imported backpack is returned to the browser for use in the optimizer; it is not stored as a backpack record on the server. Eligible gear may contribute to rankings. Some game clients and versions are not eligible for publication.",
+    "wish": "Personal Wish Tracker history requires a device access token or a previously authorized IP address. Tokens are stored in the browser; the server stores token hashes and remembered IP addresses. The player directory and aggregate wish statistics are separate public views."
+  },
+  "ru": {
+    "analytics": "Статистика также включает размер экрана и язык. Если включён учёт действий в инструментах, передаются только заранее определённые категории фильтров, типы действий, результаты и длительность операций, но не введённый текст поиска или импортированные данные.",
+    "build": "Полный импортированный рюкзак возвращается в браузер для работы оптимизатора и не сохраняется на сервере как запись рюкзака. Подходящая экипировка может учитываться в рейтингах. Данные некоторых клиентов и версий игры не публикуются.",
+    "wish": "Для просмотра личной истории круток необходим токен доступа устройства или ранее разрешённый IP-адрес. Токены хранятся в браузере; сервер хранит хеши токенов и запомненные IP-адреса. Список игроков и сводная статистика круток являются отдельными публичными разделами."
+  },
+  "de": {
+    "analytics": "Die Statistik umfasst außerdem Bildschirmgröße und Sprache. Wenn die Erfassung von Tool-Ereignissen aktiviert ist, werden vordefinierte Filterkategorien, Aktionstypen, Ergebnisse und Dauer von Vorgängen erfasst, nicht aber eingegebene Suchtexte oder importierte Daten.",
+    "build": "Das vollständig importierte Inventar wird zur Verwendung im Optimierer an den Browser zurückgegeben und nicht als Inventardatensatz auf dem Server gespeichert. Geeignete Ausrüstung kann in Ranglisten einfließen. Daten bestimmter Spielclients und -versionen können nicht veröffentlicht werden.",
+    "wish": "Für den persönlichen Wunschverlauf ist ein Geräte-Zugriffstoken oder eine zuvor autorisierte IP-Adresse erforderlich. Token werden im Browser gespeichert; der Server speichert Token-Hashes und gemerkte IP-Adressen. Spielerverzeichnis und aggregierte Wunschstatistiken sind separate öffentliche Ansichten."
+  },
+  "es": {
+    "analytics": "Las estadísticas también incluyen el tamaño de pantalla y el idioma. Si se activa el seguimiento de eventos de las herramientas, registra categorías de filtros predefinidas, tipos de acciones, resultados y duración de las operaciones, no el texto de búsqueda ni los datos importados.",
+    "build": "El inventario completo importado se devuelve al navegador para usarlo en el optimizador; no se guarda en el servidor como registro de inventario. El equipo que cumpla los requisitos puede contribuir a las clasificaciones. Los datos de algunos clientes y versiones del juego no se pueden publicar.",
+    "wish": "El historial personal de tiradas requiere un token de acceso del dispositivo o una dirección IP autorizada previamente. Los tokens se guardan en el navegador; el servidor guarda sus hashes y las direcciones IP recordadas. El directorio de jugadores y las estadísticas agregadas de tiradas son vistas públicas separadas."
+  },
+  "fr": {
+    "analytics": "Les statistiques comprennent aussi la taille de l’écran et la langue. Si le suivi des événements des outils est activé, il enregistre des catégories de filtres prédéfinies, des types d’actions, des résultats et des durées d’opération, et non le texte des recherches ou les données importées.",
+    "build": "L’inventaire importé complet est renvoyé au navigateur pour l’optimiseur ; il n’est pas enregistré sur le serveur en tant qu’inventaire. Les équipements éligibles peuvent contribuer aux classements. Les données de certains clients et versions du jeu ne peuvent pas être publiées.",
+    "wish": "L’historique personnel des tirages nécessite un jeton d’accès de l’appareil ou une adresse IP autorisée précédemment. Les jetons sont stockés dans le navigateur ; le serveur conserve leurs empreintes numériques et les adresses IP mémorisées. L’annuaire des joueurs et les statistiques agrégées de tirages sont des vues publiques distinctes."
+  },
+  "id": {
+    "analytics": "Statistik juga mencakup ukuran layar dan bahasa. Jika pelacakan peristiwa alat diaktifkan, statistik merekam kategori filter yang telah ditentukan, jenis tindakan, hasil, dan durasi operasi, bukan teks pencarian mentah atau data impor.",
+    "build": "Inventaris impor lengkap dikembalikan ke browser untuk digunakan dalam pengoptimal dan tidak disimpan sebagai catatan inventaris di server. Perlengkapan yang memenuhi syarat dapat berkontribusi pada peringkat. Data dari beberapa klien dan versi game tidak memenuhi syarat untuk dipublikasikan.",
+    "wish": "Riwayat gacha pribadi memerlukan token akses perangkat atau alamat IP yang sebelumnya diizinkan. Token disimpan di browser; server menyimpan hash token dan alamat IP yang diingat. Direktori pemain dan statistik gacha agregat merupakan tampilan publik terpisah."
+  },
+  "ja": {
+    "analytics": "統計には画面サイズと言語も含まれます。ツールのイベント計測が有効な場合は、事前に定義された絞り込みカテゴリ、操作の種類、結果、所要時間を記録し、検索文字列そのものやインポートされたデータは記録しません。",
+    "build": "インポートした所持品一覧全体はオプティマイザーで利用するためブラウザーに返され、サーバーに所持品の記録として保存されません。条件を満たした装備はランキングに反映される場合があります。一部のゲームクライアントやバージョンのデータは公開対象外です。",
+    "wish": "個人のガチャ履歴の閲覧には、端末のアクセストークンまたは以前に許可されたIPアドレスが必要です。トークンはブラウザーに保存され、サーバーにはトークンのハッシュ値と記録されたIPアドレスが保存されます。プレイヤー一覧とガチャの集計統計は別の公開ページです。"
+  },
+  "ko": {
+    "analytics": "통계에는 화면 크기와 언어도 포함됩니다. 도구 이벤트 추적이 활성화되면 미리 정해진 필터 범주, 작업 유형, 결과 및 소요 시간을 기록하며 검색 원문이나 가져온 데이터는 기록하지 않습니다.",
+    "build": "가져온 전체 인벤토리는 최적화 도구에서 사용하도록 브라우저에 반환되며 서버에 인벤토리 기록으로 저장되지 않습니다. 조건을 충족하는 장비는 랭킹에 반영될 수 있습니다. 일부 게임 클라이언트와 버전의 데이터는 공개 대상이 아닙니다.",
+    "wish": "개인 뽑기 기록을 열람하려면 기기 접근 토큰 또는 이전에 허가된 IP 주소가 필요합니다. 토큰은 브라우저에 저장되며 서버는 토큰 해시와 기억된 IP 주소를 저장합니다. 플레이어 목록과 뽑기 집계 통계는 별도의 공개 화면입니다."
+  },
+  "pt": {
+    "analytics": "As estatísticas também incluem o tamanho do ecrã e o idioma. Se o acompanhamento de eventos das ferramentas estiver ativo, regista categorias de filtros predefinidas, tipos de ações, resultados e duração das operações, não o texto de pesquisa nem os dados importados.",
+    "build": "O inventário importado completo é devolvido ao navegador para utilização no otimizador e não é guardado no servidor como um registo de inventário. Equipamentos elegíveis podem contribuir para as classificações. Os dados de alguns clientes e versões do jogo não são elegíveis para publicação.",
+    "wish": "O histórico pessoal de sorteios requer um token de acesso do dispositivo ou um endereço IP previamente autorizado. Os tokens são guardados no navegador; o servidor guarda os hashes dos tokens e os endereços IP memorizados. O diretório de jogadores e as estatísticas agregadas de sorteios são vistas públicas separadas."
+  },
+  "th": {
+    "analytics": "สถิติยังรวมถึงขนาดหน้าจอและภาษา หากเปิดใช้การติดตามเหตุการณ์ของเครื่องมือ ระบบจะบันทึกหมวดหมู่ตัวกรองที่กำหนดไว้ล่วงหน้า ประเภทการกระทำ ผลลัพธ์ และระยะเวลาการทำงาน โดยไม่บันทึกข้อความค้นหาดิบหรือข้อมูลที่นำเข้า",
+    "build": "รายการสัมภาระที่นำเข้าทั้งหมดจะถูกส่งกลับไปยังเบราว์เซอร์เพื่อใช้ในเครื่องมือปรับแต่ง และไม่ถูกเก็บเป็นบันทึกรายการสัมภาระบนเซิร์ฟเวอร์ อุปกรณ์ที่เข้าเกณฑ์อาจถูกนำไปใช้ในการจัดอันดับ ข้อมูลจากไคลเอนต์และเกมบางเวอร์ชันไม่สามารถเผยแพร่ได้",
+    "wish": "การดูประวัติการสุ่มส่วนตัวต้องใช้โทเค็นการเข้าถึงของอุปกรณ์หรือที่อยู่ IP ที่ได้รับอนุญาตก่อนหน้านี้ โทเค็นจะเก็บไว้ในเบราว์เซอร์ ส่วนเซิร์ฟเวอร์เก็บค่าแฮชของโทเค็นและที่อยู่ IP ที่จดจำไว้ รายชื่อผู้เล่นและสถิติการสุ่มแบบรวมเป็นหน้าสาธารณะที่แยกกัน"
+  },
+  "zh-CN": {
+    "analytics": "统计还包括屏幕尺寸和语言。如果启用了工具事件统计，将记录预先定义的筛选类别、操作类型、操作结果及耗时，不记录原始搜索文字或导入的数据。",
+    "build": "导入的完整背包会返回浏览器供装备优化工具使用，不会作为背包记录保存在服务器上。符合条件的装备可能参与排行榜。部分游戏客户端和版本的数据不符合公开条件。",
+    "wish": "查看个人抽卡记录需要设备访问令牌或之前获准的 IP 地址。令牌存储在浏览器中；服务器存储令牌的哈希值及记住的 IP 地址。玩家目录和抽卡汇总统计是独立的公开页面。"
+  }
+}

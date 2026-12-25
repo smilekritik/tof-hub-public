@@ -26,11 +26,11 @@ for (const locale of ['en', 'ru'] as const) for (const width of [1440, 390, 320]
     await page.goto('/datamine/bygone/?mode=mmo&floor=200', {waitUntil: 'networkidle', timeout: 90000});
     await expect(page.locator('[data-encounter-ready="true"]')).toBeVisible({timeout: 60000});
     await expect(page.getByRole('article', {name: ru ? 'Этаж 200' : 'Floor 200', exact: true})).toBeVisible();
-    await page.getByRole('button', {name: ru ? 'Предыдущий этаж' : 'Previous floor', exact: true}).click();
+    await page.getByRole('link', {name: ru ? 'Предыдущий этаж' : 'Previous floor', exact: true}).click();
     await expect(page).toHaveURL(/floor=199/);
-    await page.getByRole('button', {name: ru ? 'Следующий этаж' : 'Next floor', exact: true}).click();
-    await expect(page.getByRole('button', {name: ru ? 'Этаж 200 · Босс' : 'Floor 200 · Boss', exact: true})).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => page.getByRole('button', {name: ru ? 'Этаж 200 · Босс' : 'Floor 200 · Boss', exact: true}).evaluate(element => {
+    await page.getByRole('link', {name: ru ? 'Следующий этаж' : 'Next floor', exact: true}).click();
+    await expect(page.getByRole('link', {name: ru ? 'Этаж 200 · Босс' : 'Floor 200 · Boss', exact: true})).toHaveAttribute('aria-current', 'location');
+    await expect.poll(() => page.getByRole('link', {name: ru ? 'Этаж 200 · Босс' : 'Floor 200 · Boss', exact: true}).evaluate(element => {
       const item = element.closest('article')!.getBoundingClientRect();
       const panel = element.closest('[role="region"]')!.getBoundingClientRect();
       return item.top >= panel.top && item.bottom <= panel.bottom;

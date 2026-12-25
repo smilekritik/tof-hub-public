@@ -78,14 +78,15 @@ export function getEnemyDisplayName(
 
 export function getMissingBygoneEnemyName(floor: number, isRu: boolean): string {
   if (floor > 500) return '';
-  return isRu ? 'Шаблон масштабирования: BigSecret_Boss' : 'Scaling Template: BigSecret_Boss';
+  return isRu ? 'Состав противников не подтверждён' : 'Enemy lineup unconfirmed';
 }
 
 /**
  * Formats an integer with commas (e.g. 10,800).
  */
-export function formatNumber(num: number): string {
-  return Number(num || 0).toLocaleString('en-US');
+export function formatNumber(num: number | null): string {
+  if (num === null) return '—';
+  return num.toLocaleString('en-US');
 }
 
 /**

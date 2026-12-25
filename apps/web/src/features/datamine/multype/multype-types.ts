@@ -12,6 +12,14 @@ export type MultypeElementFilter =
   | 'super';
 export type MultypePalette = 'light' | 'dark';
 
+export interface MultypeTiedCandidate {
+  label: string;
+  entityType: string;
+  entityId: string;
+  score: number;
+  evidence: string[];
+}
+
 export interface MultypeValueItem {
   primaryValueKey: string;
   allValueKeys: string[];
@@ -29,6 +37,7 @@ export interface MultypeValueItem {
   aiGuessLabel: string;
   aiGuessConfidence: number | null;
   aiGuessEvidence: string[];
+  tiedCandidates: MultypeTiedCandidate[];
   aiGuessSuitName?: string;
 }
 

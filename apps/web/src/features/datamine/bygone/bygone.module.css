@@ -526,6 +526,14 @@
   white-space: nowrap;
 }
 
+.floorLink {
+  color: inherit;
+  text-decoration: none;
+}
+.floorLink:hover, .floorLink:focus-visible {
+  text-decoration: underline;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
@@ -647,7 +655,7 @@
 .zoomBackdrop {
   position: absolute;
   inset: 0;
-  background: rgba(7, 5, 11, 0.88);
+  background: rgba(0, 0, 0, 0.88);
   backdrop-filter: blur(0.5rem);
 }
 
@@ -671,7 +679,7 @@
   justify-content: space-between;
   padding: 1rem 1.5rem;
   border-bottom: 1px solid var(--bygone-border);
-  background: var(--dm-surface-raised);
+  background: var(--tof-modal-chrome, #14161c);
 }
 
 .zoomEyebrow {

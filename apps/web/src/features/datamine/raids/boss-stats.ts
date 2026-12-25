@@ -1,5 +1,10 @@
 import type { HandbookTeamRaidData } from '../contracts/handbook';
 
+/** The original page and hub show Challenge, retaining the existing older-data fallback. */
+export function challengeRaidVariant(raid: HandbookTeamRaidData['raids'][number] | undefined) {
+  return raid?.variants.find(value => value.id.endsWith('_D_II')) ?? raid?.variants[1] ?? raid?.variants[0];
+}
+
 type Raid = HandbookTeamRaidData['raids'][number];
 type StatRow = NonNullable<Raid['bosses'][number]['stats']>[number];
 

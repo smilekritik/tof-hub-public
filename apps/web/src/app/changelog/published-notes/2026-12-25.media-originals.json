@@ -1,0 +1,9 @@
+{
+  "section": "Hub & Site",
+  "tag": "FIX",
+  "href": "/info/arts/",
+  "text": {
+    "en": "Image previews use WebP. If an original PNG is unavailable, the preview remains visible and the download can be retried.",
+    "ru": "Для предпросмотра изображений используется WebP. Если оригинал PNG недоступен, превью остаётся видимым, а скачивание можно повторить."
+  }
+}
