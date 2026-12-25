@@ -9,6 +9,7 @@ import {RankingService, type RankingQuery} from '../ranking.service';
 import {DistributedWarmupService} from '../compute/distributed-warmup.service';
 import {Optional} from '@nestjs/common';
 import {projectionInteger} from '../projection/projection-config';
+import {hubRankingQueries} from '../hub-ranking-preview';
 
 type WarmupTarget = RankingQuery & {board?: CachedBoard};
 const RAID_LOOKUP_BATCH = 500;
@@ -251,7 +252,8 @@ export class RankingCacheWarmupService implements OnApplicationBootstrap, OnModu
   private getTargets(mode: string): WarmupTarget[] {
     // 1. High-priority combinations (loaded instantly)
     const priority: WarmupTarget[] = [
-      { track: 'all', role: 'dps', limit: 100 },
+      // These are the exact unfiltered TOP100 boards reused by the compact Tools hub preview.
+      ...hubRankingQueries(),
       { track: 'all', role: 'dps', limit: 50 },
       { track: 'all', role: 'dps', limit: 50, verified: true },
       { track: 'all', role: 'dps', limit: 100, verified: true },

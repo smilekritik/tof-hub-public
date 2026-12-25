@@ -9,6 +9,7 @@ import { hubInfoReviewTranslations } from './extra/site-ui/hub-info-review';
 import { hubDatamineEncountersReviewTranslations } from './extra/site-ui/hub-datamine-encounters-review';
 import { hubDatamineFloorsReviewTranslations } from './extra/site-ui/hub-datamine-floors-review';
 import { mediaAvailabilityTranslations } from './extra/site-ui/media-availability';
+import { versionHistoryTranslations } from './extra/site-ui/version-history';
 import { hubDatamineReferenceReviewTranslations } from './extra/site-ui/hub-datamine-reference-review';
 
 // Columns: English source, German, Spanish, French, Indonesian, Japanese,
@@ -173,7 +174,7 @@ for (const [locale, extra] of Object.entries(extraTranslations)) {
     target[source.toLowerCase()] ??= text;
   }
 }
-for (const catalog of [siteUiCompletion, designReviewTranslations, hubToolsReviewTranslations, hubInfoReviewTranslations, hubDatamineEncountersReviewTranslations, hubDatamineFloorsReviewTranslations, hubDatamineReferenceReviewTranslations, mediaAvailabilityTranslations]) {
+for (const catalog of [siteUiCompletion, designReviewTranslations, hubToolsReviewTranslations, hubInfoReviewTranslations, hubDatamineEncountersReviewTranslations, hubDatamineFloorsReviewTranslations, hubDatamineReferenceReviewTranslations, mediaAvailabilityTranslations, versionHistoryTranslations]) {
   for (const [locale, additions] of Object.entries(catalog)) {
     const target = (uiTranslations[locale as Locale] ??= {}) as Record<string, string>;
     for (const [source, text] of Object.entries(additions)) {

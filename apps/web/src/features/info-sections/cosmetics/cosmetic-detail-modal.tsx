@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { useI18n } from '@/lib/i18n';
 import { GameBadge, GameRichText, MediaDownloadButton, type RarityVariant } from "@tof-hub/ui";
 import { gameAsset, gameAssetSources } from "@tof-hub/game-assets";
@@ -22,6 +22,7 @@ export const CosmeticDetailModal: React.FC<CosmeticDetailModalProps> = ({
   onOpenLightbox,
 }) => {
   const { locale } = useI18n();
+  const previewHintId = useId();
   const [copiedPath, setCopiedPath] = useState(false);
   // Opening the details plays a ready animation; closed cards and the list load only the static poster.
   const animatedSrc = isOpen && item?.animation?.status === "ready" ? item.animation.webp : null;
@@ -121,8 +122,9 @@ export const CosmeticDetailModal: React.FC<CosmeticDetailModalProps> = ({
           className={styles.modalPreviewStage}
           role="button"
           aria-disabled={!resolvedImg}
-          tabIndex={0}
-          title={name || strings.preview}
+          tabIndex={resolvedImg ? 0 : -1}
+          aria-label={name || strings.preview}
+          aria-describedby={resolvedImg ? previewHintId : undefined}
           onClick={() => {
             if (resolvedImg) {
               onOpenLightbox(lightboxSources?.png || resolvedImg, name || "", lightboxSources?.webp, item.animation);
@@ -161,6 +163,11 @@ export const CosmeticDetailModal: React.FC<CosmeticDetailModalProps> = ({
             <img src={previewImg} alt={name || ""} className={styles.modalPreviewImg} onError={previewImg !== resolvedImg ? stopAnimation : undefined} />
           ) : (
             <span className={styles.fallbackEmoji} role="img" aria-label={strings.imageUnavailable}>—</span>
+          )}
+          {resolvedImg && (
+            <span id={previewHintId} role="tooltip" className={styles.modalPreviewHint}>
+              {strings.viewFullSize} · {strings.downloadPng}
+            </span>
           )}
         </div>
 
@@ -287,7 +294,7 @@ export const CosmeticDetailModal: React.FC<CosmeticDetailModalProps> = ({
           <div className={styles.modalDownloadActions}>
             <MediaDownloadButton
               className={`${styles.modalDownloadButton} ${styles.modalDownloadButtonPng}`}
-              src={lightboxSources.png} filename={`${item.id}.png`} format="png" locale={isRu ? "ru" : locale}
+              src={lightboxSources.png} webpSrc={lightboxSources.webp} filename={`${item.id}.png`} format="png" locale={isRu ? "ru" : locale}
             >
               <span aria-hidden="true">↓</span>
               {strings.downloadPng}

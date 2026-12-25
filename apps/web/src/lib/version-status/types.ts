@@ -36,3 +36,6 @@ export interface SiteVersionStatusData extends Omit<SiteVersionStatus, 'formatte
   sourceBranch: Record<Locale, string>;
   labels: Record<Locale, VersionStatusLabels>;
 }
+
+/** Serializable server provenance without translation callbacks. */
+export type SiteVersionStatusSeed = Omit<SiteVersionStatusData, 'labels'>;

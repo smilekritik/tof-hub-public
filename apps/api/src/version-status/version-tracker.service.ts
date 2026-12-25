@@ -8,6 +8,7 @@ import { PRISMA } from '../database/database.module';
 import { resolveLauncherVersion, type LauncherObservation } from './launcher-version-source';
 
 const POLL_MS = 10 * 60 * 1000;
+const TRACKER_CACHE_MS = 30_000;
 const iso = (value: Date | null) => value?.toISOString() ?? null;
 
 /** Launcher observations persist independently of visits. PostgreSQL locks coordinate API replicas. */
@@ -17,11 +18,15 @@ export class VersionTrackerService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
   private seed: VersionTracker | null = null;
+  private trackerCache: { data: VersionTracker; expiresAt: number } | null = null;
+  private trackerEpoch = 0;
+  private trackerFlight: { epoch: number; promise: Promise<VersionTracker> } | null = null;
   constructor(@Optional() @Inject(PRISMA) private readonly prisma: PrismaClient | null) {}
 
   onModuleInit() {
     this.timer = setInterval(() => void this.tick(), POLL_MS);
     this.timer.unref();
+    void this.getTracker().catch(() => undefined);
     void this.tick();
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
@@ -68,7 +73,13 @@ export class VersionTrackerService implements OnModuleInit, OnModuleDestroy {
         catch { this.logger.warn(`Could not persist version observation for ${branch.id}`); }
       }));
     } catch { this.logger.warn('Version tracker initialization unavailable; retrying on next interval'); }
-    finally { this.running = false; }
+    finally {
+      this.running = false;
+      // Do not let an earlier cached read conceal a newly failed check or new version.
+      this.trackerEpoch++;
+      this.trackerCache = null;
+      void this.getTracker().catch(() => undefined);
+    }
   }
 
   async checkBranch(branch: TrackedBranch) {
@@ -97,7 +108,19 @@ export class VersionTrackerService implements OnModuleInit, OnModuleDestroy {
     }, {timeout: 12000, maxWait: 1500});
   }
 
-  async getTracker(): Promise<VersionTracker> {
+  getTracker(): Promise<VersionTracker> {
+    if (this.trackerCache && this.trackerCache.expiresAt > Date.now()) return Promise.resolve(this.trackerCache.data);
+    const epoch = this.trackerEpoch;
+    if (this.trackerFlight?.epoch === epoch) return this.trackerFlight.promise;
+    const promise = this.readTracker().then(data => {
+      if (epoch !== this.trackerEpoch) return this.getTracker();
+      this.trackerCache = {data, expiresAt: Date.now() + TRACKER_CACHE_MS};
+      return data;
+    }).finally(() => { if (this.trackerFlight?.promise === promise) this.trackerFlight = null; });
+    this.trackerFlight = {epoch, promise};
+    return promise;
+  }
+  private async readTracker(): Promise<VersionTracker> {
     if (!this.prisma) throw new ServiceUnavailableException('Persistent version tracker requires PostgreSQL');
     try {
       const seed = this.loadSeed();
@@ -113,7 +136,8 @@ export class VersionTrackerService implements OnModuleInit, OnModuleDestroy {
             if (delta || a.origin !== 'legacy' || b.origin !== 'legacy') return delta;
             return source.history.findIndex((event) => event.id === a.id) - source.history.findIndex((event) => event.id === b.id);
           }).map((event) => ({id: event.id, version: event.version, observedAt: event.observedAt.toISOString(), precision: event.precision, origin: event.origin,
-            resourceBranch: event.resourceBranch, sourceUrl: event.sourceUrl, launcherVersion: event.launcherVersion}))} : source;
+            resourceBranch: event.resourceBranch, sourceUrl: event.sourceUrl, launcherVersion: event.launcherVersion}))} :
+          {...source, version: null, changedAt: null, checkedAt: null, attemptedAt: null, error: true, history: []};
       })});
     } catch { throw new ServiceUnavailableException('Version tracker temporarily unavailable'); }
   }

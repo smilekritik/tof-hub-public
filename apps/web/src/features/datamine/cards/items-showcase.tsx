@@ -9,11 +9,10 @@ import { SectionHubCard } from '@/components/section-hub';
 import { FRAGMENT_BADGE_ICON, getRarityBorderColor, resolveMediaUrl } from '../items/items-domain';
 import { ITEMS_COPY } from '../items/items-copy';
 import type { ItemsMode } from '../items/items-types';
-import type { HubSummary } from '@/lib/hub-summary';
 import type { DatamineHubCopy } from '../hub-types';
 import s from './catalog-encounters.module.css';
 
-export function ItemsShowcase({ copy }: { copy: DatamineHubCopy; summary: HubSummary | null }) {
+export function ItemsShowcase({ copy }: { copy: DatamineHubCopy }) {
   const { locale } = useI18n();
   const t = localeText(locale), labels = ITEMS_COPY[locale];
   const [mode, setMode] = useState<ItemsMode>('gacha');

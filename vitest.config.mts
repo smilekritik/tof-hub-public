@@ -41,6 +41,8 @@ export default defineConfig({
       "react-dom": path.resolve(import.meta.dirname, "apps/web/node_modules/react-dom"),
       "react-i18next": path.resolve(import.meta.dirname, "apps/web/node_modules/react-i18next"),
       i18next: path.resolve(import.meta.dirname, "apps/web/node_modules/i18next"),
+      // Match Next server-only resolution when testing a server seed and client hydration together.
+      "server-only": path.resolve(import.meta.dirname, "apps/web/node_modules/next/dist/compiled/server-only/empty.js"),
       "next/navigation": path.resolve(import.meta.dirname, "tests/setup/mock-next-navigation.ts"),
       "@": path.resolve(import.meta.dirname, "apps/web/src"),
     },

@@ -123,6 +123,7 @@ export const ArtCardItem: React.FC<ArtCardItemProps> = ({
         {resolvedDownload && (
           <MediaDownloadButton
             src={resolvedDownload}
+            webpSrc={artwork.webpUrl || artwork.url ? gameAsset(artwork.webpUrl || artwork.url || "", "webp") : undefined}
             filename={artwork.originalFileName || `${artwork.id}.png`}
             format="png"
             locale={normalizeLocale(locale || (isRu ? 'ru' : 'en'))}

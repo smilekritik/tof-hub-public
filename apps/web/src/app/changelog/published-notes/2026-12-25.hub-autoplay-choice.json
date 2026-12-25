@@ -1,0 +1,9 @@
+{
+  "section": "Hub & Site",
+  "tag": "FIX",
+  "href": "/tools/",
+  "text": {
+    "en": "With reduced motion on, hub previews stay paused unless you press Resume. Other hubs remember that choice in the same tab.",
+    "ru": "При включённом уменьшении движения превью хабов остаются на паузе. Если нажать «Продолжить», выбор сохранится для других хабов в этой вкладке."
+  }
+}

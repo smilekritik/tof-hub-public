@@ -138,7 +138,7 @@ export function buildTitanMaximum(gear:GearDraft[],track:ElementTrack,catalog:Ra
   return drafts.length?buildTrackScore(drafts,track,catalog,role):null;
 }
 
-export function topGearDraft(gear:TopGear):GearDraft {
+export function topGearDraft(gear:Pick<TopGear,'slot'|'enhancement'|'stars'|'titan'|'augmented'|'stats'|'statsBeforeTitan'|'augments'|'rareId'|'rareLevel'|'augmentCount'>):GearDraft {
   const augmented=gear.titan||gear.augmented;
   return {id:gear.slot,equipped:true,enhancement:gear.enhancement,stars:gear.stars,titan:gear.titan,augmented,
     rows:gear.stats.map((stat,i)=>({type:stat.type,value:stat.value,beforeTitan:gear.statsBeforeTitan?.[i]??(augmented?null:stat.value)})),

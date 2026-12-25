@@ -27,9 +27,9 @@
 }
 
 .inner {
-  max-width: 70rem;
+  max-width: 83.75rem;
   margin: 0 auto;
-  padding: 1.375rem 1.25rem 2rem;
+  padding: 0.75rem 1.25rem 0.875rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -41,16 +41,10 @@
   line-height: 1.4;
 }
 
-/* Section hubs (/info/, /datamine/, /tools/) fit one screen above the footer (section-hub.module.css). */
-:global(body:has([data-section-hub])) .inner {
-  padding: 0.75rem 1.25rem 0.875rem;
-  max-width: 83.75rem;
-}
-
-@media(min-width:641px){
-  :global(body:has([data-section-hub])) .inner{flex-wrap:nowrap}
-  :global(body:has([data-section-hub])) .copyright{flex:none}
-  :global(body:has([data-section-hub])) .nav{flex:1 1 0;min-width:0;justify-content:flex-end}
+@media (min-width: 641px) {
+  .inner { flex-wrap: nowrap; }
+  .copyright { flex: none; }
+  .nav { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
 }
 
 .copyright {
@@ -107,7 +101,6 @@
 
 @media (max-width: 640px) {
   .inner {
-    padding: 1.125rem 1rem 1.75rem;
     flex-direction: column-reverse;
     align-items: flex-start;
     gap: 0.625rem;

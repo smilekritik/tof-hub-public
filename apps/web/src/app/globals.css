@@ -15,6 +15,7 @@
 @import "../../../../packages/ui/src/styles/resistance-icons.css";
 @import "../../../../packages/ui/src/styles/responsive.css";
 @import "../../../../packages/ui/src/styles/toast.css";
+@import "../../../../packages/ui/src/styles/media-download.css";
 
 /* View Transition recipes shared by React transitions in the app. */
 :root {
@@ -308,6 +309,7 @@ html {
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
   background-color: var(--dm-bg, #0b0d13);
@@ -453,6 +455,37 @@ html::-webkit-scrollbar-corner,
 
 .bleed-none {
   padding-inline: 0 !important;
+}
+
+/* The root main owns the available viewport, including nested route wrappers.
+   Ignore hidden Activity/Suspense content and modal/region loaders. */
+[data-site-main]:has(.tof-loading--page:not(:where([hidden], [hidden] *, [aria-hidden="true"], [aria-hidden="true"] *,
+    [style*="display:none" i], [style*="display:none" i] *,
+    [style*="display: none" i], [style*="display: none" i] *,
+    [role="dialog"] *, [data-tof-modal-surface] *))),
+[data-site-main] :is(main, section, article, div):has(.tof-loading--page:not(:where([hidden], [hidden] *, [aria-hidden="true"], [aria-hidden="true"] *,
+    [style*="display:none" i], [style*="display:none" i] *,
+    [style*="display: none" i], [style*="display: none" i] *,
+    [role="dialog"] *, [data-tof-modal-surface] *))) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1 0 auto;
+  min-height: 0;
+}
+[data-site-main] :is(main, section, article, div):has(.tof-loading--page:not(:where([hidden], [hidden] *, [aria-hidden="true"], [aria-hidden="true"] *,
+    [style*="display:none" i], [style*="display:none" i] *,
+    [style*="display: none" i], [style*="display: none" i] *,
+    [role="dialog"] *, [data-tof-modal-surface] *))) {
+  margin-block: 0;
+  padding-block: 0;
+}
+[data-site-main] .tof-loading--page:not(:where([hidden], [hidden] *, [aria-hidden="true"], [aria-hidden="true"] *,
+    [style*="display:none" i], [style*="display:none" i] *,
+    [style*="display: none" i], [style*="display: none" i] *,
+    [role="dialog"] *, [data-tof-modal-surface] *)) {
+  flex: 1 0 auto;
+  min-height: 0;
 }
 
 /* Root loading fallback: center the shared loading state in the viewport

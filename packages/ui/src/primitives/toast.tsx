@@ -8,6 +8,7 @@ interface ToastEntry {id:string;message:ReactNode;tone:'info'|'error';duration:n
 interface ToastApi {notify:(message:ReactNode,options?:ToastOptions)=>string;dismiss:(id:string)=>void}
 interface ToastState extends ToastApi {entries:ToastEntry[];pause:(id:string,value:boolean)=>void;closeLabel:string}
 const ToastContext=createContext<ToastState|null>(null);
+const ToastActionsContext=createContext<ToastApi|null>(null);
 
 function ToastItem({entry,dismiss,pause,closeLabel,mirror=false}:{entry:ToastEntry;dismiss:(id:string)=>void;pause:ToastState['pause'];closeLabel:string;mirror?:boolean}) {
   const setPaused=(value:boolean)=>pause(entry.id,value);
@@ -42,13 +43,17 @@ export function ToastProvider({children,closeLabel='Dismiss notification',label=
     return id;
   },[]);
   const api=useMemo(()=>({notify,dismiss,entries,pause,closeLabel}),[notify,dismiss,entries,pause,closeLabel]);
-  return <ToastContext.Provider value={api}>{children}{mounted&&createPortal(
+  const actions=useMemo(()=>({notify,dismiss}),[notify,dismiss]);
+  return <ToastActionsContext.Provider value={actions}><ToastContext.Provider value={api}>{children}{mounted&&createPortal(
     <aside className="tof-toast-viewport" aria-label={label}>{entries.map(entry=><ToastItem key={entry.id} entry={entry} dismiss={dismiss} pause={pause} closeLabel={closeLabel}/>)}</aside>,document.body)}
-  </ToastContext.Provider>;
+  </ToastContext.Provider></ToastActionsContext.Provider>;
 }
 
+/** Optional access for shared controls that also render outside the application provider. */
+export function useOptionalToast():ToastApi|null { return useContext(ToastActionsContext); }
+
 export function useToast():ToastApi {
-  const api=useContext(ToastContext);
+  const api=useOptionalToast();
   if(!api)throw new Error('useToast requires ToastProvider');
   return api;
 }

@@ -33,13 +33,12 @@
 @media(max-width:360px){.tool>span>span{font-size:10.5px}}
 @media(min-width:881px) and (max-height:620px){.hub{height:auto;min-height:570px}}
 
-/* Match the reviewed Datamine rail, while letting taller native previews extend
+/* Keep the shared rail width; let taller native previews extend
    the page rather than clipping content inside a fixed-height stage. */
 @media (min-width: 881px) {
   .deck[data-hub-kind=datamine] .hub {
     height: auto;
     min-height: max(500px, min(648px, calc(100dvh - 180px)));
-    grid-template-columns: minmax(274px, 30.5%) minmax(0, 1fr);
   }
   .deck[data-hub-kind=tools] .hub {
     height: auto;
@@ -51,9 +50,6 @@
   .deck[data-hub-kind=datamine] .playbar { gap: 15px; padding: 5px 12px 0; font-size: 12px; }
   .deck[data-hub-kind=datamine] .playbar button { min-height: 36px; }
 }
-@media (min-width: 881px) and (max-width: 1180px) {
-  .deck[data-hub-kind=datamine] .hub { grid-template-columns: minmax(250px, 33%) minmax(0, 1fr); }
-}
 @media (min-width: 881px) and (max-height: 760px) {
   .deck[data-hub-kind=datamine] .tool b { font-size: 15px; }
   .deck[data-hub-kind=datamine] .tool small { font-size: 12px; margin-top: 3px; }
@@ -63,12 +59,6 @@
 @media (min-width: 1280px) and (min-height: 800px) {
   .deck[data-hub-kind=datamine] .hub { height: min(648px, calc(100dvh - 180px)); grid-template-rows: minmax(0, 1fr); }
   .deck[data-hub-kind=datamine] .stage { min-height: 0; }
-}
-@media (max-width: 600px) {
-  .deck[data-hub-kind=datamine] .stage { min-height: 535px; }
-}
-@media (max-width: 360px) {
-  .deck[data-hub-kind=datamine] .stage { min-height: 565px; }
 }
 
 .tool[aria-busy=true]:not([aria-selected=true]) { background: #ffffff07; }

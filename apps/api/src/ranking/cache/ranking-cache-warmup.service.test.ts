@@ -2,6 +2,8 @@ import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import fs from 'node:fs/promises';
 import {RankingCacheWarmupService,nextDailyWarmup} from './ranking-cache-warmup.service';
 
+vi.mock('../../players/scoring-catalog', async importOriginal => ({...await importOriginal<typeof import('../../players/scoring-catalog')>(), loadScoringCatalog: () => null}));
+
 describe('RankingCacheWarmupService', () => {
   let warmup: RankingCacheWarmupService;
   let mockCache: any;
@@ -41,8 +43,8 @@ describe('RankingCacheWarmupService', () => {
     const summary = await warmup.triggerWarmup('initial');
 
     expect(summary).not.toBeNull();
-    expect(summary?.planned).toBe(14);
-    expect(summary?.warmed).toBe(14);
+    expect(summary?.planned).toBe(21);
+    expect(summary?.warmed).toBe(21);
     expect(summary?.failed).toBe(0);
     expect(mockRanking.players).toHaveBeenCalledWith(expect.objectContaining({track:'all',dataset:'pioneer'}),{refresh:false});
     expect(mockRanking.gear).toHaveBeenCalledExactlyOnceWith({track:'all',role:'dps',limit:100},{refresh:false});
@@ -60,7 +62,7 @@ describe('RankingCacheWarmupService', () => {
     cached.add(key({track:'Physical-Flame',role:'dps',region:'AP',limit:50}));
     const summary = await warmup.triggerWarmup('initial');
     expect(summary?.skipped).toBe(3);
-    expect(summary?.warmed).toBe(11);
+    expect(summary?.warmed).toBe(18);
   });
 
   it('prevents multiple simultaneous warmups', async () => {
@@ -143,7 +145,7 @@ describe('RankingCacheWarmupService', () => {
     mockCache.hasSnapshot.mockResolvedValue(true);
     const summary=await warmup.triggerWarmup('daily','minimal',true);
     expect(summary?.skipped).toBe(0);
-    expect(mockRanking.players).toHaveBeenCalledTimes(13);
+    expect(mockRanking.players).toHaveBeenCalledTimes(20);
     expect(mockRanking.players).toHaveBeenCalledWith(expect.anything(),{refresh:true});
     expect(mockRanking.gear).toHaveBeenCalledExactlyOnceWith({track:'all',role:'dps',limit:100},{refresh:true});
   });

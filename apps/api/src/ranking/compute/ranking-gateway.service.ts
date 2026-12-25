@@ -10,6 +10,7 @@ import type {RankingQuery,PlayerTopEntry,GearTopEntry} from '../ranking.service'
 import {RankingComputeClient} from './ranking-compute-client';
 import {ComputeLimiter} from './compute-limiter';
 import {snapshotAtLeast,type ComputeVersion,type ComputeResponse} from './compute-contract';
+import {readHubRankingBoards} from '../hub-ranking-preview';
 
 type Authority={consumer:string;generation:string;fingerprint:string;coreRevision:string;pioneerRevision:string;completionRevision:string;visibilityRevision:string};
 @Injectable()
@@ -73,6 +74,29 @@ export class RankingGatewayService implements OnApplicationBootstrap,OnModuleDes
       throw new ServiceUnavailableException({code:'RANKING_PREPARING',message:'Ranking visibility changed'});
     }
     return result;
+  }
+  /** Cache-only hub read. One authority pair for the fixed, public preview; no compute RPC or local projection query. */
+  async readHubPreview(queries: readonly RankingQuery[], refresh = false) {
+    const authority = await this.authority();
+    const version = this.selected && this.matches(this.selected, authority) ? this.selected : null;
+    const local = this.localSelected;
+    const localVersion = local && local.coreRevision === authority.coreRevision && local.fingerprint === authority.fingerprint
+      && (local.pioneerRevision ?? '0') === authority.pioneerRevision && (local.completionRevision ?? '0') === authority.completionRevision ? local : null;
+    const scope = ['gateway', authority.consumer, authority.generation, authority.fingerprint, authority.coreRevision,
+      authority.pioneerRevision, authority.completionRevision, authority.visibilityRevision,
+      version ? rankingResultKey(version) : '', localVersion ? rankingResultKey(localVersion) : ''];
+    const preview = await this.cache.compactHubPreview(scope, queries.map(query => query.track), () => readHubRankingBoards(queries, async query => {
+      const current = version && await this.cache.get<PlayerTopEntry>(query, 'compute-v1:' + rankingResultKey(version));
+      if (current) return current;
+      const localBoard = localVersion && await this.cache.get<PlayerTopEntry>(query, 'compute-v1:' + rankingResultKey(localVersion));
+      return localBoard || await this.cache.readReserve<PlayerTopEntry>('players', query, authority);
+    }), refresh);
+    const now = await this.authority();
+    if (now.visibilityRevision !== authority.visibilityRevision || now.fingerprint !== authority.fingerprint)
+      throw new ServiceUnavailableException({code:'RANKING_PREPARING', message:'Ranking visibility changed'});
+    if (now.coreRevision !== authority.coreRevision || now.completionRevision !== authority.completionRevision)
+      for (const board of Object.values(preview.boards)) board.updating = true;
+    return preview;
   }
   private async readBoard<T>(board:CachedBoard,query:RankingQuery,computeLocal:(version:ComputeVersion)=>Promise<ComputeResponse>,authority:Authority):Promise<CachedRanking<T>> {
     const cacheQuery=query.dataset?{...query,dataset:undefined}:query;

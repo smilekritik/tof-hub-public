@@ -10,15 +10,15 @@ describe('gateway cache and fallback',()=>{
   afterEach(()=>vi.unstubAllEnvs());
   function setup() {
     const authority={visibilityRevision:'1',consumer:version.consumer,generation:version.generation,fingerprint:version.fingerprint,coreRevision:'2',pioneerRevision:'0',completionRevision:'0'};
-    const reserves=new Map<string,Uint8Array>();
+    const reserves=new Map<string,{payload:Uint8Array,visibility:string}>();
     const core={
       $queryRaw:vi.fn(async(sql:TemplateStringsArray,key:string)=>{
-        if(sql[0].includes('FROM ranking_reserve'))return reserves.has(key)
-          ? [{payload:reserves.get(key),saved_at:new Date('2026-12-20T01:00Z')}] : [];
+        if(sql[0].includes('FROM ranking_reserve'))return reserves.get(key)?.visibility === authority.visibilityRevision
+          ? [{payload:reserves.get(key)!.payload,saved_at:new Date('2026-12-20T01:00Z')}] : [];
         return [{...authority}];
       }),
       $executeRaw:vi.fn(async(_sql:TemplateStringsArray,key:string,_fp:string,_rev:string,payload:Uint8Array)=>{
-        reserves.set(key,payload);return 1;
+        reserves.set(key,{payload,visibility:authority.visibilityRevision});return 1;
       }),
     };
     const values=new Map<string,string|Buffer>();
@@ -32,6 +32,48 @@ describe('gateway cache and fallback',()=>{
     const fallback=vi.fn(async():Promise<ComputeResponse>=>({protocol:COMPUTE_PROTOCOL,board:'players',version:{...localVersion},result:{available:true,entries:[],total:2}}));
     return {authority,core,cache,client,local,localVersion,gateway,fallback,values,reserves};
   }
+  it('hub reads only warm Redis or the visibility-checked reserve, never runs either compute',async()=>{
+    const x=setup(), previewQuery={...query,limit:100};
+    expect((await x.gateway.readHubPreview([previewQuery])).boards).toEqual({});
+    expect(x.client.compute).not.toHaveBeenCalled();
+    expect(await x.gateway.warm('players',previewQuery,version)).toEqual({accepted:true});
+    expect((await x.gateway.readHubPreview([previewQuery])).boards.all).toMatchObject({rows:[],total:1});
+    const boards = vi.spyOn(x.cache,'get');
+    expect((await x.gateway.readHubPreview([previewQuery])).boards.all).toMatchObject({rows:[],total:1});
+    expect(boards).not.toHaveBeenCalled();
+    x.values.clear();
+    expect((await x.gateway.readHubPreview([previewQuery])).boards.all).toMatchObject({rows:[],total:1,updating:true,snapshotAt:'2026-12-20T01:00:00.000Z'});
+    expect(x.client.compute).toHaveBeenCalledOnce(); expect(x.client.version).not.toHaveBeenCalled();
+    expect(x.local.versionedSnapshot).not.toHaveBeenCalled();expect(x.fallback).not.toHaveBeenCalled();
+    const read=x.cache.readReserve.bind(x.cache);
+    vi.spyOn(x.cache,'readReserve').mockImplementation(async(...args)=>{
+      const result=await read(...args); x.authority.visibilityRevision='2'; x.authority.coreRevision='3'; return result;
+    });
+    await expect(x.gateway.readHubPreview([previewQuery], true)).rejects.toThrow('visibility changed');
+    expect((await x.gateway.readHubPreview([previewQuery])).boards).toEqual({});
+  });
+  it('never returns a previously visible player from the warmed reserve after visibility changes',async()=>{
+    const x=setup(),previewQuery={...query,limit:100};
+    const row={rank:1,score:42,maxScore:100,track:'all',player:{nickname:'moderation-fixture',uid:null,region:null,serverId:null},gear:[]};
+    x.client.compute.mockResolvedValueOnce({protocol:COMPUTE_PROTOCOL,board:'players',version,result:{available:true,entries:[row],total:1}} as never);
+    expect(await x.gateway.warm('players',previewQuery,version)).toEqual({accepted:true});
+    x.values.clear();
+    const saved=await x.gateway.readHubPreview([previewQuery]);
+    expect(saved.boards.all).toMatchObject({rows:[row],updating:true});
+    const reserve=vi.spyOn(x.cache,'readReserve');
+    const redisBoards=vi.spyOn(x.cache,'get');
+    expect(await x.gateway.readHubPreview([previewQuery])).toEqual(saved);
+    expect(reserve).not.toHaveBeenCalled();
+    expect(redisBoards).not.toHaveBeenCalled();
+    // The old compact bytes still exist in Redis; their previous visibility key
+    // must be unreachable, independently of TTL and the next forced warmup.
+    expect(x.values.size).toBeGreaterThan(0);
+    x.authority.visibilityRevision='2';x.authority.coreRevision='3';
+    expect((await x.gateway.readHubPreview([previewQuery])).boards).toEqual({});
+    expect(x.client.compute).toHaveBeenCalledOnce();
+    expect(x.local.versionedSnapshot).not.toHaveBeenCalled();
+    expect(x.fallback).not.toHaveBeenCalled();
+  });
   it('reuses Redis after a site release, while checking the new worker and invalidating on a fresh revision',async()=>{
     const x=setup();
     await x.gateway.read('players',query,x.fallback);

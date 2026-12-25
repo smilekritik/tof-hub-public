@@ -23,6 +23,32 @@ describe('RankingCacheService', () => {
     }});
   });
 
+  it('reuses the compact body only for the same source and visibility, with bounded TTLs', async () => {
+    const build = vi.fn(async () => ({tracks:['all'], boards:{all:{rows:[], total:1}}}));
+    const write = ((cache as any).redis.set as ReturnType<typeof vi.fn>);
+    await cache.compactHubPreview(['visibility:1'], ['all'], build);
+    expect(write.mock.lastCall?.slice(-2)).toEqual(['EX',140]);
+    await cache.compactHubPreview(['visibility:1'], ['all'], build);
+    expect(build).toHaveBeenCalledTimes(1);
+    await cache.compactHubPreview(['visibility:2'], ['all'], build);
+    await cache.compactHubPreview(['visibility:2'], ['all'], build, true);
+    expect(build).toHaveBeenCalledTimes(3);
+    // A fully populated saved board is still real public data. Keep its
+    // updating flag/timestamp and reuse it until the authoritative key changes.
+    const saved = {tracks:['all'],boards:{all:{rows:[],total:3,updating:true,snapshotAt:'2026-12-20T01:00:00.000Z'}}};
+    const reserve = vi.fn(async()=>saved);
+    await cache.compactHubPreview(['visibility:2','reserve'],['all'],reserve);
+    expect(write.mock.lastCall?.slice(-2)).toEqual(['EX',140]);
+    expect(await cache.compactHubPreview(['visibility:2','reserve'],['all'],reserve)).toEqual(saved);
+    expect(reserve).toHaveBeenCalledOnce();
+    const partial = async () => ({tracks:['all','Frost'], boards:{all:{rows:[]}}});
+    await cache.compactHubPreview(['visibility:2'], ['all','Frost'], partial);
+    expect(write.mock.lastCall?.slice(-2)).toEqual(['EX',8]);
+    const prior = write.mock.calls.length;
+    await cache.compactHubPreview(['visibility:3'], ['all'], async () => ({tracks:['all'], boards:{}}));
+    expect(write).toHaveBeenCalledTimes(prior);
+  });
+
   describe('isWhitelisted', () => {
     it('allows standard default top queries', () => {
       expect(cache.isWhitelisted({track: 'all', role: 'dps', limit: 50})).toBe(true);

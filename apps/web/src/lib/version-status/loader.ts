@@ -6,7 +6,7 @@ import {
   type ReleaseManifest,
   type VersionSource,
 } from '@tof-hub/contracts';
-import type { SiteVersionStatusData } from './types';
+import type { SiteVersionStatusData, SiteVersionStatusSeed } from './types';
 import { VERSION_STATUS_STRINGS } from './strings';
 import { createLocaleCopies, LANGUAGES, SUPPORTED_LOCALES, type Locale } from '@tof-hub/i18n';
 
@@ -196,4 +196,50 @@ export function _resetVersionStatusCache(): void {
   cachedStatus = null;
   cachedStatusPromise = null;
   cachedManifestPromise = null;
+  cachedLiveComparison = null;
+  liveComparisonPromise = null;
+}
+
+// The release itself was already resolved on the server. Share only the
+// comparison request across the header and any page consumers.
+const COMPARISON_TTL_MS = 60_000;
+const FAILED_COMPARISON_TTL_MS = 10_000;
+let cachedLiveComparison: { value: string | null; expiresAt: number } | null = null;
+let liveComparisonPromise: Promise<string | null> | null = null;
+
+function getLiveComparisonCached(): Promise<string | null> {
+  if (cachedLiveComparison && Date.now() < cachedLiveComparison.expiresAt) {
+    return Promise.resolve(cachedLiveComparison.value);
+  }
+  if (liveComparisonPromise) return liveComparisonPromise;
+  const request = (async () => {
+    let version: string | null = null;
+    try {
+      const res = await fetch('/api/v1/version-status/tracker', { cache: 'no-store', signal: AbortSignal.timeout(VERSION_STATUS_REQUEST_TIMEOUT_MS) });
+      if (res.ok) {
+        const result = versionTrackerSchema.safeParse(await res.json());
+        const branch = result.success && result.data.mode === 'live'
+          ? result.data.branches.find(br => br.id === 'live-global') : null;
+        version = branch && !branch.error ? branch.version?.trim() || null : null;
+      }
+    } catch { /* no live comparison available; retain the actual snapshot */ }
+    return version;
+  })();
+  liveComparisonPromise = request;
+  void request.then(value => {
+    if (liveComparisonPromise !== request) return;
+    cachedLiveComparison = { value, expiresAt: Date.now() + (value ? COMPARISON_TTL_MS : FAILED_COMPARISON_TTL_MS) };
+    liveComparisonPromise = null;
+  });
+  return request;
+}
+
+export async function compareSeedWithLiveGlobal(seed: SiteVersionStatusSeed): Promise<SiteVersionStatusData> {
+  const globalVersion = await getLiveComparisonCached();
+  return {
+    ...seed,
+    ...determineVersionStatus(seed.datasetVersion, globalVersion),
+    globalVersion,
+    labels: VERSION_STATUS_STRINGS,
+  };
 }

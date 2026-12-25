@@ -1,0 +1,9 @@
+{
+  "section": "Tools",
+  "tag": "FIX",
+  "href": "/tools/",
+  "text": {
+    "en": "The Tools hub opens with the saved top five. Switching elements no longer reloads the ranking.",
+    "ru": "Хаб инструментов открывается с сохранённой пятёркой лидеров. При смене стихии не нужно ждать повторной загрузки рейтинга."
+  }
+}

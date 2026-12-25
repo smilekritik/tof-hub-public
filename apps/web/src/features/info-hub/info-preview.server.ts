@@ -114,16 +114,34 @@ async function tryPreview<T>(project: () => T | Promise<T>): Promise<T | null> {
   try { return await project(); } catch { return null; }
 }
 
-async function makePreview(locale: Locale): Promise<InfoHubPreview> {
+const verifiedGroup = (group: { unavailable: readonly string[] } | null | undefined) =>
+  Boolean(group && !group.unavailable.length);
+function verifiedSection<K extends keyof Omit<InfoHubPreview, "locale">>(preview: InfoHubPreview | undefined, key: K): boolean {
+  if (!preview) return false;
+  switch (key) {
+    case "simulacra": return verifiedGroup(preview.simulacra?.gacha) && verifiedGroup(preview.simulacra?.mmo);
+    case "matrices": return verifiedGroup(preview.matrices);
+    case "relics": return verifiedGroup(preview.relics?.gacha) && verifiedGroup(preview.relics?.mmo);
+    case "pets": return verifiedGroup(preview.pets?.modes.gacha) && verifiedGroup(preview.pets?.modes.mmo);
+    case "food": return verifiedGroup(preview.food?.dishes);
+    case "cosmetics": return preview.cosmetics !== null;
+    case "arts": return verifiedGroup(preview.arts);
+  }
+}
+
+async function makePreview(locale: Locale, previous?: InfoHubPreview): Promise<InfoHubPreview> {
+  const keep = (key: keyof Omit<InfoHubPreview, "locale">) => verifiedSection(previous, key);
   // The hub always consumes generated runtime lists, never the large raw source catalogs.
   const read = <T>(dataset: string) => loadServerGameData<T | null>(locale, "runtime/" + dataset, { throwOnNotFound: false });
   const [summary, sim, matrix, relic, pet, food, arts, cosmetics] = await Promise.all([
-    loadHubSummary(), read<SimulacraDataset>("simulacra"), read<{items: MatrixItem[]}>("matrices"),
-    read<{gacha: RelicItem[]; mmo: RelicItem[]}>("relics"),
-    read<{items: PetItem[]; module_families: PetModuleFamily[]}>("pets"),
-    read<{items: FoodDishItem[]; ingredients: unknown[]; potions: unknown[]}>("food"),
-    read<{items: ArtworkItem[]; total?: number}>("arts"),
-    loadCosmeticsPreview(locale).catch(() => null),
+    (["simulacra", "matrices", "food"] as const).some(key => !keep(key)) ? loadHubSummary() : null,
+    keep("simulacra") ? null : read<SimulacraDataset>("simulacra"),
+    keep("matrices") ? null : read<{items: MatrixItem[]}>("matrices"),
+    keep("relics") ? null : read<{gacha: RelicItem[]; mmo: RelicItem[]}>("relics"),
+    keep("pets") ? null : read<{items: PetItem[]; module_families: PetModuleFamily[]}>("pets"),
+    keep("food") ? null : read<{items: FoodDishItem[]; ingredients: unknown[]; potions: unknown[]}>("food"),
+    keep("arts") ? null : read<{items: ArtworkItem[]; total?: number}>("arts"),
+    keep("cosmetics") ? previous!.cosmetics : loadCosmeticsPreview(locale).catch(() => null),
   ]);
   const [simPreview, matrixPreview, relicPreview, petModes, dishes] = await Promise.all([
     tryPreview(() => sim && validRows(sim.gacha) && validRows(sim.mmo) ? twoModes<SimulacraDatasetItemRaw>(locale, mode => sim[mode] ?? [], (all, mode) => {
@@ -151,25 +169,26 @@ async function makePreview(locale: Locale): Promise<InfoHubPreview> {
   const modules = families.filter(row => row === universal || ownerKeys(row).some(key => petKeys.has(key)));
   return {
     locale,
-    simulacra: simPreview, matrices: matrixPreview, relics: relicPreview,
-    pets: petModes ? { modes: petModes, modules } : null,
-    food: dishes && food ? { dishes, ingredients: Array.isArray(food.ingredients) ? food.ingredients.length : undefined,
+    simulacra: keep("simulacra") ? previous!.simulacra : simPreview,
+    matrices: keep("matrices") ? previous!.matrices : matrixPreview,
+    relics: keep("relics") ? previous!.relics : relicPreview,
+    pets: keep("pets") ? previous!.pets : petModes ? { modes: petModes, modules } : null,
+    food: keep("food") ? previous!.food : dishes && food ? { dishes, ingredients: Array.isArray(food.ingredients) ? food.ingredients.length : undefined,
       potions: Array.isArray(food.potions) ? food.potions.length : undefined } : null,
     cosmetics: cosmetics && cosmetics.newCount > 0 && !cosmetics.records.length ? null : cosmetics,
-    arts: await tryPreview(() => arts && validRows(arts.items) ? { rows: [...arts.items].sort((a,b) => compareArtsByAdded(b,a)).filter(row => row.webpUrl || row.url).slice(0,5),
+    arts: keep("arts") ? previous!.arts : await tryPreview(() => arts && validRows(arts.items) ? { rows: [...arts.items].sort((a,b) => compareArtsByAdded(b,a)).filter(row => row.webpUrl || row.url).slice(0,5),
       total: arts.total ?? arts.items.length, unavailable: [] } : null),
   };
 }
 
-const TTL = 120_000, MAX_LOCALES = 4;
-const projections = new Map<string,{ at: number; promise: Promise<InfoHubPreview> }>();
+const TTL = 120_000, PARTIAL_RETRY_MS = 10_000, MAX_LOCALES = 4;
+type PreviewEntry = {fullAt: number; expiresAt: number; promise: Promise<InfoHubPreview>; data?: InfoHubPreview};
+const projections = new Map<string, PreviewEntry>();
 async function stamp(file: string) {
   try { const s = await stat(file); return s.mtimeMs + ":" + s.size; } catch { return "missing"; }
 }
 function complete(preview: InfoHubPreview) {
-  return Boolean(preview.simulacra && preview.matrices && preview.relics && preview.pets && preview.food && preview.cosmetics && preview.arts &&
-    ![preview.simulacra.gacha, preview.simulacra.mmo, preview.matrices, preview.relics.gacha, preview.relics.mmo,
-      preview.pets.modes.gacha, preview.pets.modes.mmo, preview.food.dishes].some(group => group.unavailable.length));
+  return (["simulacra", "matrices", "relics", "pets", "food", "cosmetics", "arts"] as const).every(key => verifiedSection(preview, key));
 }
 
 /** In-flight deduplication and a small cross-request cache of compact projections, keyed to the published data. */
@@ -190,18 +209,25 @@ export async function loadInfoHubPreview(locale: Locale): Promise<InfoHubPreview
   const key = root + "|" + revision + "|" + locale;
   const now = Date.now();
   const existing = projections.get(key);
-  if (existing && now - existing.at < TTL) {
+  if (existing && now < existing.expiresAt) {
     projections.delete(key); projections.set(key, existing);
     return existing.promise;
   }
   projections.delete(key);
   while (projections.size >= MAX_LOCALES) projections.delete(projections.keys().next().value!);
-  const promise = makePreview(locale);
-  const entry = { at: now, promise };
+  // A missing section must not force every other verified catalog to be read again.
+  // Retry only incomplete sections for the same release and locale, with a short
+  // backoff. A changed source stamp bypasses the backoff; periodic full revalidation
+  // still covers detail-only edits not reflected in the runtime list stamps.
+  const previous = existing?.data && now - existing.fullAt < TTL ? existing.data : undefined;
+  const promise = makePreview(locale, previous);
+  const entry: PreviewEntry = { fullAt: previous ? existing!.fullAt : now, expiresAt: Infinity, promise };
   projections.set(key, entry);
   void promise.then(result => {
-    // A user can retry an unavailable section immediately rather than wait out the cache TTL.
-    if (!complete(result) && projections.get(key) === entry) projections.delete(key);
+    entry.data = result;
+    const settledAt = Date.now();
+    if (!previous) entry.fullAt = settledAt;
+    entry.expiresAt = Math.min(entry.fullAt + TTL, settledAt + (complete(result) ? TTL : PARTIAL_RETRY_MS));
   }, () => {
     if (projections.get(key) === entry) projections.delete(key);
   });

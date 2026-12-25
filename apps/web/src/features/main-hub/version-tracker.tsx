@@ -1,13 +1,13 @@
 'use client';
 
-import { localeText } from '@/lib/i18n/text';
 import { localizedUi } from '@tof-hub/i18n';
 import { type Locale } from '@tof-hub/i18n';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { versionTrackerSchema, type VersionTracker as TrackerData } from '@tof-hub/contracts';
 import roster from './branch-roster.json';
-import { ToolInfoModal } from '@/components/tool-rail/tool-info-modal';
+import { VersionHistoryModal } from './version-history-modal';
 import { MAIN_COPY } from './copy';
+import type { VersionTrackerSeed } from './version-tracker.server';
 import styles from './main-hub.module.css';
 
 export function versionAge(changedAt: string | null, now: number) {
@@ -22,13 +22,14 @@ function verified(branch: TrackerData['branches'][number], now: number) {
     && now - Date.parse(branch.checkedAt) <= maxCheckAge;
 }
 
-export function VersionTracker({locale}: {locale: Locale}) {
+export function VersionTracker({locale, initial}: {locale: Locale; initial?: VersionTrackerSeed | null}) {
+  const seed = initial?.data.mode === 'live' ? initial : null;
   const copy = localizedUi(MAIN_COPY, locale);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const closeHistory = useCallback(() => setSelectedId(null), []);
-  const [data, setData] = useState<TrackerData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [now, setNow] = useState<number | null>(null);
+  const [data, setData] = useState<TrackerData | null>(seed?.data ?? null);
+  const [loading, setLoading] = useState(initial === undefined);
+  const [now, setNow] = useState<number | null>(seed?.capturedAt ?? null);
   useEffect(() => {
     const controller = new AbortController();
     let running = false;
@@ -50,10 +51,18 @@ export function VersionTracker({locale}: {locale: Locale}) {
       }
       finally { running = false; if (!controller.signal.aborted) setLoading(false); }
     };
-    void refresh();
+    if (initial === undefined) void refresh();
+    else {
+      // Render the same timestamp on SSR and hydration. A missing server seed is
+      // an unavailable observation, never a reason to substitute archive values.
+      setData(seed?.data ?? null);
+      setNow(seed?.capturedAt ?? null);
+      setSelectedId(id => seed?.data.branches.some(branch => branch.id === id && verified(branch, seed.capturedAt)) ? id : null);
+      setLoading(false);
+    }
     const timer = setInterval(() => void refresh(), 60_000);
     return () => { controller.abort(); clearInterval(timer); };
-  }, []);
+  }, [initial, seed]);
 
   const date = (value: string, time = false) => new Intl.DateTimeFormat(locale, {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC', ...(time ? {hour: '2-digit', minute: '2-digit'} as const : {})}).format(new Date(value));
   const relative = (changedAt: string | null, precision?: 'day' | 'instant') => {
@@ -102,15 +111,6 @@ export function VersionTracker({locale}: {locale: Locale}) {
     </div>
     <div className={styles.scale}><span>0</span><span>15</span><span>30+</span></div>
     <p className={styles.scaleNote}>{copy.scale}</p>
-    <ToolInfoModal isOpen={Boolean(selected)} onClose={closeHistory} eyebrow={copy.history} title={selected ? `${selected.label} · ${selected.version ?? '—'}` : copy.history} intro={copy.observed} closeLabel={localeText(locale)('Close')}>
-      {selected ? <div className={styles.history}>
-        <dl className={styles.historyMetadata}>
-          <div><dt>{localeText(locale)('Client branch', 'Ветка клиента')}</dt><dd><code>{selected.branch}</code></dd></div>
-          {selected.launcherVersion ? <div><dt>{localeText(locale)('Launcher', 'Лаунчер')}</dt><dd>{selected.launcherVersion}</dd></div> : null}
-          <div><dt>{copy.checked}</dt><dd>{selected.checkedAt ? `${date(selected.checkedAt, true)} UTC` : copy.pending}</dd></div>
-        </dl>
-        {selected.history.length ? <ol>{selected.history.map(event => <li key={event.id}><span><strong>{event.version}</strong>{event.resourceBranch ? <small>{event.resourceBranch}</small> : null}{event.launcherVersion ? <small>{localeText(locale)('Launcher', 'Лаунчер')} {event.launcherVersion}</small> : null}</span><span><time dateTime={event.observedAt}>{date(event.observedAt, event.precision === 'instant')}</time><small>{event.precision === 'day' ? copy.dayOnly : 'UTC'}</small></span></li>)}</ol> : <p>{copy.noHistory}</p>}
-      </div> : null}
-    </ToolInfoModal>
+    <VersionHistoryModal branch={selected} locale={locale} onClose={closeHistory}/>
   </section>;
 }

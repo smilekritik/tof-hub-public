@@ -5,7 +5,7 @@ import { translateUiText } from '@tof-hub/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArtLightboxImage } from './art-lightbox-image';
 import type { LightboxImage, LightboxProps } from '../primitives/types';
-import { mediaFailure, mediaFailureText, requestMediaBlob, useMediaDownload, type MediaFormat } from '../media/media-download';
+import { MediaDownloadFeedback, mediaFailure, mediaFailureText, requestMediaBlob, useMediaDownload, type MediaFormat } from '../media/media-download';
 
 const DOWNLOAD_ICON = (
   <svg
@@ -118,6 +118,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const touchStartXRef = useRef<number | null>(null);
+  const downloadTrigger = useRef<HTMLButtonElement | null>(null);
 
   const isGallery = images.length > 0;
   const activeIndex = controlledIndex !== undefined ? controlledIndex : internalIndex;
@@ -131,8 +132,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
   const currentWebpSrc = /\.webp(?:[?#]|$)/i.test(webpCandidate) ? webpCandidate : undefined;
   const displaySrc = currentWebpSrc || webpCandidate;
   const mediaScope = `${isOpen}:${activeIndex}:${currentImage.src}:${displaySrc}`;
-  const download = useMediaDownload(mediaScope, locale);
-  const downloadedFormat = download.done;
+  const download = useMediaDownload(mediaScope);
   const [original, setOriginal] = useState<{scope: string; url?: string; loading?: boolean; failure?: ReturnType<typeof mediaFailure>} | null>(null);
   const originalRequest = useRef<AbortController | null>(null);
   const objectUrl = useRef<string | null>(null);
@@ -145,6 +145,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
   }
   useEffect(() => { setOriginal(null); setFailedPreview(null); return () => clearOriginal(); }, [mediaScope]);
   async function toggleOriginal() {
+    if (download.busy || selectedOriginal?.loading) return;
     if (selectedOriginal?.url) { clearOriginal(); setOriginal(null); return; }
     if (!currentPngSrc) return;
     download.reset();
@@ -270,15 +271,19 @@ export const Lightbox: React.FC<LightboxProps> = ({
 
   if (!isOpen || !displaySrc) return null;
 
-  const handleDownload = (targetSrc: string | undefined, format: MediaFormat) => {
-    if (!targetSrc) return;
+  const handleDownload = (targetSrc: string | undefined, format: MediaFormat, trigger: HTMLButtonElement) => {
+    if (!targetSrc || download.busy || selectedOriginal?.loading) return;
     if (selectedOriginal?.failure) setOriginal(null);
+    downloadTrigger.current = trigger;
     void download.start(targetSrc, safeDownloadName(downloadName || currentTitle, format), format);
   };
   const originalFailure = selectedOriginal?.failure;
   const status = originalFailure ? mediaFailureText('png', originalFailure, locale, Boolean(currentWebpSrc))
-    : download.failure ? mediaFailureText(download.failure.format, download.failure.reason, locale, download.failure.format === 'png' && Boolean(currentWebpSrc))
-      : selectedOriginal?.loading ? uiLabel('Loading original PNG…', 'Загрузка оригинала PNG…') : null;
+    : selectedOriginal?.loading ? uiLabel('Loading original PNG…', 'Загрузка оригинала PNG…') : null;
+  const transferDisabled = download.busy || Boolean(selectedOriginal?.loading);
+  const webpAlternative = currentWebpSrc && failedPreview !== displaySrc
+    ? {src: currentWebpSrc, filename: safeDownloadName(downloadName || currentTitle, 'webp'), format: 'webp' as const}
+    : undefined;
   const failOriginalImage = () => { clearOriginal(); setOriginal({scope: mediaScope, failure: 'temporary'}); };
 
   const handleCopyPath = () => {
@@ -311,16 +316,17 @@ export const Lightbox: React.FC<LightboxProps> = ({
             <div className="sim-lightbox__toolbar-actions">
               {showPngDownload && currentPngSrc && <button
                 type="button"
-                className={`sim-lightbox__toolbar-btn sim-lightbox__toolbar-btn--download${downloadedFormat === 'png' ? ' is-success' : ''}`}
-                onClick={() => handleDownload(currentPngSrc, 'png')}
-                disabled={download.busy || undefined}
+                className="sim-lightbox__toolbar-btn sim-lightbox__toolbar-btn--download"
+                onClick={event => handleDownload(currentPngSrc, 'png', event.currentTarget)}
+                aria-disabled={transferDisabled || undefined} aria-busy={download.busy && download.state?.request.format === 'png' || undefined}
               >
                 {DOWNLOAD_ICON}
-                <span>{downloadedFormat === 'png' ? (uiLabel('✓ Downloaded!', '✓ Скачано!')) : translateUiText(downloadPngLabel, locale)}</span>
+                <span>{translateUiText(downloadPngLabel, locale)}</span>
               </button>}
               {currentPngSrc && currentWebpSrc && currentPngSrc !== currentWebpSrc && <button
                 type="button" className="sim-lightbox__toolbar-btn"
-                disabled={selectedOriginal?.loading || undefined}
+                aria-disabled={transferDisabled || undefined}
+                aria-busy={selectedOriginal?.loading || undefined}
                 aria-pressed={Boolean(selectedOriginal?.url)}
                 onClick={() => void toggleOriginal()}>
                 {selectedOriginal?.url ? uiLabel('Show WebP', 'Показать WebP') : uiLabel('View original PNG', 'Посмотреть оригинал PNG')}
@@ -430,28 +436,28 @@ export const Lightbox: React.FC<LightboxProps> = ({
             {playing ? uiLabel('Pause animation', 'Остановить анимацию') : uiLabel('Play animation', 'Включить анимацию')}
           </button>}
           {currentAnimation && <button type="button" className="sim-lightbox__download-btn"
-            onClick={() => handleDownload(currentAnimation.gifSrc, 'gif')} disabled={download.busy || undefined}>
+            onClick={event => handleDownload(currentAnimation.gifSrc, 'gif', event.currentTarget)} aria-disabled={transferDisabled || undefined} aria-busy={download.busy && download.state?.request.format === 'gif' || undefined}>
             {DOWNLOAD_ICON}<span>{uiLabel('Download GIF', 'Скачать GIF')}</span>
           </button>}
           {showPngDownload && currentPngSrc && <button
             type="button"
-            className={`sim-lightbox__download-btn${downloadedFormat === 'png' ? ' is-success' : ''}`}
-            onClick={() => handleDownload(currentPngSrc, 'png')}
-            disabled={download.busy || undefined}
+            className="sim-lightbox__download-btn"
+            onClick={event => handleDownload(currentPngSrc, 'png', event.currentTarget)}
+            aria-disabled={transferDisabled || undefined} aria-busy={download.busy && download.state?.request.format === 'png' || undefined}
           >
             {DOWNLOAD_ICON}
-            <span>{downloadedFormat === 'png' ? (uiLabel('✓ Downloaded!', '✓ Скачано!')) : translateUiText(downloadPngLabel, locale)}</span>
+            <span>{translateUiText(downloadPngLabel, locale)}</span>
           </button>}
 
           {currentWebpSrc && (
             <button
               type="button"
-              className={`sim-lightbox__download-btn sim-lightbox__download-btn--webp${downloadedFormat === 'webp' ? ' is-success' : ''}`}
-              onClick={() => handleDownload(currentWebpSrc, 'webp')}
-              disabled={download.busy || undefined}
+              className="sim-lightbox__download-btn sim-lightbox__download-btn--webp"
+              onClick={event => handleDownload(currentWebpSrc, 'webp', event.currentTarget)}
+              aria-disabled={transferDisabled || undefined} aria-busy={download.busy && download.state?.request.format === 'webp' || undefined}
             >
               {DOWNLOAD_ICON}
-              <span>{downloadedFormat === 'webp' ? (uiLabel('✓ Downloaded!', '✓ Скачано!')) : translateUiText(downloadWebpLabel, locale)}</span>
+              <span>{translateUiText(downloadWebpLabel, locale)}</span>
             </button>
           )}
         </div>}
@@ -466,6 +472,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
           </div>
         )}
       </div>
+      <MediaDownloadFeedback className="tof-media-transfer-in-lightbox" download={download} locale={locale} alternative={webpAlternative} returnFocus={() => downloadTrigger.current?.focus({preventScroll: true})} />
     </div>
   );
 };

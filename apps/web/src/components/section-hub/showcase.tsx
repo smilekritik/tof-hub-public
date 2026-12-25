@@ -7,6 +7,22 @@ import styles from './showcase.module.css';
 
 export const ShowcaseContext = createContext(false);
 
+const MOTION_OPT_IN_KEY = 'tof-hub:section-showcase:motion-opt-in:v1';
+
+function readMotionOptIn() {
+  try { return sessionStorage.getItem(MOTION_OPT_IN_KEY) === '1'; }
+  catch { return false; }
+}
+
+function saveMotionOptIn(optedIn: boolean) {
+  try {
+    if (optedIn) sessionStorage.setItem(MOTION_OPT_IN_KEY, '1');
+    else sessionStorage.removeItem(MOTION_OPT_IN_KEY);
+  } catch {
+    // Storage can be disabled; the explicit choice still works on this hub.
+  }
+}
+
 export interface HubShowcasePanel {
   id: string;
   title: string;
@@ -28,7 +44,7 @@ export function HubShowcase({ title, panels, kind = 'info' }: {
   const uid = useId();
   const [selected, setSelected] = useState(panels[0]?.id ?? '');
   const [pending, setPending] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(true);
   const [waiting, setWaiting] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const progress = useRef<HTMLElement>(null);
@@ -36,6 +52,9 @@ export function HubShowcase({ title, panels, kind = 'info' }: {
   const pause = useRef<HTMLButtonElement>(null);
   const last = useRef(0);
   const holding = useRef(false);
+  const manuallyPaused = useRef(false);
+  const reducedMotion = useRef(false);
+  const motionOptIn = useRef(false);
   const current = useRef(selected);
   const pendingId = useRef<string | null>(null);
   const request = useRef(0);
@@ -118,21 +137,26 @@ export function HubShowcase({ title, panels, kind = 'info' }: {
 
   useEffect(() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    motionOptIn.current = readMotionOptIn();
+    const syncMotion = () => {
+      reducedMotion.current = motion.matches;
+      last.current = performance.now();
+      setPlaying((!motion.matches || motionOptIn.current) && !manuallyPaused.current);
+    };
+    syncMotion();
+    motion.addEventListener('change', syncMotion);
+    return () => motion.removeEventListener('change', syncMotion);
+  }, []);
+
+  useEffect(() => {
     const selectHash = () => {
       let id = location.hash.slice(1);
       try { id = decodeURIComponent(id); } catch { return; }
       if (panelIds.split(',').includes(id)) { touched(); select(id); }
     };
     selectHash();
-    const quiet = () => { if (motion.matches) setPlaying(false); };
-    setPlaying(!motion.matches);
-    last.current = performance.now();
     window.addEventListener('hashchange', selectHash);
-    motion.addEventListener('change', quiet);
-    return () => {
-      window.removeEventListener('hashchange', selectHash);
-      motion.removeEventListener('change', quiet);
-    };
+    return () => window.removeEventListener('hashchange', selectHash);
   }, [panelIds, select, touched]);
 
   useEffect(() => () => {
@@ -186,6 +210,22 @@ export function HubShowcase({ title, panels, kind = 'info' }: {
     return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', visibility); };
   }, [playing, panelIds, select]);
 
+  function togglePlayback() {
+    const next = !playing;
+    manuallyPaused.current = !next;
+    if (!next || reducedMotion.current) {
+      // An explicit Resume opts into autoplay across hubs for this browser tab,
+      // without changing the OS preference. An explicit pause clears that opt-in.
+      motionOptIn.current = next;
+      saveMotionOptIn(next);
+    }
+    holding.current = false;
+    setWaiting(false);
+    last.current = performance.now();
+    if (progress.current) progress.current.style.transform = 'scaleX(0)';
+    setPlaying(next);
+  }
+
   function keyboard(event: KeyboardEvent, index: number) {
     const target = ({ ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1, Home: 0, End: panels.length - 1 } as Record<string, number>)[event.key];
     if (target === undefined) return;
@@ -218,7 +258,7 @@ export function HubShowcase({ title, panels, kind = 'info' }: {
         </div>
         <div className={styles.playbar} data-autoplay={playing ? waiting ? 'waiting' : 'running' : 'off'}>
           <button type="button" ref={pause} aria-label={playing ? t('Turn autoplay off', 'Отключить автопоказ') : t('Play slideshow', 'Включить автопоказ')}
-            onClick={() => { holding.current = false; setWaiting(false); last.current = performance.now(); if (progress.current) progress.current.style.transform = 'scaleX(0)'; setPlaying(!playing); }}>
+            onClick={togglePlayback}>
             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d={playing ? 'M3 2h3v12H3zm7 0h3v12h-3z' : 'M4 2v12l10-6Z'} /></svg>
             <span>{playing ? waiting ? t('Paused · 30s', 'Пауза · 30 с') : t('Autoplay', 'Автопоказ') : t('Resume', 'Продолжить')}</span>
           </button>

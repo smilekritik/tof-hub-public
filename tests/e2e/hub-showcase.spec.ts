@@ -6,10 +6,23 @@ for (const locale of ['en', 'ru'] as const) for (const width of [1440, 390]) {
     await context.addCookies([{ name: 'tof_locale', value: locale, url: baseURL! }]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height: 900 });
+    let sharedStage: {x: number; width: number} | null = null;
     for (const [route, count] of [['info', 7], ['tools', 6], ['datamine', 8]] as const) {
       await page.goto(`/${route}/`, { waitUntil: 'domcontentloaded' });
       const tabs = page.locator('[data-section-hub] [role=tablist]').first().getByRole('tab');
       await expect(tabs).toHaveCount(count);
+      const stage = page.locator('[data-section-hub]').getByRole('tabpanel').first();
+      const geometry = await stage.boundingBox();
+      expect(geometry).not.toBeNull();
+      const currentStage = {x: geometry!.x, width: geometry!.width};
+      // Info keeps its separately approved compact mobile frame; Tools and
+      // Datamine use the shared mobile frame. Desktop all three must align.
+      if (width > 880 || route !== 'info') {
+        if (sharedStage) {
+          expect(Math.abs(currentStage.x - sharedStage.x)).toBeLessThanOrEqual(1);
+          expect(Math.abs(currentStage.width - sharedStage.width)).toBeLessThanOrEqual(1);
+        } else sharedStage = currentStage;
+      }
       for (let index = 0; index < count; index++) {
         const tab = tabs.nth(index);
         await expect(async () => {
@@ -18,6 +31,10 @@ for (const locale of ['en', 'ru'] as const) for (const width of [1440, 390]) {
         }).toPass({ timeout: 30000 });
         const panel = page.locator('[data-section-hub]').getByRole('tabpanel').first();
         await expect(panel).toBeVisible();
+        const panelGeometry = await panel.boundingBox();
+        expect(panelGeometry).not.toBeNull();
+        expect(Math.abs(panelGeometry!.x - currentStage.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(panelGeometry!.width - currentStage.width)).toBeLessThanOrEqual(1);
         await expect(panel.getByRole('heading', { level: 2 }).first()).toBeVisible();
         const action = panel.locator(`a[href^="/${route}/"]`).last();
         await expect(action).toBeVisible();

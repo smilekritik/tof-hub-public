@@ -541,11 +541,45 @@
   max-width: 80%;
   max-height: 80%;
   object-fit: contain;
-  transition: transform 0.2s ease;
 }
 
-.modalPreviewStage:hover .modalPreviewImg {
-  transform: scale(1.05);
+.modalPreviewStage[aria-disabled="true"] {
+  cursor: default;
+}
+
+.modalPreviewStage:focus-visible {
+  outline: 2px solid #93b4ee;
+  outline-offset: -2px;
+}
+
+/* The preview has a fixed size; the hint occupies only its lower reserved space. */
+.modalPreviewHint {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0.3rem;
+  width: max-content;
+  max-width: calc(100% - 0.75rem);
+  margin-inline: auto;
+  padding: 0.1875rem 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 0.3rem;
+  background: var(--tof-modal-surface, #101218);
+  color: #c5cad6;
+  font-size: 0.6875rem;
+  line-height: 1.1;
+  text-align: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .modalPreviewStage:hover .modalPreviewHint {
+    visibility: visible;
+  }
+}
+
+.modalPreviewStage:focus-visible .modalPreviewHint {
+  visibility: visible;
 }
 
 .modalHeaderRow {

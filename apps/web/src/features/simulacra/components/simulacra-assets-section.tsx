@@ -299,6 +299,7 @@ export const SimulacraAssetsSection: React.FC<SimulacraAssetsSectionProps> = ({
                     <div className={styles.simAssetActions}>
                       <MediaDownloadButton
                         src={asset.pngUrl}
+                        webpSrc={asset.webpUrl}
                         format="png"
                         locale={locale}
                         filename={asset.file}

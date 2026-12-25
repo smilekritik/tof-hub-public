@@ -1,0 +1,103 @@
+/* Explicit media transfers: float above the current view, never resize the grid or image. */
+.tof-media-transfer-notice {
+  position: absolute;
+  z-index: 15;
+  display: grid;
+  gap: 0.5rem;
+  width: min(23rem, calc(100% - 1.5rem));
+  padding: 0.75rem 2.5rem 0.75rem 0.875rem;
+  border: 1px solid var(--surface-border, #3a4454);
+  border-radius: 0.5rem;
+  background: var(--surface-raised, #16181f);
+  color: #dce7f2;
+  box-shadow: 0 0.25rem 1rem #0006;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: start;
+  pointer-events: auto;
+}
+.tof-media-transfer-viewport {
+  position: fixed;
+  inset: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) auto auto;
+  z-index: 1100;
+}
+.tof-media-transfer-in-lightbox, .tof-media-transfer-in-modal {
+  inset: auto calc(0.75rem + env(safe-area-inset-right)) calc(0.75rem + env(safe-area-inset-bottom)) auto;
+}
+.tof-media-transfer-message {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.tof-media-transfer-message strong { flex: none; color: #f5d97a; font-size: 0.75rem; }
+.tof-media-transfer-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.tof-media-transfer-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: 0.5rem;
+  accent-color: #e6c776;
+}
+.tof-media-transfer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+}
+.tof-media-transfer-actions a, .tof-media-transfer-actions button {
+  border: 1px solid var(--surface-border, #3a4454);
+  border-radius: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  color: #c5def7;
+  background: var(--surface-inset, #101218);
+  font: inherit;
+  font-size: 0.75rem;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+}
+.tof-media-transfer-actions a:hover, .tof-media-transfer-actions button:hover { border-color: #a5bfec; }
+.tof-media-transfer-close {
+  position: absolute;
+  inset: 0.375rem 0.375rem auto auto;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: #c8d1e0;
+  background: transparent;
+  border: 0;
+  border-radius: 0.25rem;
+  font: inherit;
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+.tof-media-transfer-close:hover { background: var(--surface-hover, #20252e); }
+.tof-media-transfer-notice :is(button,a):focus-visible,
+.tof-toast-message .tof-media-transfer-actions :is(button,a):focus-visible {
+  outline: 2px solid var(--surface-focus-border, #80b5ec);
+  outline-offset: 2px;
+}
+[data-media-download][aria-disabled="true"],
+.sim-lightbox__download-btn[aria-disabled="true"],
+.sim-lightbox__toolbar-btn[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.7;
+}
+@media (max-width: 640px) {
+  .tof-media-transfer-notice { max-width: calc(100% - 1rem); width: min(23rem, calc(100% - 1rem)); }
+  .tof-media-transfer-in-lightbox, .tof-media-transfer-in-modal {
+    inset-inline-end: calc(0.5rem + env(safe-area-inset-right));
+    inset-block-end: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+}

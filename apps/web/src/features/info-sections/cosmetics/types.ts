@@ -140,6 +140,7 @@ export interface CosmeticsStrings {
   resetFilters: string;
   paintingView: string;
   preview: string;
+  viewFullSize: string;
   itemFallback: string;
   downloadPng: string;
   downloadWebp: string;

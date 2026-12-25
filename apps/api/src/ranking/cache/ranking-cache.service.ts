@@ -7,7 +7,7 @@ import {promisify} from 'node:util';
 import {gzip, gunzip} from 'node:zlib';
 import {PRISMA} from '../../database/database.module';
 import {loadScoringCatalog} from '../../players/scoring-catalog';
-import {RaidCurrentNamesResponseSchema} from '@tof-hub/contracts';
+import {hubRankingPreviewSchema, RaidCurrentNamesResponseSchema, type HubRankingPreview} from '@tof-hub/contracts';
 import type {z} from 'zod';
 import type {PlayerTopEntry, RankingQuery} from '../ranking.service';
 import {LocalRankingReadService} from '../projection/local-ranking-read.service';
@@ -74,6 +74,32 @@ export class RankingCacheService implements OnModuleInit, OnModuleDestroy {
     errors: 0,
     warmups: 0,
   };
+
+  /** Cache the rendered hub payload, not just the larger boards used to build it. The caller supplies
+   * the current authoritative revisions and rechecks visibility before returning the payload. */
+  async compactHubPreview(scope: readonly string[], tracks: readonly string[], assemble: () => Promise<HubRankingPreview>, refresh = false): Promise<HubRankingPreview> {
+    if (!this.isReady()) return assemble();
+    const key = 'ranking:hub-preview:v1:' + createHash('sha256').update(JSON.stringify([scope, tracks])).digest('hex');
+    if (!refresh) {
+      try {
+        const bytes = await this.redis!.getBuffer(key);
+        if (bytes) return hubRankingPreviewSchema.parse(JSON.parse((await inflateBoard(bytes, {maxOutputLength: MAX_BOARD_BYTES})).toString('utf8')));
+      } catch { /* Redis or a cached payload may be unavailable; the durable board path is still valid. */ }
+    }
+    const data = await assemble();
+    if (!Object.keys(data.boards).length) return data;
+    try {
+      const json = Buffer.from(JSON.stringify(data));
+      if (json.byteLength <= MAX_BOARD_BYTES) {
+        // The durable reserve has already passed the same visibility guard.
+        // Keep a complete saved body warm too; generation/revision key changes
+        // and the forced 105-second prime still refresh it without hiding its age.
+        const complete = tracks.every(track => !!data.boards[track]);
+        await this.redis!.set(key, await deflateBoard(json), 'EX', complete ? 140 : 8);
+      }
+    } catch { /* Returning the verified snapshot does not depend on being able to cache it. */ }
+    return data;
+  }
 
   setOnRevisionChange(cb: (newRevision: string) => void) {
     this.onRevisionChange = cb;

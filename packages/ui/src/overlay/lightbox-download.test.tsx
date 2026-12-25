@@ -30,7 +30,7 @@ describe('independent media originals', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Download PNG'}));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(fetch.mock.calls.map(call => call[0])).toEqual([png, png]);
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('File handed to your browser');
     expect(screen.getByAltText('Artwork').getAttribute('src')).toBe(webp);
   });
 

@@ -10,10 +10,12 @@ import { useI18n } from '@/lib/i18n';
 import { intlLocale } from '@/lib/i18n/format';
 import { localeText } from '@/lib/i18n/text';
 import { fetchGameData } from '@/lib/game-data-client';
-import type { HubSummary } from '@/lib/hub-summary';
+import type { ToolsHubSummary } from '@/lib/hub-summary/server';
 import type { BuildCatalog } from '@/features/build/types';
 import type { OptimizerDemo } from '@/features/optimizer/model';
 import type { RankingCatalogSource } from '@/features/ranking/catalog';
+import type { HubRankingPreview } from '@tof-hub/contracts';
+import { useHubRankingPreview } from './use-ranking-preview';
 import type { CompPreviewCatalog } from './comp-preview-catalog';
 import { TOOLS_HUB_COPY } from './copy';
 import { RankingCard } from './ranking-card';
@@ -85,13 +87,15 @@ async function prepareOptimizer() {
 }
 
 export interface ToolsHubViewProps {
-  summary: HubSummary | null;
+  summary: ToolsHubSummary | null;
   titanPreview: TitanPreviewData | null;
   orders?: WishOrder[];
   compPreview?: CompPreviewCatalog | null;
   rankingData?: RankingCatalogSource | null;
+  rankingPreview?: HubRankingPreview | null;
 }
-export function ToolsHubView({ summary, titanPreview, orders = [], compPreview, rankingData }: ToolsHubViewProps) {
+export function ToolsHubView({ summary, titanPreview, orders = [], compPreview, rankingData, rankingPreview = null }: ToolsHubViewProps) {
+  const ranking = useHubRankingPreview(rankingPreview);
   const { locale } = useI18n(), t = localeText(locale), copy = localizedUi(TOOLS_HUB_COPY, locale);
   const nf = useMemo(() => new Intl.NumberFormat(intlLocale(locale)), [locale]);
   const elements = summary?.tools.ranking.strip ?? [];
@@ -113,7 +117,7 @@ export function ToolsHubView({ summary, titanPreview, orders = [], compPreview, 
   return <HubShowcase title={copy.title} kind="tools" panels={[
     {id:'ranking',title:copy.ranking.title,shortTitle:copy.ranking.title,description:t('Find the top players and gear for your element.','Найди лучших игроков и вещи для своей стихии.'),
       prepare: rankingData ? undefined : () => fetchGameData('', 'runtime/ranking-page', preparationOptions()),
-      content:<RankingCard copy={copy} locale={locale} elements={elements} formatNumber={n=>nf.format(n)} initialRankingData={rankingData}/>},
+      content:<RankingCard copy={copy} locale={locale} elements={elements} formatNumber={n=>nf.format(n)} initialRankingData={rankingData} preview={ranking}/>},
     {id:'build',title:copy.build.title,shortTitle:t('Build','Билд'),description:t('Create a character build and save it as a PNG.','Сохрани сборку персонажа в PNG.'),
       prepare: prepareBuild,
       content:<ToolPanel id="build" title={copy.build.title} description={t('Your complete build on one card: weapons, matrices, gear and combat stats. Import game data or build manually, then export to PNG.','Полный билд на одной карточке: оружие, матрицы, экипировка и боевые статы. Импорт из игры или ручная сборка, экспорт в PNG.')} footer={buildFooter}>

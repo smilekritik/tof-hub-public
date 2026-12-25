@@ -17,6 +17,8 @@ import {BrowserErrorReporter} from '@/components/site-shell/browser-error-report
 import {HeaderNavigation} from '@/components/site-shell/header-navigation';
 import {SiteAnalytics} from '@/components/site-shell/site-analytics';
 import {siteAnalyticsConfig} from '@/lib/site-analytics';
+import {VersionStatusProvider} from '@/lib/version-status/provider';
+import {loadServerVersionStatusSeed} from '@/lib/version-status/server';
 import {FeedbackPrompt} from '@/features/feedback/feedback-prompt';
 
 export const metadata: Metadata = buildMetadata({
@@ -28,7 +30,7 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const { locale, source } = await resolveServerLocale();
+  const [{ locale, source }, versionSeed] = await Promise.all([resolveServerLocale(), loadServerVersionStatusSeed()]);
   const analytics = siteAnalyticsConfig(process.env);
 
   return (
@@ -43,6 +45,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           description:'Tower of Fantasy game data and tools.', inLanguage:['en','ru'],
         }).replace(/</g,'\\u003c')}}/>
         <I18nProvider initialLocale={locale} initialSource={source}>
+          <VersionStatusProvider seed={versionSeed}>
           <SiteNotifications>
           <BrowserErrorReporter />
           <DocumentTitleLocalizer />
@@ -55,6 +58,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <SiteHints />
           {(process.env.FEEDBACK_PROMPT_ENABLED ?? 'true') === 'true' && <FeedbackPrompt />}
           </SiteNotifications>
+          </VersionStatusProvider>
         </I18nProvider>
         {analytics && <SiteAnalytics config={analytics}/>}
       </body>

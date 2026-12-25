@@ -2,7 +2,7 @@ import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/
 import {renderToString} from 'react-dom/server';
 import {afterEach, expect, it, vi} from 'vitest';
 import {VersionTracker} from './version-tracker';
-import type {TrackedBranch} from '@tof-hub/contracts';
+import type {TrackedBranch, VersionTracker as TrackerData} from '@tof-hub/contracts';
 
 const fixtures = [
   ['live-global', 'Global Live'], ['cn-live', 'China Live'],
@@ -62,7 +62,7 @@ it('shows only current checks under partial failure; valid history opens, missin
   expect(buttons().map(button => button.querySelector('strong')?.textContent)).toEqual(['—','—','9.8.2','—','—','9.8.5','9.8.6','9.8.7']);
   expect(buttons()[5].disabled).toBe(true);
   fireEvent.click(buttons()[2]);
-  expect(within(screen.getByRole('dialog')).getByText('9.8.2')).toBeTruthy();
+  expect(within(screen.getByRole('dialog')).getByRole('row', {name: /^9\.8\.2 /})).toBeTruthy();
 });
 it('clears values and open history after a failed refresh and recovers with the next real check', async () => {
   vi.useFakeTimers();
@@ -91,4 +91,24 @@ it('retains unknown branch placeholders when the standalone monitor supplies onl
   await waitFor(() => expect(status()).toBe('Source unavailable'));
   expect(buttons().map(button => button.querySelector('strong')?.textContent)).toEqual(['9.8.0','9.8.1', ...Array(6).fill('—')]);
   expect(buttons().map(button => button.disabled)).toEqual([false,false, ...Array(6).fill(true)]);
+});
+
+it('renders current SSR observations and waits one minute before the first refresh', async () => {
+  vi.useFakeTimers(); const data = live() as TrackerData; const initial = {data,capturedAt:Date.now()};
+  const fetch=vi.fn().mockResolvedValue(ok(data));vi.stubGlobal('fetch',fetch);
+  const html=renderToString(<VersionTracker locale="en" initial={initial}/>);
+  expect(html).toContain('9.8.0');expect(html).toContain('9.8.7');
+  render(<VersionTracker locale="en" initial={initial}/>);
+  expect(status()).toBe('Checked every 10 minutes');expect(buttons().some(button=>button.disabled)).toBe(false);
+  await act(async()=>{await vi.advanceTimersByTimeAsync(59_999);});expect(fetch).not.toHaveBeenCalled();
+  await act(async()=>{await vi.advanceTimersByTimeAsync(1);});expect(fetch).toHaveBeenCalledTimes(1);
+});
+it('an unavailable SSR seed keeps every branch blank and retries only at the next refresh',async()=>{
+  vi.useFakeTimers();const fetch=vi.fn().mockResolvedValue(ok(live()));vi.stubGlobal('fetch',fetch);
+  render(<VersionTracker locale="en" initial={null}/>);
+  expect(status()).toBe('The tracker is currently unavailable.');expect(buttons()).toHaveLength(8);
+  expect(buttons().every(button=>button.disabled)).toBe(true);expect(fetch).not.toHaveBeenCalled();
+  await act(async()=>{await vi.advanceTimersByTimeAsync(60_000);});expect(fetch).toHaveBeenCalledTimes(1);
+  expect(status()).toBe('Checked every 10 minutes');
+
 });

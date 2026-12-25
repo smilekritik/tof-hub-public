@@ -215,7 +215,7 @@ export const PetAssetsSection: React.FC<PetAssetsSectionProps> = ({
                       </button>
                     </div>
                     <div className={styles.petAssetActions}>
-                      <MediaDownloadButton src={pngUrl} filename={`${filename}.png`} format="png" locale={locale}>PNG</MediaDownloadButton>
+                      <MediaDownloadButton src={pngUrl} webpSrc={webpUrl} filename={`${filename}.png`} format="png" locale={locale}>PNG</MediaDownloadButton>
                       <MediaDownloadButton src={webpUrl} filename={`${filename}.webp`} format="webp" locale={locale}>WebP</MediaDownloadButton>
                     </div>
                   </div>

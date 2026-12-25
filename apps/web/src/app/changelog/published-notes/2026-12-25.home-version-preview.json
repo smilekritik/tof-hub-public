@@ -1,0 +1,9 @@
+{
+  "section": "Hub & Site",
+  "tag": "UI",
+  "href": "/",
+  "text": {
+    "en": "The homepage shows the latest version check as it opens, without waiting for a second request.",
+    "ru": "Главная показывает результат последней проверки версий сразу, без дополнительной загрузки в браузере."
+  }
+}

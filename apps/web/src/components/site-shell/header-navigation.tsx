@@ -40,7 +40,7 @@ export function HeaderNavigation({ header, children }: { header: ReactNode; chil
   return (
     <HeaderNavigationContext.Provider value={{ pathname: destination, navigate }}>
       {header}
-      <main id="main-content" className="flex-1">
+      <main id="main-content" data-site-main className="flex-1">
         <Activity mode={pending ? 'hidden' : 'visible'}>{children}</Activity>
         {pending && <RouteLoadingForPath pathname={destination} />}
       </main>
@@ -63,6 +63,14 @@ export function HeaderLink({ href, ...props }: HeaderLinkProps) {
       href={href}
       prefetch={false}
       onNavigate={(event) => {
+        // Same-document fragments need a native hash change so the local view and header stay in sync.
+        const target = new URL(href, window.location.href);
+        if (target.origin === window.location.origin && target.hash && target.pathname.replace(/\/$/, '') === window.location.pathname.replace(/\/$/, '')
+          && (!target.search || target.search === window.location.search)) {
+          event.preventDefault();
+          window.location.hash = target.hash;
+          return;
+        }
         if (navigation?.navigate(href)) event.preventDefault();
       }}
     />

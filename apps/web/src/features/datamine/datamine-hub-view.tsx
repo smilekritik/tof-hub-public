@@ -4,7 +4,6 @@ import { localizedUi } from '@tof-hub/i18n';
 import { useI18n } from '@/lib/i18n';
 import { localeText } from '@/lib/i18n/text';
 import { SectionHubLayout } from '@/components/section-hub';
-import type { HubSummary } from '@/lib/hub-summary';
 import { DATAMINE_HUB_COPY } from './hub-copy';
 import { OowShowcase } from './cards/oow-showcase';
 import { HandbookCard } from './cards/handbook-card';
@@ -21,7 +20,6 @@ import type { EncounterPreviewSeed } from './cards/encounter-preview-contract';
 import { FloorPreviewProvider, prepareFloorPreview } from './cards/use-floor-preview';
 import type { FloorPreviewSeed } from './cards/floor-preview-contract';
 export interface DatamineHubViewProps {
-  summary: HubSummary | null;
   referencePreviews?: ReferencePreviewSeed | null;
   encounterPreviews?: EncounterPreviewSeed | null;
   floorPreviews?: FloorPreviewSeed | null;
@@ -29,7 +27,7 @@ export interface DatamineHubViewProps {
   today: string;
 }
 
-export function DatamineHubView({ summary, today, referencePreviews, encounterPreviews, floorPreviews }: DatamineHubViewProps) {
+export function DatamineHubView({ today, referencePreviews, encounterPreviews, floorPreviews }: DatamineHubViewProps) {
   const { locale } = useI18n();
   const copy = localizedUi(DATAMINE_HUB_COPY, locale);
   const t = localeText(locale);
@@ -50,6 +48,6 @@ export function DatamineHubView({ summary, today, referencePreviews, encounterPr
     <RaidsShowcase copy={copy} />
     <HandbookCard copy={copy} />
     <MultypeShowcase copy={copy} />
-    <ItemsShowcase copy={copy} summary={summary} />
+    <ItemsShowcase copy={copy} />
   </SectionHubLayout></FloorPreviewProvider></EncounterPreviewProvider></ReferencePreviewProvider>;
 }
