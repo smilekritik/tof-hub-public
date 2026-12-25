@@ -1,11 +1,42 @@
-# Reviewed non-credential game localization identifiers (raid tactics keys).
-# Each fingerprint applies only to the original commit, file, rule and line.
-65b479303b2834c100f4eadb83263e1b34ced3df:scripts/lib/raid-parameter-discovery.test.cjs:generic-api-key:111
-8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:9
-8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:29
-8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:49
-8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:69
-8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:88
-8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:128
-8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:196
-8fa7d0bdb200223a08b546bdfeb3b115806ddac4:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:226
+# Reviewed non-credential raid mechanic localization identifiers.
+# Each fingerprint is specific to commit, file, rule and line.
+# Previously reviewed fixture and parameter-binding localization keys, re-anchored after commit grouping.
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/lib/raid-parameter-discovery.test.cjs:generic-api-key:111
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:128
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:196
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:226
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:29
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:49
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:69
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:88
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-parameter-bindings.json:generic-api-key:9
+
+# Reviewed raid tactic localization IDs (WeakDesc.Key), matched to mechanics with a separate text digest.
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:120
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:145
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:170
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:195
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:220
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:245
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:249
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:253
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:265
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:308
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:333
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:358
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:383
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:408
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:433
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:458
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:475
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:510
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:535
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:560
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:577
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:602
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:619
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:645
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:663
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:680
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:722
+3f977778e52d110b0b799dc57164572b9de52a8d:scripts/normalize-game-data/curated/raid-tactics.json:generic-api-key:726
