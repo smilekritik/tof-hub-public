@@ -93,7 +93,7 @@ function Factor({
   );
 }
 export function MultypeShowcase({ copy }: { copy: DatamineHubCopy }) {
-  const { t, num, locale } = useHandbookText(),
+  const { t, num } = useHandbookText(),
     counts = useCounts(),
     src = useReferencePreview("multype"),
     data = src.data;
@@ -111,8 +111,7 @@ export function MultypeShowcase({ copy }: { copy: DatamineHubCopy }) {
     a?.groups.find((g) => g !== first);
   const pages = Math.max(1, Math.ceil((b?.groups.length || 0) / 4)),
     perPage = Math.ceil((b?.groups.length || 0) / pages),
-    currentPage = Math.min(page, pages - 1),
-    scan = data?.scan;
+    currentPage = Math.min(page, pages - 1);
   const guide = (
     <Link prefetch={false} className={styles.goldLink} href="/datamine/multype/guide/">
       {t("Stacking guide", "Подробнее о множителях")} →
@@ -134,22 +133,6 @@ export function MultypeShowcase({ copy }: { copy: DatamineHubCopy }) {
             : "/datamine/multype/"
       }
       actionLabel={t("Open Multype", "Открыть Multype")}
-      actionNote={
-        scan?.gameVersion
-          ? [
-              `${t("Client scan", "Скан клиента")} ${scan.gameVersion}`,
-              scan.generatedAt &&
-                new Intl.DateTimeFormat(locale, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                  timeZone: "UTC",
-                }).format(new Date(scan.generatedAt)),
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : undefined
-      }
     >
       <div className={styles.preview} data-multype-example={mode}>
         {data && a && first && second && b ? (

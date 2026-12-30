@@ -676,7 +676,7 @@ export const de: Readonly<Record<string, string>> = {
  "Asset export and scanning CLI tools used for deep game research and modifier analysis.": "CLI-Werkzeuge zum Asset-Export und Scannen für tiefgehende Spielforschung und Modifikatoranalyse.",
  "Wiki": "Wiki",
  "Community-maintained English wiki covering characters, weapons, systems, story and other Tower of Fantasy information.": "Von der Community gepflegtes englisches Wiki zu Charakteren, Waffen, Systemen, Story und weiteren Tower-of-Fantasy-Informationen.",
- "Chinese-language database based on ToF Hub, with a resource map, NPC profiles and guides to finding Red Nuclei.": "Chinesischsprachige Datenbank auf Basis von ToF Hub mit Ressourcenkarte, NPC-Profilen und Tipps zur Suche nach roten Kernen.",
+ "Based on our ToF Hub project, with data from the Chinese game client.": "Basiert auf unserem ToF Hub und verwendet Daten aus dem chinesischen Spielclient.",
  "Dedicated interactive map resource with exploration markers, chests, puzzles, and collectible locations.": "Eigene interaktive Kartenressource mit Erkundungsmarkierungen, Truhen, Rätseln und Sammelobjekt-Orten.",
  "Everything": "Alles",
  "Sheet": "Tabelle",

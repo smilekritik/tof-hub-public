@@ -80,7 +80,7 @@ export default async function MultypePage({
 
   return (
     <MultypeView
-      initialData={{ ...initialData, version: initialData?.version ?? 1, mapping: snapshot.mapping, scan: snapshot.scan, aiGuesses: undefined }}
+      initialData={initialData}
       owners={owners}
       fileTips={Object.fromEntries([...data.descriptions].filter(([key]) => key.startsWith('file:'))
         .map(([key, value]) => [key.slice(5), value]))}

@@ -117,7 +117,19 @@ export async function loadServerMultype(
   locale: string,
   options?: ServerGameDataOptions
 ): Promise<MultypeRenamesDataset> {
-  return loadServerGameData<MultypeRenamesDataset>(locale, 'multype', options);
+  // The localized catalog supplies names only. Both the table and the hub must
+  // use the mapping and revision of the same independently generated scan.
+  const [names, { default: snapshot }] = await Promise.all([
+    loadServerGameData<MultypeRenamesDataset | null>(locale, 'multype', options),
+    import('../multype/generated/snapshot.json'),
+  ]);
+  return {
+    ...names,
+    version: names?.version ?? 1,
+    mapping: snapshot.mapping,
+    scan: snapshot.scan,
+    aiGuesses: undefined,
+  };
 }
 
 /**

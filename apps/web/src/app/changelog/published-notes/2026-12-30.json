@@ -8,10 +8,7 @@
       "section": "Raids",
       "tag": "FEATURE",
       "href": "/datamine/raids/?tab=comparison",
-      "topic": {
-        "en": "Player names",
-        "ru": "Ники игроков"
-      },
+      "topic": {"en": "Player names", "ru": "Ники игроков"},
       "text": {
         "en": "A player’s raid card now groups names from leaderboards and public profiles. When a run has no date, the card shows an estimate based on the season.",
         "ru": "В карточке игрока собраны ники из рейдовых рейтингов и открытого профиля. Если дата прохождения неизвестна, указана примерная дата по сезону."
@@ -21,10 +18,7 @@
       "section": "Site",
       "tag": "FIX",
       "href": "/",
-      "topic": {
-        "en": "Game versions",
-        "ru": "Версии игры"
-      },
+      "topic": {"en": "Game versions", "ru": "Версии игры"},
       "text": {
         "en": "If a version check fails, the home page keeps the last confirmed version and its history visible and flags the delayed check.",
         "ru": "Если проверка задерживается, на главной остаются последняя подтверждённая версия и её история с пометкой о задержке."
@@ -34,13 +28,20 @@
       "section": "Tools",
       "tag": "FEATURE",
       "href": "/tools/#multiplier",
-      "topic": {
-        "en": "Team damage",
-        "ru": "Урон отряда"
-      },
+      "topic": {"en": "Team damage", "ru": "Урон отряда"},
       "text": {
         "en": "Compare solo and team damage for four sample squads. See how much each weapon and ally adds.",
         "ru": "Сравни урон в соло и в отряде для четырёх составов и посмотри вклад каждого оружия и союзника."
+      }
+    },
+    {
+      "section": "Multype",
+      "tag": "FIX",
+      "href": "/datamine/#multype",
+      "topic": {"en": "Buff groups", "ru": "Группы баффов"},
+      "text": {
+        "en": "The Datamine preview now uses the same buff groups and counts as the full Multype table.",
+        "ru": "В обзоре Datamine теперь те же группы баффов и счётчики, что и в полной таблице Multype."
       }
     }
   ]

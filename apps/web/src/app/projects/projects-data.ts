@@ -51,13 +51,13 @@ export const PROJECTS_DATA: ProjectCategory[] = [
         }
       },
       {
-        name: "幻塔资料库",
+        name: "ToF Hub CN",
         url: "https://tof-hub-ocsambf5xq-df.a.run.app/",
         displayUrl: "tof-hub-ocsambf5xq-df.a.run.app",
         type: "Web",
         description: {
-          en: "Chinese-language database based on ToF Hub, with a resource map, NPC profiles and guides to finding Red Nuclei.",
-          ru: "Китайская база данных на основе ToF Hub с картой ресурсов, досье NPC и гайдами по поиску красных ядер."
+          en: "Based on our ToF Hub project, with data from the Chinese game client.",
+          ru: "Проект на основе нашего ToF Hub с данными из китайского клиента игры."
         }
       },
       {

@@ -629,7 +629,7 @@ export const ja: Readonly<Record<string, string>> = {
  "Asset export and scanning CLI tools used for deep game research and modifier analysis.": "ゲームの詳細調査とモディファイア分析に使うアセットのエクスポート／スキャン用CLIツール。",
  "Wiki": "Wiki",
  "Community-maintained English wiki covering characters, weapons, systems, story and other Tower of Fantasy information.": "キャラクター、武器、システム、ストーリーなどTower of Fantasyの情報を扱う、コミュニティ運営の英語Wiki。",
- "Chinese-language database based on ToF Hub, with a resource map, NPC profiles and guides to finding Red Nuclei.": "ToF Hub をもとにした中国語のデータベース。資源マップ、NPC のプロフィール、レッドコアの入手ガイドを掲載しています。",
+ "Based on our ToF Hub project, with data from the Chinese game client.": "当サイトのToF Hubをベースに、中国版クライアントのデータを使用したプロジェクトです。",
  "Dedicated interactive map resource with exploration markers, chests, puzzles, and collectible locations.": "探索マーカー、宝箱、パズル、収集要素の場所を載せた専用のインタラクティブマップ。",
  "Everything": "Everything",
  "Sheet": "シート",

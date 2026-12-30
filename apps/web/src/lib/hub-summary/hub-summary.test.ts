@@ -16,10 +16,19 @@ describe('hub summary data', () => {
     const sources = Object.entries(summary.sources);
     expect(sources.length).toBeGreaterThan(0);
     for (const [name, { sha256 }] of sources) {
-      const file = path.join(publicDir, name.replace(/^public\//, ''));
+      const file = name.startsWith('src/')
+        ? path.join(publicDir, '..', name)
+        : path.join(publicDir, name.replace(/^public\//, ''));
       const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
       expect(hash, name).toBe(sha256);
     }
+  });
+
+  it('counts all Multype memberships using the same snapshot as the table', () => {
+    const scan = JSON.parse(readFileSync(path.join(publicDir, '../src/features/datamine/multype/generated/snapshot.json'), 'utf8'));
+    const mapping: Record<string, Record<string, string[]>> = scan.mapping;
+    const entries = Object.values(mapping).flatMap(group => Object.values(group)).flat();
+    expect(summary.datamine.counts.multype).toBe(entries.length);
   });
 
   it('shows three different simulacra with the latest Altered one per server', () => {

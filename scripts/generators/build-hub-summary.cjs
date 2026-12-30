@@ -12,6 +12,11 @@ const {buildWithLocaleViews} = require('../lib/locale-projection.cjs');
 const gameData = path.join(sitePaths.publicDir, 'game-data');
 const outFile = path.join(gameData, 'hub-summary.json');
 const check = process.argv.includes('--check');
+const runtimeFile = path.join(gameData, 'runtime/hub-summary.json');
+const scanPath = 'src/features/datamine/multype/generated/snapshot.json';
+const scanBytes = fs.readFileSync(path.join(sitePaths.webDir, scanPath));
+const scanMapping = JSON.parse(scanBytes).mapping;
+const scanHash = crypto.createHash('sha256').update(scanBytes).digest('hex');
 
 // Built once for en/ru and once per merged culture view (scripts/lib/locale-projection.cjs); provenance
 // hashes come from the canonical files, so the pipeline output and `--check` are the same computation.
@@ -238,7 +243,8 @@ const curvePoint = (x, y) => [x, Math.round(y)];
 const seqStages = seq.stages.slice().sort((a, b) => a.stage - b.stage);
 
 let multypeBuffs = 0;
-const moduleCounts = Object.entries(multype.mapping).map(([key, subs]) => {
+sources[scanPath] = {sha256: scanHash};
+const moduleCounts = Object.entries(scanMapping).map(([key, subs]) => {
   const count = Object.values(subs).reduce((sum, files) => sum + files.length, 0);
   multypeBuffs += count;
   return {key, label: multype.mainRenames?.[key] || null, count};
@@ -362,13 +368,17 @@ const summary = buildWithLocaleViews(gameData, buildSummary);
 const text = JSON.stringify(summary, null, 1) + '\n';
 if (check) {
   const current = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8') : '';
-  if (current !== text) {
+  const compact = fs.existsSync(runtimeFile) ? fs.readFileSync(runtimeFile, 'utf8') : '';
+  if (current !== text || compact !== JSON.stringify(summary) + '\n') {
     console.error('hub-summary.json is stale; run node scripts/generators/build-hub-summary.cjs');
     process.exit(1);
   }
   console.log('hub-summary.json is up to date');
 } else {
-  fs.writeFileSync(outFile, text);
+  if (!fs.existsSync(outFile) || fs.readFileSync(outFile, 'utf8') !== text) fs.writeFileSync(outFile, text);
+  // The exporter compacts all datasets after merging locale lanes. Standalone
+  // runs and web builds also need to refresh the file the server actually reads.
+  if (sitePaths.writesRepoFixtures) require('./build-runtime-data.cjs').writeRuntimeJson(runtimeFile, summary);
   const describe = (list) => list.map((entry) => `${entry.slot}=${entry.slug}`).join(', ');
   console.log(`hub-summary.json: gacha ${describe(summary.info.simulacra.gacha)}; mmo ${describe(summary.info.simulacra.mmo)}; ${summary.datamine.fce.bosses.length} bosses`);
 }
