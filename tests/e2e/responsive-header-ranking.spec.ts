@@ -1,6 +1,39 @@
 import {test,expect} from '@playwright/test';
 import {getServersByRegion} from '../../packages/contracts/src';
 
+test('keyboard users can bypass the header or reach every mobile navigation link', async ({page, context, baseURL}) => {
+  await context.addCookies([{name:'tof_locale', value:'en', url:baseURL!}]);
+  await page.setViewportSize({width:320, height:720});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/datamine/raids/#overview', {waitUntil:'domcontentloaded'});
+  await expect(page.locator('[data-encounter-ready="true"]')).toBeVisible({timeout:60000});
+  const header = page.locator('[data-site-header]');
+  const skip = page.getByRole('link', {name:'Skip to main content'});
+  await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main-content')).toBeFocused();
+  await expect(page).toHaveURL(/#overview$/);
+  const trigger = header.locator('[data-section-switcher] button');
+  await trigger.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(header.locator('[role=menuitem]:focus')).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(header.locator('[role=menuitem]:focus')).toHaveCSS('outline-style','solid');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  const links = header.locator('nav a');
+  for (const link of await links.all()) {
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await expect.poll(() => link.evaluate(el => {
+      const rect = el.getBoundingClientRect(), track = el.closest('nav')!.getBoundingClientRect();
+      return rect.height >= 24 && rect.left >= track.left + 24 && rect.right <= track.right - 24;
+    })).toBe(true);
+  }
+});
+
 for(const locale of ['en','ru'])for(const route of ['/tools/ranking/','/info/simulacra/','/datamine/oow/'])test(`header fits ${locale} ${route}`,async({page,context,baseURL})=>{
   test.setTimeout(90_000);
   await context.addCookies([{name:'tof_locale',value:locale,url:baseURL!}]);

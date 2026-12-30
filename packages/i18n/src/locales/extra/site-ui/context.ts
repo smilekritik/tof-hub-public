@@ -100,7 +100,7 @@ export const siteUiContextOverrides: Partial<Record<Locale, Readonly<Record<stri
     'Custom image. Move with arrow keys or by dragging.': 'Image personnalisée. Déplacez-la avec les flèches du clavier ou en la faisant glisser.',
     'Permanent banner': 'Bannière permanente',
     'Standard Order': 'Bannière standard',
-    'Loading real community data…': 'Chargement des données réelles de la communauté…',
+    'Loading wish statistics…': 'Chargement des statistiques de tirage…',
     'Could not load community statistics.': 'Impossible de charger les statistiques de la communauté.',
     'Standard Characters': 'Personnages standards',
   },

@@ -177,6 +177,8 @@ export interface ModalFooterProps extends HTMLAttributes<HTMLDivElement> {
 
 // Dialog Confirmation Types
 export interface DialogProps extends Pick<ModalProps, 'appearance' | 'viewportTopInset'> {
+  /** Short confirmation with a small inline icon and no button glow. */
+  compact?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onConfirm?: () => void;

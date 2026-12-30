@@ -117,7 +117,7 @@ export function SectionSwitcher({ title, items, currentId, menuLabel }: SectionS
               key={item.id}
               href={item.href}
               role="menuitem"
-              tabIndex={open ? 0 : -1}
+              tabIndex={-1}
               className={`${styles.langOption} ${current ? styles.langOptionActive : ''}`}
               aria-current={current ? 'page' : undefined}
               data-section-link={item.id}

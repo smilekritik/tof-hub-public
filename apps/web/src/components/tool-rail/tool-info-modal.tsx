@@ -14,8 +14,8 @@ export function ToolInfoModal({ isOpen, onClose, eyebrow, title, intro, closeLab
       onClose={onClose}
       size="xl"
       appearance="table"
-      overlayClassName="z-[70] items-start px-3 pt-[calc(env(safe-area-inset-top)+4.5rem)] pb-3 sm:items-center sm:p-4"
-      className="max-w-4xl shadow-[0_1.5rem_5rem_rgba(0,0,0,.72)] sm:translate-y-4"
+      overlayClassName="z-[70] p-3 sm:p-4"
+      className="max-w-4xl shadow-[0_1.5rem_5rem_rgba(0,0,0,.72)]"
     >
       {/* Compact plain header (2026-10-08): no gradient, smaller title and spacing. */}
       <ModalHeader className="border-b border-white/[0.08] px-5 py-3 sm:px-6">

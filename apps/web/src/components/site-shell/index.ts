@@ -84,10 +84,8 @@ export {
 export type { SanitizedErrorInfo } from '@tof-hub/ui';
 
 export {
-  SectionLoadingState,
   SectionErrorState,
 } from './section-boundary';
 export type {
-  SectionLoadingProps,
   SectionErrorProps,
 } from './section-boundary';

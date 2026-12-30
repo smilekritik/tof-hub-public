@@ -52,3 +52,5 @@ portrait phones, overflow, focus and toolbar placement. The public main-hub
 tests use synthetic version observations. Wish export tests compare PNG sizes
 across desktop widths. Shared Info changes must also check Gefion Global and
 Salidy MMO with the installed game snapshot.
+
+The chart controls wrap by available width. On touch screens the Multype and Brainfield tables and the calculator's table support pinch zoom and one-finger scrolling. Bygone and Sequential support changing the chart range with two fingers. Keep the visible range controls usable with the keyboard.

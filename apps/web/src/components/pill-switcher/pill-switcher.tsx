@@ -1,5 +1,6 @@
 'use client';
 
+import { SegmentedGroup } from '@tof-hub/ui';
 import React from 'react';
 import styles from './pill-switcher.module.css';
 
@@ -27,7 +28,7 @@ export function PillSwitcher({
   return (
     <div className={`${styles.modeSwitcher} ${className}`.trim()} role="group" aria-label={ariaLabel}>
       {label && <span className={styles.modeLabel}>{label}</span>}
-      <div className={styles.modePills}>
+      <SegmentedGroup className={styles.modePills}>
         <button
           type="button"
           disabled={disabled}
@@ -46,7 +47,7 @@ export function PillSwitcher({
         >
           {mmoLabel}
         </button>
-      </div>
+      </SegmentedGroup>
     </div>
   );
 }

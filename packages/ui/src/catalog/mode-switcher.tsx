@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { SegmentedGroup } from './segmented-group';
 import type { ModeSwitcherProps, ModeSwitcherTone } from './types';
 
 const TONE_CLASSES: Record<ModeSwitcherTone, string> = {
@@ -45,7 +46,7 @@ export function ModeSwitcher<T extends string>({
   };
 
   return (
-    <div
+    <SegmentedGroup
       className={[
         presentation === 'standalone' ? 'sim-mode-standalone' : 'sim-mode-toggle',
         'inline-flex items-center bg-[var(--surface-inset)] border border-[var(--surface-border-strong)] rounded-[0.3125rem] p-[0.125rem] gap-[0.125rem] select-none [[data-text-selectable]_&]:select-text box-border',
@@ -105,6 +106,6 @@ export function ModeSwitcher<T extends string>({
           </button>
         );
       })}
-    </div>
+    </SegmentedGroup>
   );
 }

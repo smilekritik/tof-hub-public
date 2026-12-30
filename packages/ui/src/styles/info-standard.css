@@ -185,6 +185,29 @@
   opacity: 0.86;
 }
 
+:where(.sim-segments) {
+  position: relative;
+  isolation: isolate;
+}
+.sim-segments[data-sliding]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  box-sizing: border-box;
+  top: 0;
+  left: 0;
+  width: var(--segment-width);
+  height: var(--segment-height);
+  transform: translate(var(--segment-x), var(--segment-y));
+  border: 1px solid var(--segment-line, rgb(255 255 255 / 22%));
+  background: var(--segment-fill, rgb(255 255 255 / 5%));
+  border-radius: var(--segment-radius, 0.3125rem);
+  transition: transform 200ms cubic-bezier(.2,.8,.2,1), width 200ms ease, height 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sim-segments[data-sliding]::after, .sim-segments.sim-mode-toggle::before,
+  .sim-segments > button { transition: none !important; }
+}
 .info-ui .sim-mode-toggle {
   position: relative;
   display: inline-grid;

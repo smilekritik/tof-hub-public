@@ -51,6 +51,16 @@ export const PROJECTS_DATA: ProjectCategory[] = [
         }
       },
       {
+        name: "幻塔资料库",
+        url: "https://tof-hub-ocsambf5xq-df.a.run.app/",
+        displayUrl: "tof-hub-ocsambf5xq-df.a.run.app",
+        type: "Web",
+        description: {
+          en: "Chinese-language database based on ToF Hub, with a resource map, NPC profiles and guides to finding Red Nuclei.",
+          ru: "Китайская база данных на основе ToF Hub с картой ресурсов, досье NPC и гайдами по поиску красных ядер."
+        }
+      },
+      {
         name: "Tower of Fantasy Interactive Map",
         url: "https://tower-of-fantasy-map.hotgames.gg/",
         displayUrl: "tower-of-fantasy-map.hotgames.gg",

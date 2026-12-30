@@ -612,7 +612,7 @@ test('header shows the selected page while navigation is still loading', async (
     await matrices.press('Enter');
     await matricesRequested;
     await expect(matrices).toHaveAttribute('aria-current', 'page', { timeout: 3000 });
-    await expect(loading).toHaveText('Loading matrices…');
+    await expect(loading).toHaveText('Loading Tower of Fantasy Hub…');
     await expect(arts).toBeHidden();
 
     await sectionMenu.click();
@@ -620,7 +620,7 @@ test('header shows the selected page while navigation is still loading', async (
     await header.getByRole('menuitem', { name: 'Datamine', exact: true }).click();
     await datamineRequested;
     await expect(header).toHaveAttribute('data-section', 'datamine', { timeout: 3000 });
-    await expect(loading).toHaveText('Loading datamine archive…');
+    await expect(loading).toHaveText('Loading Tower of Fantasy Hub…');
 
     releaseDatamine.resolve();
     await expect(page).toHaveURL(/\/datamine\/$/, { timeout: 20_000 });

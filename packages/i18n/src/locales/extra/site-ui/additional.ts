@@ -115,7 +115,7 @@ export const siteUiAdditionalTranslations: Partial<Record<Locale, Readonly<Recor
     'Balanced': 'Seimbang',
     'Linear': 'Linear',
     'Hover over any pity bar to inspect drops and 50/50 win rate breakdown': 'Arahkan kursor ke bilah pity untuk melihat perolehan dan rincian tingkat kemenangan 50/50',
-    'Loading real community data…': 'Memuat data komunitas nyata…',
+    'Loading wish statistics…': 'Memuat statistik gacha…',
     'Statistics unavailable': 'Statistik tidak tersedia',
     'Could not load community statistics.': 'Statistik komunitas tidak dapat dimuat.',
     'Community summaries will appear after players upload their wish histories.': 'Ringkasan komunitas akan muncul setelah pemain mengunggah riwayat wish mereka.',

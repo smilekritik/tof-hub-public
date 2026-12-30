@@ -3,7 +3,7 @@ import { createLocaleCopies } from '@tof-hub/i18n';
 export const FEEDBACK_COPY = createLocaleCopies({
   en: {
     title: 'How is ToF Hub working for you?',
-    intro: 'Rate the work behind the site, or tell us what would make it more useful. Answer only the questions you have an opinion on.',
+    intro: 'What works well for you, and what gets in the way?',
     ratings: 'Your experience', optional: 'All ratings are optional', skip: 'Skip',
     metrics: {
       visual: ['Visual design', 'How do you like the way the site looks?', 'Not at all', 'Completely happy'],
@@ -38,7 +38,7 @@ export const FEEDBACK_COPY = createLocaleCopies({
   },
   ru: {
     title: 'Как вам ToF Hub?',
-    intro: 'Оцените работу над сайтом или расскажите, что сделает его полезнее. Отвечайте только на те вопросы, по которым уже сложилось мнение.',
+    intro: 'Что вам удобно на сайте, а что мешает?',
     ratings: 'Ваши впечатления', optional: 'Все оценки необязательны', skip: 'Пропустить',
     metrics: {
       visual: ['Визуальное оформление', 'Насколько вам нравится оформление сайта?', 'Совсем не нравится', 'Полностью устраивает'],

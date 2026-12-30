@@ -5,6 +5,27 @@ import {CatalogSearch} from './catalog-search';
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 
 describe('CatalogSearch embedded controls',()=>{
+  it('keeps new letters when the previous debounced query arrives late and still accepts resets',()=>{
+    vi.useFakeTimers();
+    try {
+      const onChange=vi.fn();
+      const view=render(<CatalogSearch value="" onChange={onChange} debounceMs={80}/>);
+      const input=screen.getByRole<HTMLInputElement>('textbox');
+      fireEvent.change(input,{target:{value:'s'}});
+      act(()=>{vi.advanceTimersByTime(80);});
+      expect(onChange).toHaveBeenLastCalledWith('s');
+      fireEvent.change(input,{target:{value:'sh'}});
+      view.rerender(<CatalogSearch value="s" onChange={onChange} debounceMs={80}/>);
+      expect(input.value).toBe('sh');
+      act(()=>{vi.advanceTimersByTime(80);});
+      expect(onChange).toHaveBeenLastCalledWith('sh');
+      view.rerender(<CatalogSearch value="" onChange={onChange} debounceMs={80}/>);
+      expect(input.value).toBe('');
+      view.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('reserves measured control width, updates on resize, clears and disconnects on unmount',()=>{
     let width=320,resize:()=>void=()=>{};
     const disconnect=vi.fn();

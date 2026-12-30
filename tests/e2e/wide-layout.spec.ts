@@ -2,6 +2,9 @@ import {test,expect} from '@playwright/test';
 
 for(const entry of [
   {route:'/',frame:'[class*="main-hub_layout"]',text:'[data-main-hub] h2'},
+  {route:'/tools/',frame:'[data-section-hub] [role=tabpanel]',text:'[data-section-hub] [role=tab] b'},
+  {route:'/tools/multiplier/',frame:'#multiplier-board',text:'#multiplier-board h1'},
+  {route:'/contribute/',frame:'.editorial-page',text:'.editorial-header__title'},
   {route:'/info/simulacra/',frame:'.simulacra-main',text:'.sim-controls-bar .sim-filter-btn'},
   {route:'/tools/ranking/',frame:'[class*="ranking_page"]',text:'button[data-tone="update"]'},
   {route:'/datamine/items/',frame:'[class*="items_container"]',text:'tbody td:nth-child(4)'},

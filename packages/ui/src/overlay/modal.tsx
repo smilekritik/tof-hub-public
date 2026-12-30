@@ -57,7 +57,7 @@ export const Modal: React.FC<ModalProps> & {
   children,
   size = 'md',
   appearance = 'default',
-  viewportTopInset = 0,
+  viewportTopInset,
   initialFocusRef,
   closeOnBackdropClick = true,
   closeOnEsc = true,
@@ -87,6 +87,8 @@ export const Modal: React.FC<ModalProps> & {
     if (!dialogRef.current?.contains(document.activeElement)) dialogRef.current?.focus({ preventScroll: true });
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // An inert dialog behind a detail window must not trap Tab or handle Escape.
+      if (dialogRef.current?.closest('[inert]')) return;
       if (closeOnEsc && e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -130,7 +132,7 @@ export const Modal: React.FC<ModalProps> & {
     <ModalContext.Provider value={{ onClose, titleId, appearance }}>
       <div
         className={`fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in ${appearance==='tool'?'tool-panel-overlay':''} ${overlayClassName}`.trim()}
-        style={viewportTopInset>0?{paddingTop:viewportTopInset+16}:undefined}
+        style={{ top: viewportTopInset ?? 'var(--site-header-inset, var(--site-header-height, 0px))' }}
         onClick={handleBackdropClick}
         aria-modal="true"
         role="dialog"
@@ -142,8 +144,7 @@ export const Modal: React.FC<ModalProps> & {
           data-tof-modal-surface=""
           ref={dialogRef}
           tabIndex={-1}
-          style={viewportTopInset>0?{maxHeight:`min(90dvh, calc(100dvh - ${viewportTopInset+32}px))`}:undefined}
-          className={`w-full max-h-[90vh] flex flex-col ${appearance==='table'?'tool-table-panel':appearance==='tool'?'tool-panel':'bg-[var(--tool-panel-surface)]'} border border-white/10 rounded-xl shadow-[0_1rem_2.5rem_rgba(0,0,0,0.65)] overflow-hidden focus-visible:outline-none ${sizeClasses} ${className}`.trim()}
+          className={`w-full max-h-[min(90dvh,100%)] flex flex-col ${appearance==='table'?'tool-table-panel':appearance==='tool'?'tool-panel':'bg-[var(--tool-panel-surface)]'} border border-white/10 rounded-xl shadow-[0_1rem_2.5rem_rgba(0,0,0,0.65)] overflow-x-hidden overflow-y-auto overscroll-contain focus-visible:outline-none ${sizeClasses} ${className}`.trim()}
         >
           {children}
         </div>

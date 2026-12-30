@@ -11,6 +11,7 @@ import { hubDatamineFloorsReviewTranslations } from './extra/site-ui/hub-datamin
 import { mediaAvailabilityTranslations } from './extra/site-ui/media-availability';
 import { versionHistoryTranslations } from './extra/site-ui/version-history';
 import { hubDatamineReferenceReviewTranslations } from './extra/site-ui/hub-datamine-reference-review';
+import { multiplierTranslations } from './extra/site-ui/multiplier';
 
 // Columns: English source, German, Spanish, French, Indonesian, Japanese,
 // Korean, Portuguese (Brazil), Thai, Simplified Chinese. Game text never uses this table.
@@ -174,7 +175,7 @@ for (const [locale, extra] of Object.entries(extraTranslations)) {
     target[source.toLowerCase()] ??= text;
   }
 }
-for (const catalog of [siteUiCompletion, designReviewTranslations, hubToolsReviewTranslations, hubInfoReviewTranslations, hubDatamineEncountersReviewTranslations, hubDatamineFloorsReviewTranslations, hubDatamineReferenceReviewTranslations, mediaAvailabilityTranslations, versionHistoryTranslations]) {
+for (const catalog of [siteUiCompletion, designReviewTranslations, hubToolsReviewTranslations, hubInfoReviewTranslations, hubDatamineEncountersReviewTranslations, hubDatamineFloorsReviewTranslations, hubDatamineReferenceReviewTranslations, mediaAvailabilityTranslations, versionHistoryTranslations, multiplierTranslations]) {
   for (const [locale, additions] of Object.entries(catalog)) {
     const target = (uiTranslations[locale as Locale] ??= {}) as Record<string, string>;
     for (const [source, text] of Object.entries(additions)) {

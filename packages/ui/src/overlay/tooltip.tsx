@@ -230,6 +230,41 @@ export const Tooltip: React.FC<TooltipProps> = ({
 Tooltip.displayName = 'Tooltip';
 
 const HINT_SELECTOR = '[data-hint],[data-hint-overflow]';
+const PAIR_SURFACE = 'rounded-md border border-[#706044] bg-[#1a1d24] px-2.5 py-1.5 text-left text-[#e2e5eb] shadow-[0_2px_6px_#0006]';
+type HintPosition = PortalPosition & { pointer?: { left: number; below: boolean } };
+
+function hintValue(value: string, icons?: string) {
+  if (!icons) return value;
+  let sources: Record<string, unknown>;
+  try { sources = JSON.parse(icons); } catch { return value; }
+  return value.split(/( · |, )/).map((part, i) => {
+    const src = sources?.[part];
+    if (typeof src !== 'string' || !/^\/[a-z\d]/i.test(src)) return part;
+    return <span key={i} className="inline-flex items-center gap-1 align-middle whitespace-nowrap">
+      <img alt="" src={src} width={14} height={14} className="size-3.5" />{part}
+    </span>;
+  });
+}
+
+function HintPairs({ text, icons, pointer }: { text: string; icons?: string; pointer: HintPosition['pointer'] }) {
+  return <>
+    {text.split('\n').map((line, index) => {
+      const split = line.indexOf(' → ');
+      if (split < 0) return <div key={index}>{line}</div>;
+      return (
+        <div key={index} className="not-first:mt-2">
+          <div className="text-xs font-normal leading-tight text-[#ccb685]">{line.slice(0, split)}</div>
+          <span className="sr-only"> → </span>
+          <div className="mt-0.5 text-[13px] font-normal leading-tight">{hintValue(line.slice(split + 3), icons)}</div>
+        </div>
+      );
+    })}
+    {pointer && (
+      <span aria-hidden="true" style={{ left: pointer.left }}
+        className={`absolute size-2 -translate-x-1/2 rotate-45 border-inherit bg-inherit ${pointer.below ? '-top-[5px] border-l border-t' : '-bottom-[5px] border-b border-r'}`} />
+    )}
+  </>;
+}
 
 /** Text clipped by `text-overflow`, a line clamp or a fixed box. */
 function isClipped(element: HTMLElement) {
@@ -250,7 +285,8 @@ function hintText(element: HTMLElement) {
  */
 export function HintLayer({ viewportTopInset = 0, delayMs = 250 }: { viewportTopInset?: number; delayMs?: number }) {
   const [hint, setHint] = useState<{ target: HTMLElement; text: string } | null>(null);
-  const [position, setPosition] = useState<PortalPosition | null>(null);
+  const [position, setPosition] = useState<HintPosition | null>(null);
+  const pairs = hint?.target.dataset.hintLayout === 'pairs';
   const tooltipRef = useRef<HTMLDivElement>(null);
   const insetRef = useRef(viewportTopInset);
   insetRef.current = viewportTopInset;
@@ -294,6 +330,12 @@ export function HintLayer({ viewportTopInset = 0, delayMs = 250 }: { viewportTop
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', hide);
     document.addEventListener('keydown', onKeyDown);
+    // SSR can paint a trigger before the first pointerover/focusin listener exists.
+    const focused = find(document.activeElement);
+    const hovered = window.matchMedia?.('(hover: hover)').matches
+      ? document.querySelector<HTMLElement>('[data-hint-layout="pairs"]:hover') : null;
+    if (focused?.dataset.hintLayout === 'pairs') open(focused, 0);
+    else if (hovered) open(hovered, delayMs);
     return () => {
       clearTimeout(timer);
       document.removeEventListener('pointerover', onPointerOver);
@@ -314,7 +356,12 @@ export function HintLayer({ viewportTopInset = 0, delayMs = 250 }: { viewportTop
       const tooltip = tooltipRef.current?.getBoundingClientRect();
       if (!target.isConnected) { setHint(null); setPosition(null); return; }
       const anchor = target.querySelector<HTMLElement>('[data-hint-anchor]') ?? target;
-      if (tooltip) setPosition(placePortalTooltip(anchor, tooltip, { placement: 'top', align: 'center', viewportTopInset: insetRef.current }));
+      if (!tooltip) return;
+      const next = placePortalTooltip(anchor, tooltip, { placement: 'top', align: 'center', viewportTopInset: insetRef.current });
+      if (!pairs) return setPosition(next);
+      const bounds = anchor.getBoundingClientRect();
+      const left = Math.max(12, Math.min(tooltip.width - 12, bounds.left + bounds.width / 2 - next.left));
+      setPosition({ ...next, pointer: { left, below: next.top >= bounds.bottom } });
     };
     update();
     window.addEventListener('resize', update);
@@ -324,7 +371,7 @@ export function HintLayer({ viewportTopInset = 0, delayMs = 250 }: { viewportTop
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
     };
-  }, [hint, hintId]);
+  }, [hint, hintId, pairs]);
 
   if (!hint) return null;
   return createPortal(
@@ -334,9 +381,9 @@ export function HintLayer({ viewportTopInset = 0, delayMs = 250 }: { viewportTop
       role="tooltip"
       data-hint-popup
       style={{ position: 'fixed', top: position?.top ?? 0, left: position?.left ?? 0, visibility: position ? 'visible' : 'hidden', zIndex: position?.zIndex ?? 100 }}
-      className={`pointer-events-none w-max max-w-[min(22.5rem,calc(100vw-1rem))] whitespace-normal break-words leading-normal ${TOOLTIP_SURFACE}`}
+      className={`pointer-events-none w-max max-w-[min(22.5rem,calc(100vw-1rem))] whitespace-normal break-words leading-normal ${pairs ? PAIR_SURFACE : TOOLTIP_SURFACE}`}
     >
-      {hint.text}
+      {pairs ? <HintPairs text={hint.text} icons={hint.target.dataset.hintIcons} pointer={position?.pointer} /> : hint.text}
     </div>,
     document.body,
   );

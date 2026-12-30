@@ -2,10 +2,6 @@
 
 import React, { useEffect } from 'react';
 import {
-  LoadingState,
-  LoadingStateProps,
-} from './loading-state';
-import {
   ErrorState,
   ErrorStateProps,
 } from './error-state';
@@ -14,15 +10,6 @@ import { localizeUiCopy } from '@tof-hub/i18n';
 import { useI18n } from '@/lib/i18n';
 import { localeText } from '@/lib/i18n/text';
 import type { SiteSection } from './site-header';
-
-export interface SectionLoadingProps extends Omit<LoadingStateProps, 'message'> {
-  /** Target section identifier */
-  section?: SiteSection;
-  /** Custom heading or section display name */
-  title?: string;
-  /** Primary loading message override */
-  message?: string;
-}
 
 export interface SectionErrorProps extends Omit<ErrorStateProps, 'onRetry'> {
   /** Target section identifier */
@@ -34,32 +21,6 @@ export interface SectionErrorProps extends Omit<ErrorStateProps, 'onRetry'> {
   /** Whether to log the error immediately upon mount (default: true) */
   autoLog?: boolean;
 }
-
-const SECTION_LOADING_METADATA: Record<
-  string,
-  { title: string; message: string; submessage: string }
-> = {
-  info: {
-    title: 'Encyclopedia',
-    message: 'Loading Simulacra & Equipment Archive...',
-    submessage: 'Syncing character dossiers, matrices, relics, and fashion catalog',
-  },
-  datamine: {
-    title: 'Datamine Archive',
-    message: 'Loading Raw Game Tables & Telemetry...',
-    submessage: 'Parsing bygone floors, sequential phantasm, and OOW parameters',
-  },
-  tools: {
-    title: 'Squad & Raid Comp',
-    message: 'Initializing Composition Engine...',
-    submessage: 'Loading resonance calculations and damage simulators',
-  },
-  main: {
-    title: 'Tower of Fantasy Hub',
-    message: 'Loading Hub Records...',
-    submessage: 'Preparing portal cards and navigation directory',
-  },
-};
 
 const SECTION_ERROR_METADATA: Record<
   string,
@@ -86,28 +47,6 @@ const SECTION_ERROR_METADATA: Record<
     title: 'System Anomaly Detected',
   },
 };
-
-/**
- * Section-level loading boundary component.
- * Used by section loading boundaries (e.g. apps/web/src/app/info/loading.tsx and apps/web/src/app/datamine/loading.tsx).
- */
-export function SectionLoadingState({
-  section = 'main',
-  title,
-  message,
-  submessage,
-  variant = 'spinner',
-  fullPage = true,
-  className = '',
-  ...rest
-}: SectionLoadingProps) {
-  const { locale } = useI18n();
-  const t = localeText(locale);
-  const meta = localizeUiCopy(SECTION_LOADING_METADATA[section] || SECTION_LOADING_METADATA.main, locale);
-  return <LoadingState message={localizeUiCopy(message || meta.message, locale)} submessage={localizeUiCopy(submessage || meta.submessage, locale)}
-    variant={variant} fullPage={fullPage} className={className} {...rest} />;
-
-}
 
 /**
  * Section-level error boundary component.

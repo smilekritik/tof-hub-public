@@ -7,6 +7,22 @@ import { ArtLightboxImage } from './art-lightbox-image';
 import type { LightboxImage, LightboxProps } from '../primitives/types';
 import { MediaDownloadFeedback, mediaFailure, mediaFailureText, requestMediaBlob, useMediaDownload, type MediaFormat } from '../media/media-download';
 
+const NAV_ICON = (
+  <svg
+    viewBox="0 0 24 24"
+    width="24"
+    height="24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.25"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="m9 5 7 7-7 7" />
+  </svg>
+);
+
 const DOWNLOAD_ICON = (
   <svg
     className="sim-lightbox__download-icon"
@@ -384,7 +400,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
               onClick={handlePrev}
               aria-label={uiLabel('Previous image', 'Предыдущее изображение')}
             >
-              ‹
+              {NAV_ICON}
             </button>
           )}
 
@@ -422,7 +438,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
               onClick={handleNext}
               aria-label={uiLabel('Next image', 'Следующее изображение')}
             >
-              ›
+              {NAV_ICON}
             </button>
           )}
         </div>

@@ -41,6 +41,7 @@ export {
   CatalogSearch,
   ServerModeSwitcher,
   ModeSwitcher,
+  SegmentedGroup,
   getStoredServerMode,
   setStoredServerMode,
   CatalogSort,

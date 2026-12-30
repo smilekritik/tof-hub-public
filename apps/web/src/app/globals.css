@@ -488,24 +488,6 @@ html::-webkit-scrollbar-corner,
   min-height: 0;
 }
 
-/* Root loading fallback: center the shared loading state in the viewport
-   remaining below the persistent site header. */
-.site-loading-frame {
-  width: 100%;
-  min-height: calc(100dvh - var(--site-header-height));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  padding: 1.5rem 1.25rem;
-}
-
-@media (max-width: 480px) {
-  .site-loading-frame {
-    padding-inline: 0.75rem;
-  }
-}
-
 /* Info catalog counters keep descriptive copy muted while the actual
    filtered/total values remain legible and white on every page. */
 .sim-status-count [data-page-count],
@@ -547,13 +529,14 @@ html::-webkit-scrollbar-corner,
   z-index: 2;
   width: min(90vw, 60rem);
   max-width: 90vw;
-  max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
   padding: 1.5rem;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
   background: var(--surface-panel, #101218);
   border: 1px solid var(--sim-border, rgba(255, 255, 255, 0.12));
   border-radius: 1rem;
@@ -595,7 +578,7 @@ html::-webkit-scrollbar-corner,
   justify-content: center;
   width: 100%;
   max-width: 80vw;
-  max-height: 75vh;
+  max-height: 75dvh;
   min-height: 7.5rem;
   overflow: hidden;
   user-select: none;
@@ -604,7 +587,7 @@ html::-webkit-scrollbar-corner,
 .sim-lightbox__img {
   display: block;
   max-width: 100%;
-  max-height: 75vh;
+  max-height: 75dvh;
   object-fit: contain;
   border-radius: 0.5rem;
   filter: drop-shadow(0 0.625rem 1.875rem rgba(0, 0, 0, 0.7));
@@ -626,6 +609,9 @@ html::-webkit-scrollbar-corner,
 }
 
 .sim-lightbox__caption {
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
   min-height: 1.25rem;
   margin-top: 0.875rem;
   color: var(--sim-text-main, #f0f4fc);
@@ -637,6 +623,7 @@ html::-webkit-scrollbar-corner,
 }
 
 .sim-lightbox__actions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -724,23 +711,25 @@ html::-webkit-scrollbar-corner,
   height: 2.75rem;
   padding: 0;
   transform: translateY(-50%);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--surface-border-strong);
   border-radius: 50%;
-  background: rgba(17, 24, 39, 0.7);
-  color: #ffffff;
-  font: inherit;
-  font-size: 1.5rem;
-  line-height: 1;
+  background: rgba(16, 18, 24, 0.84);
+  box-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.3);
+  color: #f4f0f6;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
-.sim-lightbox__nav:hover {
-  transform: translateY(-50%) scale(1.1);
-  border-color: #2ba6df;
-  background: #2ba6df;
+@media (hover: hover) {
+  .sim-lightbox__nav:hover {
+    border-color: var(--sim-primary, #2ba6df);
+    background: #142434;
+    color: #7dd3fc;
+  }
 }
 
+.sim-lightbox__nav:active { background: #1d4058; }
+.sim-lightbox__nav--prev svg { transform: scaleX(-1); }
 .sim-lightbox__nav--prev { left: 1rem; }
 .sim-lightbox__nav--next { right: 1rem; }
 
@@ -892,7 +881,7 @@ html::-webkit-scrollbar-corner,
 
 .sim-lightbox--art .sim-lightbox__img {
   max-width: calc(100vw - 11.25rem);
-  max-height: calc(100vh - 10.625rem);
+  max-height: calc(100dvh - 10.625rem);
   border-radius: 0;
 }
 
@@ -964,14 +953,14 @@ html::-webkit-scrollbar-corner,
 @media (max-width: 640px) {
   .sim-lightbox__dialog {
     width: calc(100vw - 1.5rem);
-    max-height: calc(100vh - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
     padding: 1rem;
     border-radius: 0.75rem;
   }
 
   .sim-lightbox__stage {
     max-width: 100%;
-    max-height: 70vh;
+    max-height: 70dvh;
   }
 
   .sim-lightbox__actions {
@@ -1008,8 +997,11 @@ html::-webkit-scrollbar-corner,
 
   .sim-lightbox--art .sim-lightbox__img {
     max-width: calc(100vw - 4.75rem);
-    max-height: calc(100vh - 15.625rem);
+    max-height: calc(100dvh - 15.625rem);
   }
+
+  .sim-lightbox--art .sim-lightbox__nav--prev { left: 0.5rem; }
+  .sim-lightbox--art .sim-lightbox__nav--next { right: 0.5rem; }
 
   .sim-lightbox--art .sim-lightbox__metadata {
     inset-inline: 0.75rem;

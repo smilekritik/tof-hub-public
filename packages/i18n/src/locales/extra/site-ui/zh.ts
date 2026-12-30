@@ -75,7 +75,7 @@ export const siteUiChineseTranslations: Partial<Record<Locale, Readonly<Record<s
     'There are not enough observed SSR drops to build this distribution yet.': '目前观测到的 SSR 掉落数据不足，暂时无法生成此分布。',
     'Balanced': '均衡',
     'Hover over any pity bar to inspect drops and 50/50 win rate breakdown': '将鼠标悬停在保底进度条上，查看掉落情况和 50/50 胜率明细',
-    'Loading real community data…': '正在加载真实社区数据…',
+    'Loading wish statistics…': '正在加载抽卡统计…',
     'Statistics unavailable': '统计数据不可用',
     'Could not load community statistics.': '无法加载社区统计数据。',
     'Community summaries will appear after players upload their wish histories.': '玩家上传抽卡记录后，社区统计摘要将在此显示。',

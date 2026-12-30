@@ -13,6 +13,7 @@
 }
 
 .modePills {
+  --segment-radius: 62.4375rem;
   display: inline-flex;
   align-items: center;
   background: rgba(255, 255, 255, 0.05);

@@ -11,7 +11,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { RouteLoadingForPath } from './route-loading';
+import { RouteLoading } from './route-loading';
 
 const HeaderNavigationContext = createContext<{
   pathname: string;
@@ -40,9 +40,9 @@ export function HeaderNavigation({ header, children }: { header: ReactNode; chil
   return (
     <HeaderNavigationContext.Provider value={{ pathname: destination, navigate }}>
       {header}
-      <main id="main-content" data-site-main className="flex-1">
+      <main id="main-content" tabIndex={-1} data-site-main className="flex-1">
         <Activity mode={pending ? 'hidden' : 'visible'}>{children}</Activity>
-        {pending && <RouteLoadingForPath pathname={destination} />}
+        {pending && <RouteLoading />}
       </main>
     </HeaderNavigationContext.Provider>
   );

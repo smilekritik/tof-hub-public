@@ -2,6 +2,7 @@ export { FilterChip } from './filter-chip';
 export { FilterGroup } from './filter-group';
 export { CatalogSearch } from './catalog-search';
 export { ModeSwitcher } from './mode-switcher';
+export { SegmentedGroup } from './segmented-group';
 export {
   ServerModeSwitcher,
   getStoredServerMode,

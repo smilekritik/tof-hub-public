@@ -60,11 +60,19 @@ export function CatalogSearch({
   // Local state for immediate typing responsiveness
   const [query, setQuery] = useState(value);
   const isFirstRender = useRef(true);
+  const pendingValue = useRef<string | null>(null);
 
-  // Synchronize local input state with external value changes (e.g. filter resets)
+  // A slow result render may commit after the user has typed the next letter.
+  // Only external changes (e.g. filter resets) should replace the local draft.
   useEffect(() => {
-    setQuery(value);
+    if (pendingValue.current !== value) setQuery(value);
+    pendingValue.current = null;
   }, [value]);
+
+  const emit = React.useCallback((next: string) => {
+    pendingValue.current = next === value ? null : next;
+    onChange(next);
+  }, [onChange, value]);
 
   // Debounced callback emission
   useEffect(() => {
@@ -75,12 +83,12 @@ export function CatalogSearch({
 
     const timer = window.setTimeout(() => {
       if (query !== value) {
-        onChange(query);
+        emit(query);
       }
     }, debounceMs);
 
     return () => window.clearTimeout(timer);
-  }, [query, debounceMs, onChange, value]);
+  }, [query, debounceMs, emit, value]);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     setQuery(event.target.value);
@@ -89,7 +97,7 @@ export function CatalogSearch({
   const handleClear = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     setQuery('');
-    onChange('');
+    emit('');
     inputRef.current?.focus();
   };
 
@@ -99,11 +107,9 @@ export function CatalogSearch({
       query,
       () => {
         setQuery('');
-        onChange('');
+        emit('');
       },
-      (q) => {
-        onChange(q);
-      }
+      emit
     );
   };
 

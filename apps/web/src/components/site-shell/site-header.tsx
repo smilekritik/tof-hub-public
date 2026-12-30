@@ -69,6 +69,7 @@ const TOOLS_BRANDS: Record<string, { en: string; ru: string }> = {
   ranking: { en: 'Ranking', ru: 'Рейтинг' },
   build: { en: 'Build card', ru: 'Карточка билда' },
   optimizer: { en: 'Gear optimizer', ru: 'Оптимайзер гира' },
+  multiplier: { en: 'Damage multiplier', ru: 'Множитель урона' },
   wish: { en: 'Special Orders Wish Tracker', ru: 'История круток и симулятор' },
   comp: { en: 'Squad & Raid Comp', ru: 'Конструктор отрядов' },
 };
@@ -210,6 +211,11 @@ export function SiteHeader({
       const targetLeft = Math.max(0, Math.min(maxScroll, startLeft + delta));
       const distance = targetLeft - startLeft;
       if (Math.abs(distance) < 1) return;
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        nav.scrollLeft = targetLeft;
+        updateOverflow();
+        return;
+      }
 
       const startTime = performance.now();
       const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -251,41 +257,52 @@ export function SiteHeader({
     nav.addEventListener('touchstart', cancelScrollAnim, { passive: true });
     nav.addEventListener('wheel', cancelScrollAnim, { passive: true });
 
+    // Keep links clear of the two arrows overlaid on the narrow navigation track.
+    const revealLink = (link: Element | null) => {
+      if (!link || !nav.clientWidth || nav.scrollWidth <= nav.clientWidth) return;
+      const track = nav.getBoundingClientRect();
+      const item = link.getBoundingClientRect();
+      const inset = parseFloat(getComputedStyle(nav).paddingInlineStart) || 0;
+      if (item.left < track.left + inset - 1 || item.right > track.right - inset + 1) {
+        cancelScrollAnim();
+        nav.scrollLeft += (item.left + item.right - track.left - track.right) / 2;
+      }
+    };
+    const revealCurrent = () => {
+      revealLink(nav.contains(document.activeElement) ? document.activeElement : nav.querySelector('[aria-current="page"]'));
+      updateOverflow();
+    };
+    const onFocus = (event: FocusEvent) => {
+      if (event.target instanceof Element && event.target.matches(':focus-visible')) revealLink(event.target);
+    };
+    nav.addEventListener('focusin', onFocus);
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(updateOverflow);
+      ro = new ResizeObserver(revealCurrent);
       ro.observe(nav);
     } else {
-      window.addEventListener('resize', updateOverflow, { passive: true });
+      window.addEventListener('resize', revealCurrent, { passive: true });
     }
 
     // Auto-center active route on mount / route change
-    requestAnimationFrame(() => {
-      const activeLink = nav.querySelector(`.${styles.navLinkActive}`);
-      if (activeLink && nav.clientWidth > 0 && nav.scrollWidth > nav.clientWidth) {
-        const navRect = nav.getBoundingClientRect();
-        const linkRect = activeLink.getBoundingClientRect();
-        if (linkRect.left < navRect.left || linkRect.right > navRect.right) {
-          activeLink.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
-        }
-      }
-      updateOverflow();
-    });
+    const frame = requestAnimationFrame(revealCurrent);
 
     return () => {
+      cancelAnimationFrame(frame);
+      nav.removeEventListener('focusin', onFocus);
       nav.removeEventListener('scroll', updateOverflow);
       nav.removeEventListener('touchstart', cancelScrollAnim);
       nav.removeEventListener('wheel', cancelScrollAnim);
       if (ro) {
         ro.disconnect();
       } else {
-        window.removeEventListener('resize', updateOverflow);
+        window.removeEventListener('resize', revealCurrent);
       }
       if (animFrameRef.current !== null) {
         cancelAnimationFrame(animFrameRef.current);
       }
     };
-  }, [activeRoute, updateOverflow]);
+  }, [activeRoute, selectedLang, updateOverflow]);
 
   // Click outside and Escape keyboard handling for language dropdown
   useEffect(() => {
@@ -377,6 +394,14 @@ export function SiteHeader({
 
   return (
     <>
+      <a className={styles.skipLink} href="#main-content" onClick={event => {
+        const main = document.getElementById('main-content');
+        if (!main) return;
+        // Preserve URL fragments used by chart and filter tabs.
+        event.preventDefault();
+        main.focus({preventScroll: true});
+        window.scrollTo({top: 0, behavior: 'instant'});
+      }}>{t('shell.skipLink')}</a>
       <header
         className={headerClasses}
         role="banner"
@@ -413,6 +438,7 @@ export function SiteHeader({
               type="button"
               className={`${styles.navArrow} ${styles.navArrowLeft} info-header__nav-arrow info-header__nav-arrow--left`}
               aria-label={translateUiText("Scroll left", selectedLang)}
+              disabled={!hasOverflowLeft}
               tabIndex={-1}
               onClick={(e) => {
                 e.preventDefault();
@@ -478,6 +504,7 @@ export function SiteHeader({
               type="button"
               className={`${styles.navArrow} ${styles.navArrowRight} info-header__nav-arrow info-header__nav-arrow--right`}
               aria-label={translateUiText("Scroll right", selectedLang)}
+              disabled={!hasOverflowRight}
               tabIndex={-1}
               onClick={(e) => {
                 e.preventDefault();
@@ -574,6 +601,7 @@ export function SiteHeader({
                     data-info-lang={code}
                     data-datamine-language={code}
                     role="menuitem"
+                    tabIndex={-1}
                     aria-current={menuLocale === code ? 'true' : undefined}
                     lang={code}
                     onClick={() => handleLangSelect(code)}

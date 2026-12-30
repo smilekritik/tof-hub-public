@@ -54,9 +54,9 @@ export function QueueStatus({job,locale,className}:{job:QueueJob|null;locale:Loc
     :t('Queue','Очередь');
   const busy=!!active||!!mine;
   return <Link href="/tools/queue/" className={className} data-queue-pill={busy||undefined} aria-live="polite"
-    style={{display:'inline-flex',alignItems:'center',gap:8,padding:'5px 12px',borderRadius:999,
+    style={{display:'inline-flex',alignItems:'center',gap:'.5rem',padding:'.3125rem .75rem',borderRadius:999,
       border:'1px solid rgba(125,211,252,.3)',background:'rgba(14,116,144,.14)',color:'#bae6fd',
-      fontSize:12,lineHeight:'16px',whiteSpace:'nowrap',textDecoration:'none',fontVariantNumeric:'tabular-nums'}}>
+      fontSize:'.75rem',lineHeight:'1rem',whiteSpace:'nowrap',textDecoration:'none',fontVariantNumeric:'tabular-nums'}}>
     {busy&&<Spinner size="sm" aria-label={t('Waiting','Ожидание')}/>}
     <span>{text}{label?` · ${label}`:''}{typical!==null&&typical!==undefined?` · ${formatWait(typical,ru)}`:''}</span>
   </Link>;

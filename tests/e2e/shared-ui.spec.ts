@@ -80,7 +80,7 @@ for (const locale of ['en', 'ru'] as const) for (const hasOriginal of [false, tr
     } else {
       await expect(downloadPng).toHaveCount(0);
     }
-    await expect(lightbox.getByRole('button', { name: locale==='ru'?'Скачать WebP':'Download WebP', exact: true })).toBeVisible();
+    await expect(lightbox.locator('.sim-lightbox__actions').getByRole('button', { name: locale==='ru'?'Скачать WebP':'Download WebP', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(lightbox).toHaveCount(0);
   });

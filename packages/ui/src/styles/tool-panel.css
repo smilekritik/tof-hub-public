@@ -73,3 +73,11 @@
 [role="dialog"][aria-modal="true"] > [data-tof-modal-surface],
 [role="dialog"][aria-modal="true"] [data-tof-modal-body]{background:var(--tof-modal-surface)}
 [role="dialog"][aria-modal="true"] [data-tof-modal-chrome]{background:var(--tof-modal-chrome)}
+
+/* Keep the results reachable when filters and actions fill a short viewport. */
+@media (max-height: 40rem) {
+  [data-tof-modal-surface]:has(> .tool-panel-controls) > [data-tof-modal-body] {
+    flex: none;
+    overflow: visible;
+  }
+}
