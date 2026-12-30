@@ -154,6 +154,14 @@ test('Selective List: MMO OOW exports its pools, stats, curves, and buff icons',
   }
 });
 
+test('only AdvancedMultype requests the complete JSON package tree', () => {
+  const patterns = getExportPathsForMode([], 'AdvancedMultype').map(value => new RegExp('^' + value + '$'));
+  for (const file of ['Hotta/Content/A/Effect.uasset:json', 'Engine/Content/B/Map.umap:json']) {
+    assert.ok(patterns.some(pattern => pattern.test(file)));
+  }
+  assert.deepEqual(getExportPathsForMode([], 'Full'), []);
+});
+
 test('Selective List: filters rules correctly by mode', () => {
   const sampleRules: SelectiveRule[] = [
     { category: 'core', pattern: 'table1.uasset:json', type: 'json' },

@@ -1,3 +1,4 @@
+import { exportCpu } from './export-cpu';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -213,10 +214,6 @@ function run(command: string, args: string[], env: NodeJS.ProcessEnv, cwd: strin
   });
 }
 
-function cpuCount(): number {
-  return typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
-}
-
 /** Hard-links (or copies when linking is impossible) a tree; existing targets are kept. mtimes stay equal to the source. */
 function linkTree(source: string, target: string): number {
   if (!fs.existsSync(source)) return 0;
@@ -248,7 +245,7 @@ function localeLaneCount(options: PipelineOptions, pending: number): number {
   if (requested !== undefined && (!Number.isInteger(requested) || requested < 1)) {
     throw new Error('Locale lanes must be a positive integer.');
   }
-  return Math.max(1, Math.min(requested ?? byMemory, options.jobs ?? cpuCount(), pending));
+  return Math.max(1, Math.min(requested ?? byMemory, options.jobs ?? exportCpu().jobs, pending));
 }
 
 const localeMarker = (workDir: string, locale: string) => path.join(workDir, 'locales', locale, 'complete.json');
@@ -294,7 +291,7 @@ async function runProcessors(options: PipelineOptions, stageDir: string, env: No
   const contracts = path.join(root, 'contracts');
   const processors = path.join(root, 'processors');
   const build = path.join(root, 'build');
-  const jobs = Math.max(1, options.jobs ?? cpuCount());
+  const jobs = Math.max(1, options.jobs ?? exportCpu().jobs);
   await run(process.execPath, [path.join(build, 'prepare-staging.js'), `--project-root=${stageDir}`, `--contract=${path.join(contracts, 'outputs.json')}`], env, stageDir);
   afterStaging?.();
   await run(process.execPath, [
@@ -456,7 +453,7 @@ async function runGeneratorSteps(options: PipelineOptions, generators: ReadonlyA
     completed++;
     log(`  generators ${Math.floor(completed / generators.length * 100)}% (${completed}/${generators.length}): ${step.script}${step.args ? ' ' + step.args.join(' ') : ''} (${((Date.now() - started) / 1000).toFixed(1)}s)`);
   };
-  const jobs = options.jobs ?? cpuCount();
+  const jobs = options.jobs ?? exportCpu().jobs;
   for (let index = 0; index < generators.length;) {
     const batch = [generators[index++]];
     while (batch[0].parallel && index < generators.length && generators[index].parallel) {
@@ -504,7 +501,7 @@ export async function runLocaleProjections(
     return true;
   });
   const lanes = localeLaneCount(options, pending.length);
-  const jobs = options.jobs ?? cpuCount();
+  const jobs = options.jobs ?? exportCpu().jobs;
   if (pending.length) log(`Locales to project: ${pending.map((source) => source.locale).join(', ')} (${lanes} at a time, ${jobs} workers across lanes).`);
 
   const projectLocale = async (source: LocalizationSource, laneIndex: number) => {
@@ -635,7 +632,7 @@ async function exportMedia(options: PipelineOptions, stageDir: string, publicDir
     specificFiles: files,
     webpAliases: [...webpAliases, ...assetAliases],
     preparedWebpAliases: prepared,
-    jobs: options.jobs ?? cpuCount(),
+    jobs: options.jobs ?? exportCpu().jobs,
     verbose: options.verbose,
     onProgress: (completed, total) => {
       const percent = Math.floor((completed / total) * 100);
@@ -664,7 +661,7 @@ async function exportMedia(options: PipelineOptions, stageDir: string, publicDir
     const preservedPngs = findReferencedPngFiles(preservedRoot, gameData, sources).filter((file) => wanted.has(relative(file)));
     const preservedWebp = findReferencedPreparedWebpFiles(preservedRoot, gameData, sources).filter((alias) => wanted.has(relative(alias.sourceFile)));
     if (preservedPngs.length + preservedWebp.length > 0) {
-      await exportMediaAssets({ inputDir: preservedRoot, outputDir: publicDir, specificFiles: preservedPngs, preparedWebpAliases: preservedWebp, jobs: options.jobs ?? cpuCount() });
+      await exportMediaAssets({ inputDir: preservedRoot, outputDir: publicDir, specificFiles: preservedPngs, preparedWebpAliases: preservedWebp, jobs: options.jobs ?? exportCpu().jobs });
       log(`Preserved media: ${preservedPngs.length + preservedWebp.length} textures no longer in the client.`);
       const restored = new Set([...preservedPngs, ...preservedWebp.map((alias) => alias.sourceFile)].map(relative));
       missing = missing.filter((reference) => !restored.has(reference.toLowerCase()));
@@ -677,7 +674,7 @@ async function exportMedia(options: PipelineOptions, stageDir: string, publicDir
     const report = JSON.parse(fs.readFileSync(artworkReport, 'utf8')) as {preserved?: {sourcePath: string; preferArchive?: boolean}[]};
     const originals = (report.preserved || []).filter(row => row.preferArchive)
       .map(row => row.sourcePath + '.png');
-    if (originals.length) await exportMediaAssets({inputDir: preservedRoot, outputDir: publicDir, specificFiles: originals, jobs: options.jobs ?? cpuCount()});
+    if (originals.length) await exportMediaAssets({inputDir: preservedRoot, outputDir: publicDir, specificFiles: originals, jobs: options.jobs ?? exportCpu().jobs});
   }
   const art = await copyReferencedSimulacraArtwork(stageDir, gameData, publicDir);
   const oowPngs = reconcileOowEnemyPngDownloads({
@@ -782,7 +779,7 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
   }
   const steps = new Set(options.steps ?? PIPELINE_STEPS);
   for (const step of steps) if (!PIPELINE_STEPS.includes(step)) throw new Error(`Unknown pipeline step: ${step}`);
-  log(`Workers: ${options.jobs ?? cpuCount()} (available logical CPUs: ${cpuCount()}); independent generators: up to ${Math.min(4, options.jobs ?? cpuCount())}.`);
+  log(`Workers: ${options.jobs ?? exportCpu().jobs} (available logical CPUs: ${os.availableParallelism()}); independent generators: up to ${Math.min(4, options.jobs ?? exportCpu().jobs)}.`);
   const stageDir = path.join(options.workDir, 'stage');
   const publicDir = path.join(options.outDir, 'public');
   const reportsDir = path.join(options.outDir, 'pre-release');
@@ -798,7 +795,7 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
   if (options.locations.sharpModule) process.env.TOF_SHARP_MODULE = options.locations.sharpModule;
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    UV_THREADPOOL_SIZE: process.env.UV_THREADPOOL_SIZE || String(cpuCount()),
+    UV_THREADPOOL_SIZE: process.env.UV_THREADPOOL_SIZE || String(exportCpu().jobs),
     // Raw-only generator scans, shared by the base run and every locale lane.
     TOF_GENERATOR_CACHE_DIR: path.resolve(options.workDir, 'generator-cache'),
     TOF_ARTWORK_DECISIONS: path.resolve(options.workDir, 'artwork-decisions.json'),

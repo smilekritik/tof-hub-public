@@ -138,7 +138,7 @@ export function filterRulesByMode(rules: SelectiveRule[], mode: ExportMode): Sel
     case 'AdvancedMultype':
       return [{
         category: 'advanced_multype',
-        pattern: 'Hotta/Content/.*\\.uasset:json',
+        pattern: '(Hotta|Engine)/Content/.*\\.(uasset|umap):json',
         type: 'json',
         required: false,
       }];
@@ -172,7 +172,10 @@ export function compactExportPaths(exportPaths: string[]): string[] {
     const formatIndex = exportPath.lastIndexOf(':');
     const pattern = exportPath.slice(0, formatIndex);
     const format = exportPath.slice(formatIndex + 1);
-    if (!simplePath.test(pattern) || (format !== 'json' && format !== 'png')) {
+    // Validate the generated artwork wildcards without changing the actual regex.
+    const grammar = pattern.replaceAll('(?:[^/]+/)*', 'dir/').replaceAll('[^/]*', 'name')
+      .replaceAll('huodongZH[12]', 'huodongZH').replaceAll('(?:[_-][a-z0-9]+|[0-9]+)?', 'suffix');
+    if (!simplePath.test(grammar) || (format !== 'json' && format !== 'png')) {
       return exportPaths;
     }
     let patterns = byFormat.get(format);

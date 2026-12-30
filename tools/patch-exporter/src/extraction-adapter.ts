@@ -1,3 +1,4 @@
+import { extractMultypeBatches, multypeBuildId } from './multype-batches';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -200,6 +201,7 @@ async function extractOnce(options: ExtractionAdapterOptions, canonicalOutput: s
     const result = await runner.run(exporterExe, [file], {
       cwd: path.dirname(exporterExe),
       timeoutMs: options.timeoutMs,
+      ...(options.mode === 'AdvancedMultype' ? {env: {...process.env, DOTNET_PROCESSOR_COUNT: '2'}} : {}),
       // v2.0.0 accesses Windows console handles. Pipes can cause it to quit with exit 0.
       ...(process.platform === 'win32' ? { stdio: 'inherit' as const, windowsHide: false } : {}),
     });
@@ -207,7 +209,9 @@ async function extractOnce(options: ExtractionAdapterOptions, canonicalOutput: s
       throw new Error(`UnrealExporter failed with exit code ${result.exitCode}: ${result.stderr || result.stdout}`);
     }
   };
-  if (workers > 1 && compactPaths.length > 0 && compactPaths !== originalPaths) {
+  if (options.mode === 'AdvancedMultype') {
+    await extractMultypeBatches(exporterConfig, multypeBuildId(options.discovery.versionInfo), exportWithConfig);
+  } else if (workers > 1 && compactPaths.length > 0 && compactPaths !== originalPaths) {
     const scratch = fs.mkdtempSync(path.join(configDir, 'parallel-'));
     try {
       const extractShard = async (ExportPaths: string[], name: string) => {

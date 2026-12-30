@@ -1,3 +1,4 @@
+import { withGameDataLock } from './game-data-lock';
 import fs from 'node:fs';
 import path from 'node:path';
 import { processExistingFiles } from './existing-files';
@@ -506,7 +507,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
 }
 
 if (require.main === module || (process.argv[1] && process.argv[1].endsWith('cli.ts'))) {
-  main().catch((err) => {
+  withGameDataLock(main).catch((err) => {
     console.error(`[FATAL ERROR] ${err.message}`);
     process.exit(1);
   });

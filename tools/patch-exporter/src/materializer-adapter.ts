@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import os from 'node:os';
+import { exportCpu } from './export-cpu';
 import path from 'node:path';
 import {
   ReleaseManifestSchema,
@@ -106,7 +106,7 @@ export async function copyReferencedSimulacraArtwork(
   });
   let copied = 0;
   let nextIndex = 0;
-  const availableJobs = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
+  const availableJobs = exportCpu().jobs;
   const worker = async (): Promise<void> => {
     while (true) {
       const index = nextIndex++;

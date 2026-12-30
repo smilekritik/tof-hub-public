@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import os from 'node:os';
+import { exportCpu } from './export-cpu';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
@@ -167,7 +167,7 @@ export async function writeZipArchive(
   options: ArchiveOptions = {}
 ): Promise<ArchiveResult> {
   const startedAt = Date.now();
-  const cpus = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
+  const cpus = exportCpu().jobs;
   const jobs = Math.max(1, Math.floor(options.jobs ?? cpus));
   const level = options.level ?? 6;
   fs.mkdirSync(path.dirname(outputFile), { recursive: true });

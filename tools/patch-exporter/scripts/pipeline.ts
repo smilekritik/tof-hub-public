@@ -1,3 +1,4 @@
+import { withGameDataLock } from '../src/game-data-lock';
 import fs from 'node:fs';
 import path from 'node:path';
 import { findMappingConfigDirectory } from '../src/discovery';
@@ -66,7 +67,7 @@ async function main(): Promise<void> {
   console.log(`[PIPELINE] Reports: ${result.reportsDir} (${mediaStatus})`);
 }
 
-main().catch((error) => {
+withGameDataLock(main).catch((error) => {
   console.error(`[PIPELINE] FAILED: ${error instanceof Error ? error.message : error}`);
   process.exit(1);
 });

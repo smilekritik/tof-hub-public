@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import os from 'node:os';
+import { exportCpu } from './export-cpu';
 import path from 'node:path';
 import {
   convertPngToWebp,
@@ -538,9 +538,7 @@ export async function exportMediaAssets(
   // cwebp is a separate CPU-bound process. Run one worker per available
   // logical CPU by default; each worker handles a different image and reports completion in
   // completion order, rather than source-list order.
-  const availableJobs = typeof os.availableParallelism === 'function'
-    ? os.availableParallelism()
-    : os.cpus().length;
+  const availableJobs = exportCpu().jobs;
   const workerCount = Math.min(
     targetPngFiles.length,
     Math.max(1, Math.floor(options.jobs ?? availableJobs))

@@ -1,6 +1,7 @@
+import { forEachDiskBatch } from './disk-batches';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
+import { exportCpu } from './export-cpu';
 import path from 'node:path';
 import { validateItemFragmentMedia } from '../../../scripts/lib/item-fragment-media.cjs';
 import { collectArchiveEntries, writeZipArchive, type ArchiveEntry } from './archive';
@@ -66,7 +67,7 @@ async function sha256(file: string): Promise<string> {
 /** Hashes a public tree with bounded parallelism. */
 export async function hashTree(
   root: string,
-  jobs = os.availableParallelism?.() ?? os.cpus().length,
+  jobs = exportCpu().jobs,
   onProgress?: (completed: number, total: number) => void,
   include?: (name: string) => boolean,
 ): Promise<Record<string, FileRecord>> {
@@ -74,18 +75,12 @@ export async function hashTree(
   const all = collectArchiveEntries(root);
   const entries = include ? all.filter(entry => include(entry.name)) : all;
   const files: Record<string, FileRecord> = {};
-  let next = 0;
   let completed = 0;
   onProgress?.(0, entries.length);
-  await Promise.all(
-    Array.from({ length: Math.max(1, Math.min(jobs * 2, entries.length)) }, async () => {
-      while (next < entries.length) {
-        const entry = entries[next++];
-        files[entry.name] = { size: fs.statSync(entry.source).size, sha256: await sha256(entry.source) };
-        onProgress?.(++completed, entries.length);
-      }
-    })
-  );
+  await forEachDiskBatch(entries, jobs, async entry => {
+    files[entry.name] = { size: fs.statSync(entry.source).size, sha256: await sha256(entry.source) };
+    onProgress?.(++completed, entries.length);
+  });
   return Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
 }
 
@@ -125,27 +120,22 @@ export async function buildReleasePackage(options: ReleasePackageOptions): Promi
 async function writeReleaseDirectory(
   outDir: string,
   entries: readonly ArchiveEntry[],
-  jobs = os.availableParallelism?.() ?? os.cpus().length,
+  jobs = exportCpu().jobs,
   onProgress?: (completed: number, total: number) => void,
 ): Promise<number> {
   const root = path.resolve(outDir);
-  let next = 0;
   let completed = 0;
   let bytes = 0;
-  await Promise.all(
-    Array.from({ length: Math.max(1, Math.min(jobs * 2, entries.length)) }, async () => {
-      while (next < entries.length) {
-        const entry = entries[next++];
-        const target = path.resolve(root, ...entry.name.split('/'));
-        if (!target.startsWith(root + path.sep)) throw new Error(`Release entry escapes the output folder: ${entry.name}`);
-        await fs.promises.mkdir(path.dirname(target), { recursive: true });
-        // A real copy: later pipeline runs rewrite public files in place and must not change a written release.
-        await fs.promises.copyFile(entry.source, target);
-        bytes += (await fs.promises.stat(target)).size;
-        onProgress?.(++completed, entries.length);
-      }
-    })
-  );
+  await forEachDiskBatch(entries, jobs, async entry => {
+    const target = path.resolve(root, ...entry.name.split('/'));
+    if (!target.startsWith(root + path.sep)) throw new Error(`Release entry escapes the output folder: ${entry.name}`);
+    await fs.promises.mkdir(path.dirname(target), { recursive: true });
+    // A real copy: later pipeline runs rewrite public files in place and must not change a written release.
+    await fs.promises.copyFile(entry.source, target);
+    const stat = await fs.promises.stat(target);
+    bytes += stat.size;
+    onProgress?.(++completed, entries.length);
+  });
   return bytes;
 }
 

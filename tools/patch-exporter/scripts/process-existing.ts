@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import os from 'node:os';
+import { exportCpu } from '../src/export-cpu';
 import path from 'node:path';
 import { assertSafeInputOutputPaths, resolveRawExportTree, type ResolvedExportTree } from '../src/path-guards';
 import { validateExportRequirements, type ExportValidationReport } from '../src/selective-list';
@@ -248,10 +248,7 @@ export async function runProcessExisting(options: ProcessExistingOptions): Promi
       try {
         const progressStep = Math.max(1, Math.ceil(selectedPngs.length / 100));
         let lastProgress = 0;
-        const logicalCpus = typeof os.availableParallelism === 'function'
-          ? os.availableParallelism()
-          : os.cpus().length;
-        const mediaJobs = Math.max(1, logicalCpus);
+        const mediaJobs = exportCpu().jobs;
         console.log(`[PROCESS-EXISTING] Media workers: ${mediaJobs} parallel conversions.`);
         console.log(`[PROCESS-EXISTING] Media conversion: 0% (0/${selectedPngs.length}).`);
           await exportMediaAssets({
