@@ -7,14 +7,21 @@ test('Tools previews the calculator’s default squad without saving a build', a
   const totals = preview.locator('dd');
   await expect(totals).toHaveCount(3, {timeout: 45000});
   const initial = await totals.allTextContents();
+  const weapons = preview.locator('li small');
+  await expect(weapons).toHaveCount(12);
+  const firstSquad = await weapons.allTextContents();
+  expect(firstSquad.some(value => value.includes('%'))).toBe(true);
+  await expect(preview.locator('li > b').filter({hasText: '%'})).toHaveCount(3);
+  expect(parseFloat(initial[2])).toBeCloseTo((Number(initial[1].slice(1)) / Number(initial[0].slice(1)) - 1) * 100, 0);
   await preview.locator('button[aria-pressed]').nth(1).click();
   await expect(totals.last()).not.toHaveText(initial[2]);
+  expect(await weapons.allTextContents()).not.toEqual(firstSquad);
   expect(await page.evaluate(() => localStorage.getItem('tof-multiplier-v1'))).toBeNull();
   await preview.locator('a[href="/tools/multiplier/"]').click();
   const result = page.locator('#result');
   await expect(result).toBeVisible({timeout: 45000});
   const values = (await result.innerText()).replace(/\s/g, '');
-  for (const factor of initial) expect(values).toContain(factor);
+  for (const factor of initial.slice(0, 2)) expect(values).toContain(factor);
 });
 
 for (const locale of ['en', 'ru'] as const) for (const width of [1440, 390]) {

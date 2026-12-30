@@ -1,7 +1,7 @@
 {
   "heading": {
-    "en": "Raid nicknames and game versions",
-    "ru": "Ники в рейдах и версии игры"
+    "en": "Raid nicknames and team damage",
+    "ru": "Ники в рейдах и урон отряда"
   },
   "changes": [
     {
@@ -28,6 +28,19 @@
       "text": {
         "en": "If a version check fails, the home page keeps the last confirmed version and its history visible and flags the delayed check.",
         "ru": "Если проверка задерживается, на главной остаются последняя подтверждённая версия и её история с пометкой о задержке."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/#multiplier",
+      "topic": {
+        "en": "Team damage",
+        "ru": "Урон отряда"
+      },
+      "text": {
+        "en": "Compare solo and team damage for four sample squads. See how much each weapon and ally adds.",
+        "ru": "Сравни урон в соло и в отряде для четырёх составов и посмотри вклад каждого оружия и союзника."
       }
     }
   ]

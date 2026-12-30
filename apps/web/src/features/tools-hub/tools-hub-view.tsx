@@ -133,7 +133,7 @@ export function ToolsHubView({ summary, titanPreview, orders = [], compPreview, 
     {id:'multiplier',title:multiplierTitle,shortTitle:t('Multiplier','Множитель'),description:multiplierHint,
       prepare: () => Promise.all([multiplierModule.load(), prepareBuildData(), fetchGameData('', 'multiplier', preparationOptions())]).then(() => undefined),
       content:<ToolPanel id="multiplier" title={multiplierTitle}
-        description={t('Choose a sample team to see how allies change the damage dealer’s multiplier in Origin of War.', 'Выбери пример отряда и посмотри, как союзники меняют множитель урона основного бойца в «Истоках войны».')}
+        description={t('See how each weapon and ally boosts your damage in Origin of War.', 'Сравни вклад оружия и союзников в урон основного бойца в «Истоках войны».')}
         footer={<ToolFooter href="/tools/multiplier/" label={t('Open calculator','Открыть калькулятор')}/>}>
         <PreparedModule resource={multiplierModule} render={module => <module.LiveMultiplierPreview fallback={loadingFallback}/>} fallback={loadingFallback}/>
       </ToolPanel>},
