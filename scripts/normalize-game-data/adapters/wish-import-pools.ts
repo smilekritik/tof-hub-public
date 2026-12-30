@@ -47,7 +47,7 @@ export function buildImportPools(characters: readonly Character[], candidates: W
     if (pool && (pool.maxUnluckyCount !== pity || pool.featuredItems?.length !== featured.length ||
       !featured.every(id => pool.featuredItems?.some(item => item.toLowerCase() === id.toLowerCase())))) continue;
     if (events.some((w,i) => (matrix ? w.matrix : w.weapon) !== code || w.character !== c.id ||
-      w.weaponId !== c.weapon_id || w.suit !== c.matrix_suit_id ||
+      w.weaponId.toLowerCase() !== c.weapon_id!.toLowerCase() || w.suit.toLowerCase() !== c.matrix_suit_id!.toLowerCase() ||
       !/^\d{4}-\d{2}-\d{2}$/.test(w.openingDay) || !(Date.parse(w.openingDay) < Date.parse(w.end)) ||
       (i > 0 && Date.parse(events[i-1].end) > Date.parse(w.openingDay)))) {
       throw new Error('Invalid or overlapping Global Wish windows for ' + code);

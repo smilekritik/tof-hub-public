@@ -9,7 +9,7 @@ export const metadata: Metadata = buildMetadata({
   path: '/tools/wish/tally/',
   ogTitle: 'Tower of Fantasy Global Wish Tally & Pity Analytics',
   ogDescription:
-    'Comprehensive community aggregated Special Orders stats: 5★ drop histogram (1..80), 50/50 win rates, and weapon/matrix breakdown.',
+    'Compare 5★ pity distributions and 50/50 win rates for weapon and matrix orders.',
 });
 
 export default function WishTallyLayout({ children }: { children: ReactNode }) {

@@ -4,11 +4,10 @@ import { localeText } from '@/lib/i18n/text';
 import { localized } from '@tof-hub/i18n';
 import React from 'react';
 import Image from 'next/image';
-import { Badge, Button } from '@tof-hub/ui';
+import { Badge } from '@tof-hub/ui';
 import type { WishBannerDto, WishTallyBannerSummary } from '@tof-hub/game-domain';
 import { WISH_TRANSLATIONS, type WishLocale } from '../../wish-i18n';
-import { getWinRateColor } from '../../wish-luck-color';
-import { formatNumber } from '@/lib/i18n/format';
+import { formatTallyCount, tallyBannerDisplay } from '../tally-display';
 import { formatBannerDate } from '../../format-pull-date';
 
 interface TallyBannerSelectorProps {
@@ -48,8 +47,7 @@ export function TallyBannerSelector({
     return b.banner_type === selectedCategory;
   });
 
-  const bannerName = locale === 'ru' ? summary.banner_name_ru : summary.banner_name;
-  const characterName = locale === 'ru' ? summary.featured_character_ru : summary.featured_character;
+  const { title, character, splash } = tallyBannerDisplay(summary, locale);
 
   return (
     <div className="space-y-6">
@@ -60,6 +58,8 @@ export function TallyBannerSelector({
           return (
             <button
               key={cat.id}
+              type="button"
+              aria-pressed={isActive}
               onClick={() => onSelectCategory(cat.id)}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-200 border ${
                 isActive
@@ -74,51 +74,48 @@ export function TallyBannerSelector({
       </div>
 
       {/* Banner Cards Ribbon */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
         {filteredBanners.map((item) => {
           const isSelected = item.banner_id === selectedBannerId;
-          const itemTitle = locale === 'ru' ? item.banner_name_ru : item.banner_name;
-          const itemChar = locale === 'ru' ? item.featured_character_ru : item.featured_character;
+          const display = tallyBannerDisplay(item, locale);
 
           return (
             <button
               key={item.banner_id}
+              type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelectBannerId(item.banner_id)}
-              className={`relative text-left p-3 rounded-xl border transition-all duration-200 overflow-hidden flex flex-col justify-between ${
+              className={`flex min-w-0 items-center gap-2 rounded-lg border p-2.5 text-left transition-colors ${
                 isSelected
-                  ? 'bg-gradient-to-b from-amber-500/20 via-[var(--surface-raised)] to-[var(--surface-panel)] border-amber-500/60 shadow-md shadow-amber-500/10 ring-1 ring-amber-500/30'
+                  ? 'bg-amber-500/10 border-amber-500/60'
                   : 'bg-[var(--surface-panel)]/80 hover:bg-[#181e2e] border-white/10 hover:border-white/25 text-[#9ca3af]'
               }`}
             >
-              <div className="flex items-center gap-2.5 mb-2">
-                <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-black/40 border border-white/10 flex-shrink-0">
-                  {item.icon ? (
-                    <Image src={item.icon} alt={itemChar} fill sizes="40px" className="object-cover" unoptimized />
-                  ) : null}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className={`text-xs font-bold truncate ${isSelected ? 'text-amber-300' : 'text-white'}`}>
-                    {itemChar}
-                  </div>
-                  <div className="text-[0.625rem] text-[#9ca3af] truncate">
-                    {formatNumber(item.total_pulls, locale)} {localeText(locale)('wishes')}
-                  </div>
-                </div>
-              </div>
-              <div className="text-[0.625rem] text-[#6b7280] line-clamp-1">
-                {itemTitle}
-              </div>
+              {display.icon && (
+                <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md bg-black/30">
+                  <Image src={display.icon} alt="" fill sizes="36px" className="object-contain" unoptimized />
+                </span>
+              )}
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span className={`block text-xs font-bold leading-snug ${isSelected ? 'text-amber-300' : 'text-white'}`}>
+                  {display.title}
+                </span>
+                {display.character && <span className="block text-xs text-[#b7bdc9]">{display.character}</span>}
+                <span className="mt-1 block text-[0.6875rem] text-[#b7bdc9]">
+                  {formatTallyCount(item.total_pulls, 'wishes', locale)}
+                </span>
+              </span>
             </button>
           );
         })}
       </div>
 
       {/* Featured Banner Hero Card */}
-      <div className="relative isolate min-h-[16.875rem] rounded-2xl border border-white/10 bg-[var(--surface-panel)] overflow-hidden shadow-xl">
-        {summary.splash ? (
+      <div className="relative isolate rounded-xl border border-white/10 bg-[var(--surface-panel)] overflow-hidden">
+        {splash ? (
           <div className="absolute inset-y-0 right-0 w-full md:w-[70%] pointer-events-none" aria-hidden="true">
             <Image
-              src={summary.splash}
+              src={splash}
               alt=""
               fill
               sizes="(max-width: 768px) 100vw, 70vw"
@@ -131,9 +128,9 @@ export function TallyBannerSelector({
           </div>
         ) : null}
 
-        <div className="relative z-10 flex min-h-[16.875rem] flex-col md:flex-row items-start md:items-center justify-between p-6 sm:p-8 gap-6">
+        <div className="relative z-10 p-4 sm:p-6">
           {/* Banner Meta Info */}
-          <div className="w-full space-y-4 md:max-w-[68%]">
+          <div className="w-full space-y-3 md:max-w-[68%]">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="warning" size="sm" className="font-semibold uppercase tracking-wider">
                 {banner.banner_type === 'weapon_limited'
@@ -154,60 +151,13 @@ export function TallyBannerSelector({
 
             <div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-sans">
-                {bannerName}
+                {title}
               </h2>
-              <p className="mt-1 text-sm text-[#9ca3af]">
-                {characterName} • {formatBannerDate(summary.start_date, locale)} — {formatBannerDate(summary.end_date, locale)}
+              <p className="mt-1 text-xs text-[#cbd5e1] sm:text-sm">
+                {character && <>{character} · </>}{formatBannerDate(summary.start_date, locale)} — {formatBannerDate(summary.end_date, locale)}
               </p>
             </div>
-
-            {/* Quick Community Stats Chips */}
-            <div className="flex flex-wrap gap-3 pt-2">
-              <div className="bg-black/30 border border-white/10 rounded-lg px-3.5 py-2">
-                <div className="text-[0.625rem] text-[#9ca3af] uppercase font-semibold">
-                  {t.tallyTotalWishes}
-                </div>
-                <div className="text-base font-bold text-white">
-                  {formatNumber(summary.total_pulls, locale)}
-                </div>
-              </div>
-
-              <div className="bg-black/30 border border-white/10 rounded-lg px-3.5 py-2">
-                <div className="text-[0.625rem] text-[#9ca3af] uppercase font-semibold">
-                  {t.tallyAvgSsrPity}
-                </div>
-                <div className="text-base font-bold text-amber-400">
-                  {summary.total_ssr ? summary.avg_ssr_pity : '—'} {localeText(locale)('pulls')}
-                </div>
-              </div>
-
-              {banner.banner_type.includes('limited') && (
-                <div className="bg-black/30 border border-white/10 rounded-lg px-3.5 py-2">
-                  <div className="text-[0.625rem] text-[#9ca3af] uppercase font-semibold">
-                    {t.tallyWinRate5050}
-                  </div>
-                  <div
-                    className="text-base font-bold transition-colors duration-300"
-                    style={summary.won_count + summary.lost_count > 0
-                      ? { color: getWinRateColor(summary.win_rate) }
-                      : undefined}
-                  >
-                    {summary.won_count + summary.lost_count > 0 ? `${summary.win_rate}%` : '—'}
-                  </div>
-                </div>
-              )}
-
-              <div className="bg-black/30 border border-white/10 rounded-lg px-3.5 py-2">
-                <div className="text-[0.625rem] text-[#9ca3af] uppercase font-semibold">
-                  {t.tallySubmissions}
-                </div>
-                <div className="text-base font-bold text-cyan-400">
-                  {formatNumber(summary.total_users, locale)}
-                </div>
-              </div>
-            </div>
           </div>
-
         </div>
       </div>
     </div>

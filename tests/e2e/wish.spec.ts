@@ -63,7 +63,7 @@ test.describe('Special Orders Wish Tracker (/tools/wish)', () => {
   test('uses the shared demo label and import action in EN and RU mobile', async ({page}) => {
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.goto('/tools/wish/');
-    const notice=page.locator('aside').filter({hasText:'Example · demo history'});
+    const notice=page.locator('aside').filter({hasText:'Demo history'});
     await expect(notice).toBeVisible();
     const publicArtwork=page.locator('[data-wish-public-art="loading_loading21"]');
     await expect(publicArtwork).toBeVisible();
@@ -79,7 +79,7 @@ test.describe('Special Orders Wish Tracker (/tools/wish)', () => {
     await page.getByRole('button',{name:'Language selector: English',exact:true}).click();
     await page.locator('[data-datamine-language=ru]').click();
     await page.setViewportSize({width:390,height:844});
-    const ru=page.locator('aside').filter({hasText:'Пример · демо-история'});
+    const ru=page.locator('aside').filter({hasText:'Демо-история'});
     const ruAction=ru.getByRole('button',{name:'Импорт .tofwish',exact:true});
     await expect(ruAction).toBeVisible();
     expect(await ru.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);

@@ -4,7 +4,7 @@ import { localeText } from '@/lib/i18n/text';
 
 import React, { useEffect, useState } from 'react';
 import { useLocale } from '@/lib/i18n';
-import type { WishTallyData } from '@tof-hub/game-domain';
+import type { WishTallyBannerSummary, WishTallyData } from '@tof-hub/game-domain';
 import { EmptyState, LoadingState } from '@tof-hub/ui';
 import {ApiFailureState} from '@/components/site-shell/api-failure-state';
 import {apiFailure,readApiResponse,type ApiFailure} from '@/lib/api-response';
@@ -15,7 +15,9 @@ import { TallyPityDistributionChart } from './components/tally-pity-distribution
 import { TallyItemBreakdownTable } from './components/tally-item-breakdown-table';
 import { TallyComparisonTable } from './components/tally-comparison-table';
 
-export function WishTallyView() {
+type BannerArtwork = Pick<WishTallyBannerSummary, 'icon' | 'splash'>;
+
+export function WishTallyView({ artwork }: { artwork: Record<string, BannerArtwork> }) {
   const { locale } = useLocale();
 
   const [tallyBanners, setTallyBanners] = useState<WishTallyData[]>([]);
@@ -34,7 +36,16 @@ export function WishTallyView() {
       .then(({ data }) => {
         if (cancelled) return;
         if (!Array.isArray(data?.banners)) throw new Error('Invalid community tally response');
-        const banners = data.banners;
+        // The catalog has current icons, even when a saved banner still points to a background.
+        const banners = data.banners.map(banner => {
+          const { summary } = banner;
+          const media = artwork[summary.banner_id];
+          return media ? { ...banner, summary: {
+            ...summary,
+            icon: media.icon || summary.icon,
+            splash: media.splash || summary.splash,
+          } } : banner;
+        });
         setTallyBanners(banners);
         setSelectedBannerId((current) => banners.some((banner) => banner.banner.id === current)
           ? current
@@ -47,9 +58,10 @@ export function WishTallyView() {
         if (!cancelled) setIsLoading(false);
       });
     return () => { cancelled = true; };
-  }, [attempt]);
+  }, [attempt, artwork]);
 
   const tallyData = tallyBanners.find((item) => item.banner.id === selectedBannerId) ?? tallyBanners[0] ?? null;
+  const summaries = tallyBanners.map(item => item.summary);
 
   const handleSelectBanner = (bannerId: string) => {
     setSelectedBannerId(bannerId);
@@ -64,7 +76,7 @@ export function WishTallyView() {
       <WishHeader locale={locale} page="tally" />
       
       {isLoading ? (
-        <LoadingState message={localeText(locale)('Loading real community data…', 'Загружаем реальные данные сообщества…')} />
+        <LoadingState message={localeText(locale)('Loading wish statistics…', 'Загружаем статистику круток…')} />
       ) : loadError ? (
         <ApiFailureState failure={loadError} locale={locale} onRetry={() => setAttempt(value => value + 1)}/>
       ) : !tallyData ? (
@@ -82,7 +94,7 @@ export function WishTallyView() {
         onSelectCategory={setSelectedCategory}
         banner={tallyData.banner}
         summary={tallyData.summary}
-        allSummaries={tallyData.all_banner_summaries}
+        allSummaries={summaries}
         locale={locale}
       />
 
@@ -109,7 +121,7 @@ export function WishTallyView() {
 
       {/* 5. All Banners Comparison Table */}
       <TallyComparisonTable
-        banners={tallyData.all_banner_summaries}
+        banners={summaries}
         activeBannerId={selectedBannerId}
         onSelectBanner={handleSelectBanner}
         locale={locale}

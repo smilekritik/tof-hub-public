@@ -1,5 +1,1 @@
-import { WishTallyView } from '@/features/wish';
-
-export default function WishTallyPage() {
-  return <WishTallyView />;
-}
+export { default } from '@/features/wish/tally/tally-page';

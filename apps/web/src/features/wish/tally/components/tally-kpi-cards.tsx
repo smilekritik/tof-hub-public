@@ -6,6 +6,7 @@ import React from 'react';
 import type { WishTallyBannerSummary } from '@tof-hub/game-domain';
 import { WISH_TRANSLATIONS, type WishLocale } from '../../wish-i18n';
 import { getWinRateColor } from '../../wish-luck-color';
+import { formatTallyCount } from '../tally-display';
 import { formatNumber } from '@/lib/i18n/format';
 
 interface TallyKpiCardsProps {
@@ -28,7 +29,7 @@ export function TallyKpiCards({ summary, locale }: TallyKpiCardsProps) {
           {formatNumber(summary.total_pulls, locale)}
         </div>
         <div className="mt-1 text-[0.6875rem] text-[#6b7280]">
-          {formatNumber(summary.total_users, locale)} {localeText(locale)('profiles')}
+          {formatTallyCount(summary.total_users, 'profiles', locale)}
         </div>
       </div>
 
@@ -51,7 +52,7 @@ export function TallyKpiCards({ summary, locale }: TallyKpiCardsProps) {
           {t.tallyAvgSsrPity}
         </div>
         <div className="mt-2 text-2xl font-black text-amber-300 font-sans">
-          {summary.total_ssr ? summary.avg_ssr_pity : '—'}
+          {summary.total_ssr ? formatNumber(summary.avg_ssr_pity, locale) : '—'}
         </div>
         <div className="mt-1 text-[0.6875rem] text-[#6b7280]">
           {localeText(locale)('pulls average')}
@@ -73,7 +74,7 @@ export function TallyKpiCards({ summary, locale }: TallyKpiCardsProps) {
             >
               {summary.won_count + summary.lost_count > 0 ? `${summary.win_rate}%` : '—'}
             </div>
-            <div className="mt-1 text-[0.6875rem] text-[#9ca3af] flex items-center justify-between">
+            <div className="mt-1 text-[0.6875rem] text-[#9ca3af] flex flex-wrap items-center justify-between gap-x-2">
               <span className="text-emerald-400 font-medium">
                 {t.tallyWon5050}: {formatNumber(summary.won_count, locale)}
               </span>
@@ -113,7 +114,7 @@ export function TallyKpiCards({ summary, locale }: TallyKpiCardsProps) {
           {t.tallyAvgSrPity}
         </div>
         <div className="mt-2 text-2xl font-black text-purple-300 font-sans">
-          {summary.total_sr ? summary.avg_sr_pity : '—'}
+          {summary.total_sr ? formatNumber(summary.avg_sr_pity, locale) : '—'}
         </div>
         <div className="mt-1 text-[0.6875rem] text-[#6b7280]">
           {localeText(locale)('guaranteed every 10', 'гарант каждые 10')}

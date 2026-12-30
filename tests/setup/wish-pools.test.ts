@@ -11,6 +11,16 @@ const window = {character:'test', weapon:'WeaponLottery_Test', matrix:pool.recor
   weaponId:'Blade', suit:'suit_SSR900', openingDay:'2026-01-01', end:'2026-01-31T12:00:00Z'};
 
 describe('Wish pool identity and Global order windows', () => {
+  it('matches reviewed equipment IDs across case changes but still rejects a different suit or overlapping dates', () => {
+    const renamed = {...character, weapon_id:'BLADE', matrix_suit_id:'Suit_SSR900'};
+    const build = (windows: typeof window[]) => buildImportPools([renamed], [pool], [], windows);
+    expect(build([window]).find(p => p.raw_banner_codes.includes(pool.recordName))).toMatchObject({
+      character_id:character.id, matrix_id:renamed.matrix_suit_id, opening_day:window.openingDay,
+    });
+    expect(() => build([{...window,suit:'suit_SSR901'}])).toThrow(/Invalid/);
+    expect(() => build([window,window])).toThrow(/overlapping/);
+  });
+
   it('only links a unique, complete pool without inventing schedule dates', () => {
     const build = (candidate: typeof pool) => buildImportPools([character], [candidate], [], []);
     expect(build(pool)).toMatchObject([{character_id:'test', opening_day:null, end_date:null, featured_ssr:pool.featuredItems}]);

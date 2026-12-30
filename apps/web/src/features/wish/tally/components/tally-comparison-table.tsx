@@ -8,6 +8,7 @@ import { Badge, Button } from '@tof-hub/ui';
 import type { WishTallyBannerSummary } from '@tof-hub/game-domain';
 import { WISH_TRANSLATIONS, type WishLocale } from '../../wish-i18n';
 import { getWinRateColor } from '../../wish-luck-color';
+import { tallyBannerDisplay } from '../tally-display';
 import { formatNumber } from '@/lib/i18n/format';
 
 interface TallyComparisonTableProps {
@@ -39,8 +40,7 @@ export function TallyComparisonTable({
       <div className="mt-4 space-y-2.5 lg:hidden">
         {banners.map((item) => {
           const isSelected = item.banner_id === activeBannerId;
-          const bannerName = locale === 'ru' ? item.banner_name_ru : item.banner_name;
-          const charName = locale === 'ru' ? item.featured_character_ru : item.featured_character;
+          const { title, character, icon } = tallyBannerDisplay(item, locale);
           const isLimited = item.banner_type.includes('limited');
           const typeName = item.banner_type === 'weapon_limited'
             ? (localeText(locale)('Limited weapon', 'Ивент оружие'))
@@ -61,11 +61,11 @@ export function TallyComparisonTable({
             >
               <span className="flex min-w-0 items-start gap-3">
                 <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-black/40">
-                  {item.icon ? <Image src={item.icon} alt="" fill sizes="40px" className="object-cover" unoptimized /> : null}
+                  {icon ? <Image src={icon} alt="" fill sizes="40px" className="object-contain" unoptimized /> : null}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block break-words text-sm font-bold leading-snug ${isSelected ? 'text-amber-300' : 'text-white'}`}>{charName}</span>
-                  <span className="mt-0.5 block break-words text-[0.6875rem] leading-snug text-[#9ca3af]">{bannerName}</span>
+                  <span className={`block break-words text-sm font-bold leading-snug ${isSelected ? 'text-amber-300' : 'text-white'}`}>{title}</span>
+                  {character && <span className="mt-0.5 block break-words text-[0.6875rem] leading-snug text-[#9ca3af]">{character}</span>}
                 </span>
                 <Badge variant={isLimited ? 'warning' : 'default'} size="sm" className="max-w-[42%] shrink-0 whitespace-normal text-center text-[0.5625rem] leading-tight uppercase font-semibold">
                   {typeName}
@@ -87,7 +87,7 @@ export function TallyComparisonTable({
                 </span>
                 <span>
                   <span className="block text-[#9ca3af]">{t.tallyThAvgPityCol}</span>
-                  <span className="mt-0.5 block font-mono text-xs text-amber-300">{item.total_ssr ? item.avg_ssr_pity : '—'}</span>
+                  <span className="mt-0.5 block font-mono text-xs text-amber-300">{item.total_ssr ? formatNumber(item.avg_ssr_pity, locale) : '—'}</span>
                 </span>
                 <span>
                   <span className="block text-[#9ca3af]">{t.tallyThWinRateCol}</span>
@@ -126,8 +126,7 @@ export function TallyComparisonTable({
           <tbody className="divide-y divide-white/5">
             {banners.map((item) => {
               const isSelected = item.banner_id === activeBannerId;
-              const bannerName = locale === 'ru' ? item.banner_name_ru : item.banner_name;
-              const charName = locale === 'ru' ? item.featured_character_ru : item.featured_character;
+              const { title, character, icon } = tallyBannerDisplay(item, locale);
               const isLimited = item.banner_type.includes('limited');
 
               return (
@@ -144,17 +143,15 @@ export function TallyComparisonTable({
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-3">
                       <div className="relative w-9 h-9 rounded-lg overflow-hidden border border-white/10 flex-shrink-0 bg-black/40">
-                        {item.icon ? (
-                          <Image src={item.icon} alt={bannerName} fill sizes="36px" className="object-cover" unoptimized />
+                        {icon ? (
+                          <Image src={icon} alt="" fill sizes="36px" className="object-contain" unoptimized />
                         ) : null}
                       </div>
                       <div className="min-w-0">
                         <div className={`font-bold truncate ${isSelected ? 'text-amber-300' : 'text-white'}`}>
-                          {charName}
+                          {title}
                         </div>
-                        <div className="text-[0.625rem] text-[#6b7280] truncate">
-                          {bannerName}
-                        </div>
+                        {character && <div className="truncate text-[0.6875rem] text-[#9ca3af]">{character}</div>}
                       </div>
                     </div>
                   </td>
@@ -194,7 +191,7 @@ export function TallyComparisonTable({
 
                   {/* Avg 5★ Pity */}
                   <td className="py-3 px-4 text-right font-mono text-amber-300">
-                    {item.total_ssr ? item.avg_ssr_pity : '—'}
+                    {item.total_ssr ? formatNumber(item.avg_ssr_pity, locale) : '—'}
                   </td>
 
                   {/* 50/50 Win Rate */}

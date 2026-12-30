@@ -1,5 +1,6 @@
 'use client';
 import { localeText } from '@/lib/i18n/text';
+import { crc32 } from '@/lib/crc32';
 import { localized } from '@tof-hub/i18n';
 import { formatWishPosition } from '../../format-wish-position';
 
@@ -53,18 +54,6 @@ interface ZipFile {
 }
 
 // Package the small OOXML workbook directly so the page does not need a spreadsheet library.
-const crc32Table = Array.from({ length: 256 }, (_, index) => {
-  let value = index;
-  for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
-  return value >>> 0;
-});
-
-function crc32(bytes: Uint8Array): number {
-  let checksum = 0xffffffff;
-  for (const byte of bytes) checksum = crc32Table[(checksum ^ byte) & 0xff] ^ (checksum >>> 8);
-  return (checksum ^ 0xffffffff) >>> 0;
-}
-
 function concatenateBytes(parts: Uint8Array[]): Uint8Array {
   const result = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
   let offset = 0;
