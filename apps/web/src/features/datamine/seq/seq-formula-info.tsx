@@ -51,8 +51,8 @@ export function SeqFormulaInfo({
       eyebrow={t('Sequential · Calculation', 'Последовательность · Расчёт')}
       title={t('Sequential: required cactus damage in 150s', 'Последовательность: необходимый урон по кактусу за 150с')}
       intro={t(
-        `The first chart converts each boss’s datamined HP into the damage a reference fighter must deal to a cactus in the same 150 seconds. It applies the Sequential base RES ${R ?? '—'} (${known ? pct(R / (R + K)) : '—'} damage reduction) and assumes the fighter already has ${pct(base, 0)} DMG%. Sequential mechanics are not included.`,
-        `Первый график переводит HP босса из датамайна в урон, который эталонный боец должен нанести кактусу за те же 150 секунд. Учитывается базовое сопротивление Последовательности ${R ?? '—'} (${known ? pct(R / (R + K)) : '—'} снижения урона); принято, что у бойца уже есть ${pct(base, 0)} урона%. Механики Последовательности не учитываются.`
+        `The first chart converts each boss’s datamined HP into the damage a reference fighter must deal to a cactus in 150 seconds. It applies the Sequential base RES ${R ?? '—'} (${known ? pct(R / (R + K)) : '—'} damage reduction) and assumes the fighter already has ${pct(base, 0)} DMG%.`,
+        `Первый график переводит HP босса из датамайна в урон, который эталонный боец должен нанести кактусу за 150 секунд. Учитывается базовое сопротивление Последовательности ${R ?? '—'} (${known ? pct(R / (R + K)) : '—'} снижения урона); принято, что у бойца уже есть ${pct(base, 0)} урона%.`
       )}
       closeLabel={t('Close', 'Закрыть')}
     >
@@ -95,15 +95,15 @@ export function SeqFormulaInfo({
               `Модуль «Последовательный фантом» Space Support даёт +1% урона за уровень в Последовательности (физ., огненный, ледяной и электро модули одинаковы). Урон% складывается внутри своей категории. При D = ${pct(base, 0)} +${pct(damageBonus, 0)} повышает урон на ${pct(damageMult - 1)}, а не на ${pct(damageBonus, 0)}. Чем выше D, тем меньше прирост.`
             )}
           </InfoRow>
-          <InfoRow title={t('Total multiplier', 'Итоговый множитель')} value={total === null ? '—' : mult(total)}>
-            {t('Applied to the pure HP of every stage.', 'Применяется к чистому HP каждого этапа.')}
+          <InfoRow title={t('Base HP multiplier', 'Базовый множитель HP')} value={total === null ? '—' : mult(total)}>
+            {t('For stages with a time adjustment, multiply this result by 150 divided by the remaining combat time in seconds.', 'Для этапа с поправкой на время дополнительно умножьте результат на 150 и разделите на оставшееся время боя в секундах.')}
           </InfoRow>
         </InfoRows>
       </InfoCard>
       <InfoNote label={t('Not included', 'Не учитывается')}>
         {t(
-          'Initial invulnerability, damage-reduction shields, stage-specific mechanics and the 1–3% spread of cactus tests. Treat the value as a lower bound for a clean 150-second clear.',
-          'Неуязвимость в начале боя, щиты со снижением урона, механики конкретных этапов и разброс 1–3% тестов на кактусе. Значение — нижняя граница для чистого прохождения за 150 секунд.'
+          'Initial invulnerability, damage-reduction shields, other stage-specific mechanics and the 1–3% spread of cactus tests. Treat the value as a lower bound for a clean 150-second clear.',
+          'Неуязвимость в начале боя, щиты со снижением урона, остальные механики этапов и разброс 1–3% тестов на кактусе. Значение — нижняя граница для чистого прохождения за 150 секунд.'
         )}
       </InfoNote>
     </ToolInfoModal>

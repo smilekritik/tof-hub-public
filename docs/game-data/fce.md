@@ -24,3 +24,7 @@ are kept out of the Overseas plate.
 The curated card uses the raid `Team8P_17` title artwork at
 `Hotta/Content/Resources/UI/fuben/taofazuozhan/bosshd`. That selection follows
 the raid binding in `game-data/handbook/team-raids.json` and a visual comparison.
+
+## Optional previews
+
+Future Frontier and raid encounters may show a name and image from the CN catalog. These entries do not establish Global HP or resistances. Existing Global bosses take precedence. Translations from the optional DeepL adapter are marked separately.

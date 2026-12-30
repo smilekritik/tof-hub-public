@@ -1,6 +1,38 @@
-/* Shared datamine chart hover card (Sequential, Bygone). */
+/* Shared card surfaces for HTML, SVG and canvas charts. */
+.panel {
+  min-width: 0;
+  background: var(--sim-surface, var(--surface-panel));
+  border: 1px solid var(--dm-border, rgba(255,255,255,.09));
+  border-radius: .5rem;
+  padding: .625rem .75rem;
+}
+
+.popup {
+  pointer-events: none;
+  color: #edf1f7;
+  background: #171c25;
+  border: 1px solid #48505d;
+  border-radius: .5rem;
+  font: 500 .75rem/1.4 var(--font-sans, system-ui);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 .375rem 1rem rgba(5,10,18,.24);
+}
+
+.heading {
+  color: #f5d97a;
+  font-weight: 600;
+  padding: .375rem .625rem;
+  border-bottom: 1px solid #353c48;
+}
+
+.highlight {
+  background: #29303d;
+  box-shadow: inset 2px 0 #e7c676;
+}
+
 .card {
   position: fixed;
+  --inset: min(50vw, 9.1875rem);
   left: 0;
   top: 0;
   width: min(16.875rem, calc(100vw - 1.5rem));
@@ -19,6 +51,8 @@
   transform: translate(-50%, calc(-100% - 0.75rem));
   transition: opacity 0.1s ease;
 }
+
+.card[data-below] { transform: translate(-50%, .75rem); }
 
 .eyebrow {
   margin: 0 0 0.5rem;
@@ -87,6 +121,7 @@
 
 @media (max-width: 600px) {
   .card {
+    --inset: min(50vw, 8.4375rem);
     width: min(15.625rem, calc(100vw - 1.25rem));
   }
 }

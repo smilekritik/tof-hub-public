@@ -36,6 +36,7 @@ export function exportBygoneCsv(
           'IsDuplicate',
         ];
 
+  headers.push('Forecast');
   const rows = visibleFloors.map((f) => {
     const weaknesses = Array.isArray(f.weakness)
       ? f.weakness.map((w) => w.element || w.name_en || '').join(';')
@@ -50,6 +51,7 @@ export function exportBygoneCsv(
         f.hp_buff_stacks,
         `"${weaknesses}"`,
         f.is_duplicate ? 1 : 0,
+        f.forecast ? 1 : 0,
       ].join(',');
     }
 
@@ -61,8 +63,9 @@ export function exportBygoneCsv(
       f.atk_buff_stacks,
       f.monster_level ?? '',
       `"${weaknesses}"`,
-      f.is_boss_floor ? 1 : 0,
+      f.forecast ? '' : f.is_boss_floor ? 1 : 0,
       f.is_duplicate ? 1 : 0,
+      f.forecast ? 1 : 0,
     ].join(',');
   });
 

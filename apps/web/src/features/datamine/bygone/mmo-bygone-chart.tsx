@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { gameAsset } from '@tof-hub/game-assets';
 import { downloadBlob, downloadCanvasPng } from '@/lib/download';
 import type { HandbookMmoBygoneMedia } from '../contracts/handbook';
+import { chartPalette } from '../components/chart-palette';
 import { ChartHoverCard } from '../components/chart-hover-card';
 import { CHART_FONT_FAMILY, CHART_TITLE_CANVAS_FONT, drawChartWatermark } from '../components/chart-branding';
 import { useHandbookText } from '../handbook/sections/handbook-ui';
@@ -36,7 +37,7 @@ export function MmoBygoneChart({rounds, allRounds, portraits, field, label, them
     if (!ctx || !points.length) return;
     const formatter = new Intl.NumberFormat(locale, {maximumFractionDigits: 2});
     const dark = theme === 'dark';
-    const text = dark ? '#c6bdd0' : '#51475c';
+    const {axis: text, grid, plotBg} = chartPalette(dark);
     const color = field === 'hp' ? '#ff4f77' : '#ff9bb2';
     const minimum = Math.min(...points.map(point => point.value));
     const maximum = Math.max(...points.map(point => point.value));
@@ -51,14 +52,14 @@ export function MmoBygoneChart({rounds, allRounds, portraits, field, label, them
     let cancelled = false;
     const draw = () => {
       if (cancelled) return;
-      ctx.fillStyle = dark ? '#100c17' : '#fff'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.fillStyle = plotBg; ctx.fillRect(0, 0, WIDTH, HEIGHT);
       ctx.textAlign = 'center'; ctx.fillStyle = text; ctx.font = CHART_TITLE_CANVAS_FONT; ctx.fillText(label, WIDTH / 2, 42);
       ctx.font = `16px ${CHART_FONT_FAMILY}`; ctx.fillText(unitLabel, WIDTH / 2, 68);
       ctx.font = `20px ${CHART_FONT_FAMILY}`;
       for (let tick = 0; tick <= Math.round((high - low) / step); tick++) {
         const value = low + step * tick;
         const top = y(value);
-        ctx.strokeStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.10)'; ctx.lineWidth = field === 'powercreep' && value === 0 ? 2 : 1;
+        ctx.strokeStyle = grid; ctx.lineWidth = field === 'powercreep' && value === 0 ? 2 : 1;
         ctx.beginPath(); ctx.moveTo(LEFT, top); ctx.lineTo(WIDTH - RIGHT, top); ctx.stroke();
         const tickLabel = field === 'hp' ? formatHpG(value, 'hp') : `${formatter.format(value)}%`;
         ctx.fillStyle = text; ctx.textAlign = 'right'; ctx.fillText(tickLabel, LEFT - 16, top + 7);

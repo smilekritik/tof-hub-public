@@ -12,6 +12,7 @@ export interface FceMechanicItem {
 }
 
 export interface FceBossItem {
+  forecast?: 'cn' | 'translated';
   slug: string;
   order?: number;
   season?: number;

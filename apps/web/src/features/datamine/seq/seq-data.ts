@@ -2,7 +2,7 @@
 import type { SeqStageItem } from './seq-types';
 import type { SeqCacheDataset } from '@tof-hub/contracts';
 import { gameAsset } from '@tof-hub/game-assets';
-import { BASE_RESIST_RATE } from './seq-domain';
+import { BASE_RESIST_RATE, seqLostSeconds, seqTimeMultiplier } from './seq-domain';
 
 export const DEFAULT_MECHANICS_OVERRIDES: Record<number, { effectiveHp: number; note: string }> = {
   6: {
@@ -919,8 +919,10 @@ export function mergeSeqData(serverData: SeqCacheDataset | null | undefined): Se
   return serverData.stages.map((ss) => {
     const fallback = baselineMap.get(ss.stage) || ({} as Partial<SeqStageItem>);
     const maxHealth = ss.maxHealth ?? fallback.maxHealth ?? 0;
-    const isMechAdj = Boolean(ss.isMechanicsAdjusted ?? fallback.isMechanicsAdjusted);
-    const effectiveHp = ss.effectiveHp ?? fallback.effectiveHp ?? Math.round(maxHealth * (1 + BASE_RESIST_RATE));
+    const lost = seqLostSeconds(ss.stage);
+    const isMechAdj = lost > 0 || Boolean(ss.isMechanicsAdjusted ?? fallback.isMechanicsAdjusted);
+    const baseHp = ss.effectiveHp ?? fallback.effectiveHp ?? Math.round(maxHealth * (1 + BASE_RESIST_RATE));
+    const effectiveHp = lost ? Math.round(baseHp * seqTimeMultiplier(ss.stage)) : baseHp;
 
     const powercreep = prevEhp === null ? 0 : ((effectiveHp / prevEhp) - 1) * 100;
     prevEhp = effectiveHp;
@@ -966,7 +968,7 @@ export function mergeSeqData(serverData: SeqCacheDataset | null | undefined): Se
         ? gameAsset((ss.portrait || fallback.portrait)!, 'webp')
         : null,
       isMechanicsAdjusted: isMechAdj,
-      mechanicsNote: mechNote,
+      mechanicsNote: lost ? `−${lost} seconds of combat` : mechNote,
       powercreep,
     };
   });

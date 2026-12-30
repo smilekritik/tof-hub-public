@@ -34,17 +34,17 @@ export function formatEnemyDefense(enemy: OowEnemy, shieldPrefix: string, critRe
 }
 
 export function getEnemyStatBadges(enemy: OowEnemy, shieldPrefix: string, critResPrefix: string, numLocale: string = 'en-US'): Array<{ tone: 'atk' | 'armor' | 'crit'; text: string }> {
-  const atk = formatEnemyAtk(enemy.atk, numLocale);
   const armor = formatEnemyShield(enemy.stats?.ArmorBase ?? enemy.stats?.Armor, numLocale);
   const crit = Number(enemy.stats?.FinalCritDef ?? enemy.stats?.CritDef ?? 0);
-  const items: Array<{ tone: 'atk' | 'armor' | 'crit'; text: string }> = [{ tone: 'atk', text: `ATK ${atk}M` }];
+  const items: Array<{ tone: 'atk' | 'armor' | 'crit'; text: string }> = [];
+  if (enemy.atk != null) items.push({tone: 'atk', text: `ATK ${formatEnemyAtk(enemy.atk, numLocale)}M`});
   if (armor) items.push({ tone: 'armor', text: `${shieldPrefix} ${armor}` });
   if (crit > 0) items.push({ tone: 'crit', text: `${critResPrefix} ${Math.round(crit * 100)}%` });
   return items;
 }
 
-export function buildWaveGroups(enemies: OowEnemy[]): Array<{ wave: number; enemies: OowEnemy[] }> {
-  const waveMap = new Map<number, OowEnemy[]>();
+export function buildWaveGroups<T extends OowEnemy>(enemies: T[]): Array<{ wave: number; enemies: T[] }> {
+  const waveMap = new Map<number, T[]>();
   enemies.forEach((enemy) => {
     const wave = enemy.wave || 1;
     const list = waveMap.get(wave) || [];

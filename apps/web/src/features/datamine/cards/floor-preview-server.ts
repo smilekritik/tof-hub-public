@@ -12,7 +12,7 @@ import {getBuffsDictionary,getSeasonsList} from '../oow/oow-data';
 import {getEnemyPresentation} from '../oow/oow-domain';
 import {buildFloorBuffCards,buildWaveGroups,enemyKindClass,getEnemyStatBadges} from '../oow/oow-floor-presentation';
 import {OOW_COPY} from '../oow/oow-copy';
-import type {OowFloor} from '../oow/oow-types';
+import type {OowSeasonFloor} from '../oow/oow-types';
 import type {FceViewProps} from '../fce/fce-types';
 import type {HandbookMmoBygoneData,HandbookMmoBygoneMedia} from '../contracts/handbook';
 import {floorPreviewKey,floorPreviewMode,FLOOR_PREVIEW_TTL_MS,type FloorPreviewMode,type FloorPreviewSection,type FloorPreviews,type FloorPreviewSeed,type OowPreviewData,type BygonePreviewData,type SeqPreviewRoom} from './floor-preview-contract';
@@ -27,10 +27,10 @@ async function oowPreview(locale:Locale,mode:FloorPreviewMode):Promise<OowPrevie
   if(!selected)return null;
   const season={season:selected.season,startDate:selected.startDate,endDate:selected.endDate,displayNumber:mode==='mmo'?seasons.indexOf(selected)+1:selected.season};
   const [seasonData,fce]=await Promise.all([
-    loadServerGameData<{floors:OowFloor[]}|null>(locale,`oow/seasons/${prefix}${String(season.season).padStart(2,'0')}`,{throwOnNotFound:false}),
+    loadServerGameData<{floors:OowSeasonFloor[]}|null>(locale,`oow/seasons/${prefix}${String(season.season).padStart(2,'0')}`,{throwOnNotFound:false}),
     loadServerGameData<FceViewProps['initialCards']>('', 'fce-cards', {throwOnNotFound:false}),
   ]);
-  const floor=seasonData?.floors?.reduce<OowFloor|undefined>((latest,current)=>Number.isFinite(current.floor)&&(!latest||current.floor>latest.floor)?current:latest,undefined);
+  const floor=seasonData?.floors?.reduce<OowSeasonFloor|undefined>((latest,current)=>Number.isFinite(current.floor)&&(!latest||current.floor>latest.floor)?current:latest,undefined);
   if(!floor||!Array.isArray(floor.enemies))return null;
   const labels=localized(OOW_COPY,locale),fceIndex={mode:base,bosses:fce?.[base]??[]};
   const waves=buildWaveGroups(floor.enemies).map(w=>({wave:w.wave,enemies:w.enemies.map(enemy=>{

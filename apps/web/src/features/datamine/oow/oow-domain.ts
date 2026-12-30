@@ -1,4 +1,5 @@
-import type { OowFloor, OowEnemy, OowMainEnemyItem, OowHpUnit, OowSeasonSummary } from './oow-types';
+import {highHp} from '../components/hp-format';
+import type { OowChartMode, OowFloor, OowEnemy, OowMainEnemyItem, OowHpUnit, OowSeasonSummary } from './oow-types';
 import { normalizeAssetPath } from '@tof-hub/game-assets';
 
 export function getOowMobLinkId(search: string, hash: string): string | null {
@@ -397,15 +398,29 @@ export function formatHpValue(num: number, unit: OowHpUnit): { value: string; un
       unitLabel: 'M',
     };
   }
-  // Default 'G'
-  if (num >= 1e12) {
-    return {
-      value: (num / 1e12).toFixed(2),
-      unitLabel: 'T',
-    };
-  }
-  const billions = num / 1e9;
-  return { value: billions >= 10 ? billions.toFixed(1) : billions.toFixed(2), unitLabel: 'G' };
+  return highHp(num, num >= 1e10 ? 1 : 2);
+}
+
+export function formatOowHp(hp: number, separator = '') {
+  const {value, unitLabel} = formatHpValue(hp, 'G');
+  return value + separator + unitLabel;
+}
+
+/** Use the actual final boss for each season, independently of the ramp chart's floor range. */
+export function finalBossGrowth(
+  seasons: Pick<OowSeasonSummary, 'season' | 'maxFloor' | 'floorCount' | 'finalBossHp' | 'finalBossEffectiveHp'>[],
+  mode: OowChartMode,
+) {
+  const finals = seasons.map(s => ({
+    season: s.season,
+    floor: s.maxFloor || s.floorCount,
+    hp: (mode === 'ehp' ? s.finalBossEffectiveHp : s.finalBossHp) ?? 0,
+  }));
+  return finals.flatMap((current, index) => {
+    const previous = finals[index - 1];
+    if (!previous || previous.hp <= 0 || current.hp <= 0 || !previous.floor || !current.floor) return [];
+    return [{previous, current, growth: (current.hp / previous.hp - 1) * 100}];
+  });
 }
 
 export function formatPercentDelta(deltaPct: number): { text: string; color: string; bg: string } {

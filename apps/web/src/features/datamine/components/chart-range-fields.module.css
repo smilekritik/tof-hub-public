@@ -1,0 +1,24 @@
+.range, .range label {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  color: var(--dm-muted, var(--text-muted));
+  font-size: .75rem;
+}
+.range { gap: .625rem; }
+.range input {
+  box-sizing: border-box;
+  appearance: textfield;
+  width: 3.25rem;
+  height: 2rem;
+  border: 1px solid var(--dm-border);
+  border-radius: .375rem;
+  background: rgba(0, 0, 0, .22);
+  color: var(--text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.range input::-webkit-inner-spin-button,
+.range input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.range input:focus-visible { outline: 2px solid var(--accent-gold, #f5d97a); outline-offset: 1px; }

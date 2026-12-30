@@ -1,6 +1,14 @@
-import type { SeqCacheDataset } from '@tof-hub/contracts';
+import type { SeqCacheDataset, SeqForecast } from '@tof-hub/contracts';
+
+export type SeqProjection = SeqForecast['stages'][number];
+export type SeqChartRow = SeqStageItem | (SeqProjection & {
+  assumedDef: number;
+  effectiveHp: number;
+  powercreep: number;
+});
 
 export interface SeqStageItem {
+  forecast?: false;
   stage: number;
   codename: string;
   enemyCode: string;
@@ -26,13 +34,14 @@ export interface SeqStageItem {
   powercreep: number;
 }
 
-export type SeqStageView = '16plus' | 'all';
+export type SeqStageView = 'latest20' | 'all' | {from: number; to: number};
 
 export type SeqChartTheme = 'dark' | 'light';
 
 export type SeqChartKey = 'effective' | 'pure' | 'powercreep';
 
 export interface SeqViewProps {
+  forecast?: SeqForecast | null;
   initialData?: SeqCacheDataset | null;
   initialLocale?: string;
   initialStageView?: SeqStageView | null;

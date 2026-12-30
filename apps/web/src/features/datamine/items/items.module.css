@@ -184,9 +184,6 @@
 }
 
 .table th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   background: var(--dm-surface, var(--surface-panel));
   padding: 0;
   color: var(--dm-gold, #f5d97a);
@@ -616,6 +613,11 @@ button.iconFrame:hover {
     min-height: calc(100vh - 4rem);
     padding: 0.75rem 0.875rem;
   }
+  /* At this width the page scrolls instead of the item panel. */
+  .panel { overflow: clip; }
+  .tableWrap { overflow: visible; }
+  .table thead { top: var(--site-header-inset, var(--site-header-height)); }
+
   .cellOriginal,
   .table col:nth-child(6) {
     display: none;
@@ -664,7 +666,7 @@ button.iconFrame:hover {
   .table,.table tbody,.table thead {display:block;width:100%}
   .table colgroup {display:none}
   .table thead tr {display:flex;gap:0.75rem;padding:0 0.625rem;background:var(--dm-surface,var(--surface-panel))}
-  .table th {display:none;position:static}
+  .table th {display:none}
   .table th.cellId,.table th.cellName,.table th.tradeReference {display:block;width:auto;min-width:0}
   .tableRow {display:grid;grid-template-columns:2.25rem repeat(2,minmax(0,1fr));gap:0.1875rem 0.625rem;padding:0.625rem;border-bottom:1px solid var(--dm-border,#ffffff14)}
   .tableRow td {display:block;width:auto;min-width:0;max-width:100%;padding:0;border:0}

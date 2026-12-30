@@ -63,6 +63,43 @@ describe('OoW server-rendered selections and links', () => {
           : null);
   });
 
+  it('serves a forecast link without requesting a non-existent shard and retires it when Global catches up', async () => {
+    const forecast = {
+      baseSeason: 24, baseEndDate: '2027-01-11', season: 25, cnSeason: 26,
+      effectSlots: {reward: 'type_3'},
+      relatedEffects: {reward_Mon: 'reward'},
+      startDate: '2027-01-12', endDate: '2027-03-11',
+      floors: [{floor: 1, sourceFloor: 1, baseMaxHp: 100, maxHp: 120, totalHp: 120,
+        stageMutators: ['reward'], dropBuffs: ['reward'],
+        maxMobEffectiveHp: 240, resistPercent: 50, mobCount: 1, effectiveHp: 240,
+        enemies: [{wave: 1, mob: 1, floor: 1, key: 's25_f01_w1_1', count: 1, enemyKind: 'boss',
+          hp: 120, combinedHp: 120, effectiveHp: 240, resistanceInfo: {resistPercent: 50},
+          inherentBuffs: ['reward', 'affix', 'reward_Mon'], codeName: 'test', nameEn: 'Future boss', nameRu: 'Босс'}]}],
+    };
+    mocks.summary.mockResolvedValue({...summary, currentSeason: {season: 24, endDate: forecast.baseEndDate},
+      buffs: {reward: {name: 'Local reward', desc: 'Local text'}, affix: {name: 'Enemy effect'}}});
+    mocks.dataset.mockImplementation(async (_locale, key) => key === 'oow-forecast' ? forecast : null);
+    const {dom} = await renderPage({s: '25', floor: '1'});
+    expect(dom.querySelector('[data-season-pill="25"][aria-current="true"]')?.textContent).toContain('Forecast');
+    expect(dom.querySelector('#oow-floor-25-1 a[href*="mob=s25_f01_w1_1"]')?.textContent).toContain('Future boss');
+    expect(dom.querySelector('#oow-floor-25-1')?.textContent).not.toContain('ATK');
+    const effects = dom.querySelectorAll('#oow-floor-25-1 article');
+    expect(effects).toHaveLength(3);
+    expect(effects[0].textContent).toContain('Local text');
+    expect(effects[1].textContent).toContain('Enemy effect');
+    expect(effects[2].textContent).toContain('Local reward (?)');
+    expect(effects[2].textContent).toContain('reward_Mon');
+    expect(effects[2].textContent).not.toContain('Local text');
+    expect(mocks.dataset.mock.calls.some(([, key]) => key.startsWith('oow/seasons/'))).toBe(false);
+    const charts = await renderPage({s: '25', tab: 'charts'});
+    expect(charts.dom.querySelector('[data-season-pill="25"][aria-current="true"]')).not.toBeNull();
+    expect(charts.dom.querySelector('polyline[stroke-dasharray]')).not.toBeNull();
+    expect(mocks.dataset.mock.calls.some(([, key]) => key === 'oow/seasons/s25')).toBe(false);
+    expect((await renderPage({s: '25', mode: 'mmo'})).dom.body.textContent).not.toContain('Future boss');
+    mocks.summary.mockResolvedValue({...summary, currentSeason: {season: 25}});
+    expect((await renderPage({s: '25'})).dom.body.textContent).not.toContain('Future boss');
+  });
+
   it('renders the exact selected floor and native boss dialog in the initial HTML', async () => {
     const {dom, element} = await renderPage({s: '24', floor: '18', mob: 's24_f18_w1_3', lang: 'en'});
     expect(mocks.dataset.mock.calls.filter(([, key]) => key.startsWith('oow/seasons/'))).toEqual([['en', 'oow/seasons/s24', {throwOnNotFound: false}]]);

@@ -125,6 +125,19 @@ for (const locale of ['en', 'ru'] as const) {
     await expect(dialog.getByText('30%', {exact: true})).toBeVisible();
     await expect(dialog.getByText(ru ? 'ОЗ с бафами этажа' : 'HP after floor buffs', {exact: true})).toBeVisible();
     await expect(dialog).toContainText(ru ? 'Стаки HP этажа' : 'Floor HP stacks');
+    const originalViewport = page.viewportSize()!;
+    await page.setViewportSize({width: 320, height: 480});
+    const surface = dialog.locator('[data-tof-modal-surface]');
+    await expect.poll(() => surface.evaluate(panel => {
+      const title = panel.querySelector('h2')!;
+      const rect = panel.getBoundingClientRect();
+      const header = document.querySelector('[data-site-header]')!.getBoundingClientRect();
+      return rect.top >= header.bottom && rect.bottom <= innerHeight &&
+        panel.scrollWidth <= panel.clientWidth + 1 &&
+        title.offsetHeight <= 2 * parseFloat(getComputedStyle(title).lineHeight) + 1;
+    })).toBe(true);
+    await expect(dialog.getByRole('button', {name: ru ? 'Закрыть карточку противника' : 'Close enemy details'})).toBeInViewport();
+    await page.setViewportSize(originalViewport);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(enlightener).toBeFocused();

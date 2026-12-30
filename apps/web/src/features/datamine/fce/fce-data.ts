@@ -3520,7 +3520,7 @@ export function getDefaultBossSlug(mode: FceMode, customBosses?: FceBossItem[]):
     const latest = lastFceBossByOrder(bosses.filter((b) => (b.season || 1) === maxSeason));
     return latest?.slug || bosses[0]?.slug || 'merbelle';
   }
-  return lastFceBossByOrder(bosses)?.slug || 'chaos-armor';
+  return lastFceBossByOrder(bosses.filter(b => !b.forecast))?.slug || 'chaos-armor';
 }
 
 // URL hashes omit the MMO season prefix: `merbelle` is shared as

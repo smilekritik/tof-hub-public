@@ -5,7 +5,6 @@ export interface SeqCopyTable {
   pageTitle: string;
   eyebrow: string;
   title: string;
-  subtitle: string;
   chartsTitle: string;
   chartEffective: string;
   chartPure: string;
@@ -23,6 +22,7 @@ export interface SeqCopyTable {
   noChart: string;
   axisStage: string;
   mechanicsNote: string;
+  combatTimeLost: string;
   zoomEyebrow: string;
   zoomHint: string;
   zoomAria: string;
@@ -33,7 +33,6 @@ export interface SeqCopyTable {
   stageViewLabel: string;
   stageViewAria: string;
   stageViewAll: string;
-  stageView16Plus: string;
   statAtk: string;
   statDef: string;
   statCritResist: string;
@@ -53,10 +52,9 @@ export const SEQ_COPY: Record<Locale, (Record<'en' | 'ru', SeqCopyTable>)['en']>
     sharedElements: 'Four elements',
     pageTitle: 'ToF | Sequential',
     eyebrow: 'DATAMINE · SEQUENTIAL',
-    title: 'Sequential boss scaling from datamined data',
-    subtitle: 'Difficulty curves across the ladder with per-enemy stats and mechanics notes',
+    title: 'Boss stats by stage',
     chartsTitle: 'Charts',
-    chartEffective: 'Sequential: required cactus damage in 150s (without stage mechanics)',
+    chartEffective: 'Sequential: required cactus damage in 150s',
     chartPure: 'Boss HP in Sequential (pure HP, without resistances)',
     chartPowercreep: 'Approximated powercreep from the previous stage',
     downloadPng: 'Download PNG',
@@ -72,9 +70,10 @@ export const SEQ_COPY: Record<Locale, (Record<'en' | 'ru', SeqCopyTable>)['en']>
     noRows: 'No rows loaded.',
     noChart: 'No valid rows are available for this chart.',
     axisStage: 'Sequential stage',
+    combatTimeLost: '−{seconds} seconds of combat',
     mechanicsNote: 'Includes a mechanics-adjusted HP formula.',
     zoomEyebrow: 'Chart zoom',
-    zoomHint: 'Click a chart to open zoom. In zoom view, use the mouse wheel to scale and drag to pan.',
+    zoomHint: 'Pinch or use the mouse wheel to zoom. Drag to pan.',
     zoomAria: 'Chart zoom',
     close: 'Close',
     chartPalette: 'Chart palette',
@@ -83,7 +82,6 @@ export const SEQ_COPY: Record<Locale, (Record<'en' | 'ru', SeqCopyTable>)['en']>
     stageViewLabel: 'Selection',
     stageViewAria: 'Selection',
     stageViewAll: 'All',
-    stageView16Plus: '16+',
     statAtk: 'ATK',
     statDef: 'DEF',
     statCritResist: 'CRIT RESIST',
@@ -92,7 +90,7 @@ export const SEQ_COPY: Record<Locale, (Record<'en' | 'ru', SeqCopyTable>)['en']>
     damageBonusLabel: 'Sequential SSS',
     supportModuleLabel: 'Sequential SSS',
     levelShort: 'Lv.',
-    totalMultiplierLabel: 'HP multiplier',
+    totalMultiplierLabel: 'Base HP multiplier',
     formulaButton: 'How it is calculated',
     noResistConstant: 'The defence constant is unavailable, so required damage cannot be calculated.',
   },
@@ -101,10 +99,9 @@ export const SEQ_COPY: Record<Locale, (Record<'en' | 'ru', SeqCopyTable>)['en']>
     sharedElements: 'Четыре стихии',
     pageTitle: 'TOF — графики Последовательности',
     eyebrow: 'ДАТАМАЙН · ПОСЛЕДОВАТЕЛЬНОСТЬ',
-    title: 'Рост характеристик боссов по данным Datamine',
-    subtitle: 'Кривые сложности по этапам, характеристики врагов и заметки о механике',
+    title: 'Характеристики боссов по этапам',
     chartsTitle: 'Графики',
-    chartEffective: 'Последовательность: урон по кактусу за 150с (без механик этапов)',
+    chartEffective: 'Последовательность: урон по кактусу за 150 с',
     chartPure: 'HP босса в Последовательности (чистое HP без сопротивлений)',
     chartPowercreep: 'Примерный рост относительно предыдущего этапа',
     downloadPng: 'Скачать PNG',
@@ -120,10 +117,11 @@ export const SEQ_COPY: Record<Locale, (Record<'en' | 'ru', SeqCopyTable>)['en']>
     noRows: 'Данные не загружены.',
     noChart: 'Для этого графика нет корректных данных.',
     axisStage: 'Этап Последовательности',
+    combatTimeLost: '−{seconds} секунд боя',
     mechanicsNote: 'Используется формула HP с учётом механик.',
     zoomEyebrow: 'Масштабирование графика',
     zoomHint:
-      'Нажмите на график, чтобы открыть его крупнее. Используйте колесо мыши для масштаба и перетаскивание для перемещения.',
+      'Меняйте масштаб двумя пальцами или колесом мыши. Перетаскивайте график для перемещения.',
     zoomAria: 'Увеличенный график',
     close: 'Закрыть',
     chartPalette: 'Палитра графиков',
@@ -132,16 +130,15 @@ export const SEQ_COPY: Record<Locale, (Record<'en' | 'ru', SeqCopyTable>)['en']>
     stageViewLabel: 'Выборка',
     stageViewAria: 'Выборка',
     stageViewAll: 'Все',
-    stageView16Plus: '16+',
     statAtk: 'АТК',
     statDef: 'ЗАЩ',
     statCritResist: 'СОПР. КРИТУ',
     mechanicsCol: 'ЗАМЕТКА О МЕХАНИКЕ',
     resistIgnoreLabel: 'Игнор сопротивления',
     damageBonusLabel: 'Последовательность SSS',
-    supportModuleLabel: 'Последовательность SSS',
+    supportModuleLabel: 'Модуль SSS',
     levelShort: 'Ур.',
-    totalMultiplierLabel: 'Множитель HP',
+    totalMultiplierLabel: 'Базовый множитель HP',
     formulaButton: 'Как считается',
     noResistConstant: 'Константа защиты недоступна, необходимый урон не рассчитать.',
   },

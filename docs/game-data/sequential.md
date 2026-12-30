@@ -64,3 +64,7 @@ The chart's CSV export includes `RequiredCactusDamage150s` and the slider values
 - Not modelled: the 3-second invulnerability at the start, shields (−50 %), manual mechanic adjustments and the 1–3 % variance of dummy tests.
 
 The older `effectiveHp` field (`HP × 1.3471`) is still used by the growth chart, table and CSV, but not by the required-damage chart.
+
+## Estimated stages
+
+`tools/patch-exporter/src/encounter-forecast.ts` compares consecutive matching stage codes by raw maxHealth. It needs at least three Global/CN ratios within 0.5% of their median. Future HP is rounded to the nearest integer after applying that median to CN HP. The Global combat-time adjustment on stage 38 applies only to required damage. Forecast defense is an assumption from `seq-mechanics-overrides.json`. Dashed points are estimates.

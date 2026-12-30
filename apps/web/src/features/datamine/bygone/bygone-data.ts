@@ -23,14 +23,17 @@ function currentEnemy(row: Record<string, unknown> | null | undefined): BygonePr
   };
 }
 
-export function mergeBygoneData(data: BygoneDataset | null | undefined): BygoneFloorItem[] {
+export function mergeBygoneData(data: BygoneDataset | null | undefined, showRepeats = false): BygoneFloorItem[] {
   if (!Array.isArray(data?.floors)) return [];
+  const projections = new Map((showRepeats ? [] : data.forecast ?? []).map(point => [point.floor, point]));
   return data.floors.flatMap((row) => {
-    const hp = numberOrNull(row.hp_buff_stacks);
+    const estimate = row.is_duplicate === true ? projections.get(row.floor) : undefined;
+    const hp = numberOrNull(estimate?.hp_buff_stacks ?? row.hp_buff_stacks);
     // The chart requires a measured scaling point. Missing HP is not zero or a point from an older patch.
     if (hp === null) return [];
-    const enemy = currentEnemy(row.primary_enemy);
-    const reference = !enemy ? referenceEnemies.get(row.floor) : undefined;
+    const enemy = estimate ? null : currentEnemy(row.primary_enemy);
+    const reference = !estimate && !enemy ? referenceEnemies.get(row.floor) : undefined;
+    const weakness = estimate?.weakness ?? row.weakness;
     return [{
       floor: row.floor, is_boss_floor: row.is_boss_floor, is_duplicate: row.is_duplicate === true,
       duplicated_from_floor: row.is_duplicate === true ? numberOrNull(row.duplicated_from_floor) : null,
@@ -38,7 +41,12 @@ export function mergeBygoneData(data: BygoneDataset | null | undefined): BygoneF
       displayed_difficulty: numberOrNull(row.displayed_difficulty) ?? hp + 100,
       monster_level: numberOrNull(row.monster_level), round_gs: numberOrNull(row.round_gs),
       final_hp: numberOrNull(row.final_hp), final_atk: numberOrNull(row.final_atk),
-      weakness: (Array.isArray(row.weakness) ? row.weakness : []).map(w => ({
+      ...(estimate && {
+        forecast: true, is_duplicate: false, duplicated_from_floor: null, is_boss_floor: false,
+        displayed_difficulty: hp + 100, atk_buff_stacks: null, monster_level: null, round_gs: null,
+        final_hp: null, final_atk: null,
+      }),
+      weakness: (Array.isArray(weakness) ? weakness : []).map(w => ({
         element: text(w.element), element_name_en: text(w.element_name_en) || text(w.element),
         element_name_ru: text(w.element_name_ru) || text(w.element_name_en) || text(w.element),
         name_en: text(w.name_en), name_ru: text(w.name_ru) || text(w.name_en), icon: text(w.icon) || null,

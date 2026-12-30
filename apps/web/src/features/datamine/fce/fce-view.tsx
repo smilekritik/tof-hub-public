@@ -1,6 +1,6 @@
 'use client';
 
-import { localized, translateUiText} from '@tof-hub/i18n';
+import { getLanguageMenuLocale, localized, translateUiText} from '@tof-hub/i18n';
 import { fillText, localeText } from '@/lib/i18n/text';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { useI18n } from '@/lib/i18n';
@@ -46,7 +46,7 @@ export function FceView({ initialData, initialCards, initialMode, initialBoss, s
   const { visible: statsVisible, toggle: toggleStats } = useBossStatsVisible();
   const headerInset = useSiteHeaderInset(true);
   const { locale: activeLocale } = useI18n();
-  const currentLocale = activeLocale;
+  const currentLocale = getLanguageMenuLocale(activeLocale);
   const copy = localized(FCE_COPY, currentLocale);
   const isRu = currentLocale === 'ru';
 
@@ -466,11 +466,14 @@ export function FceView({ initialData, initialCards, initialMode, initialBoss, s
             <EncounterChoices label={translateUiText('Boss Selector', activeLocale)} selectedKey={selectedSlug} layout="columns" className={styles.bossChoices}>
                   {bosses.map((boss) => {
                     const isActive = boss.slug === selectedSlug;
-                    const bName = bossDisplayName(boss, currentLocale);
+                    const bName = boss.forecast
+                      ? bossDisplayName(boss, currentLocale) + ' · ' + translateUiText('Forecast', activeLocale)
+                      : bossDisplayName(boss, currentLocale);
                     const avatarSrc = resolveAsset(boss.cardThumbnail || boss.preview || boss.art);
 
                     return (
                       <EncounterChoice
+                        className={boss.forecast ? styles.forecastChoice : undefined}
                         key={boss.slug}
                         label={bName}
                         image={avatarSrc || null}

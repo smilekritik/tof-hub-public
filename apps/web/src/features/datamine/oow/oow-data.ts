@@ -1,4 +1,4 @@
-import type { OowCurrentSummaryDataset } from '@tof-hub/contracts';
+import type { OowCurrentSummaryDataset, OowForecast } from '@tof-hub/contracts';
 import { normalizeLocale } from '@tof-hub/i18n';
 import type { OowBuff, OowFloor, OowMode, OowSeasonSummary } from './oow-types';
 
@@ -59,6 +59,49 @@ export function getSeasonsList(
   }
 
   return [...bySeason.values()].sort((a, b) => a.season - b.season);
+}
+
+export function forecastRows(data: OowForecast, dictionary: Map<string, OowBuff>): OowFloor[] {
+  const resolve = (id: string, relatedId?: string): OowBuff => {
+    const local = dictionary.get(id);
+    const related = relatedId && local?.descEn === local?.nameEn ? dictionary.get(relatedId) : null;
+    if (related?.nameEn) {
+      // The associated reward identifies the family, not the enemy's mechanics.
+      return {id, nameEn: related.nameEn + ' (?)', nameRu: (related.nameRu || related.nameEn) + ' (?)',
+        icon: related.icon, descEn: id, descRu: id};
+    }
+    const nameEn = local?.nameEn || id;
+    const nameRu = local?.nameRu || nameEn;
+    return {
+      id, nameEn, nameRu, icon: local?.icon, slot: data.effectSlots[id],
+      descEn: local?.descEn === nameEn ? '' : local?.descEn || '',
+      descRu: local?.descRu === nameRu ? '' : local?.descRu || '',
+    };
+  };
+  return data.floors.map(floor => ({
+    ...floor,
+    stageMutators: floor.stageMutators.map(id => resolve(id)),
+    dropBuffs: floor.dropBuffs.map(id => resolve(id)),
+    enemies: floor.enemies.map(enemy => ({
+      ...enemy,
+      inherentBuffs: enemy.inherentBuffs.map(id => {
+        const related = data.relatedEffects[id];
+        return resolve(id, floor.stageMutators.includes(related) ? related : undefined);
+      }),
+    })),
+  }));
+}
+
+export function forecastSummary(data: OowForecast): OowSeasonSummary {
+  const last = data.floors[data.floors.length - 1];
+  const boss = last.enemies.find(enemy => enemy.hp === last.maxHp);
+  return {
+    season: data.season, startDate: data.startDate, endDate: data.endDate,
+    floorCount: data.floors.length, maxFloor: last.floor, finalBossHp: last.maxHp, finalBossEffectiveHp: last.maxMobEffectiveHp,
+    bossImageThumb: boss?.imageThumb ?? undefined, bossImage: boss?.image ?? undefined,
+    totalSeasonHp: data.floors.reduce((sum, floor) => sum + floor.totalHp, 0),
+    totalSeasonEffectiveHp: data.floors.reduce((sum, floor) => sum + floor.effectiveHp, 0),
+  };
 }
 
 /** Builds the mutator lookup from the materialized OoW summary. */

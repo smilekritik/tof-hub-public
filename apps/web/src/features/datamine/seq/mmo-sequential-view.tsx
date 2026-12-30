@@ -1,5 +1,6 @@
 'use client';
 
+import {compactHp} from '../components/hp-format';
 import { useCallback, useRef, useEffect, useState } from 'react';
 import { CatalogSearch, Collapsible, EmptyState, GameRichText, Tooltip } from '@tof-hub/ui';
 import { gameAsset } from '@tof-hub/game-assets';
@@ -46,7 +47,7 @@ function PodEnemies({pod, media, icons}: {pod: Pod; media?: HandbookBiochemicalM
           kindLabel={kind === 'boss' ? t('Boss', 'Босс') : kind === 'elite' ? t('Elite', 'Элитный') : t('Regular', 'Обычный')}
           onInspect={() => setInspectionSlot(enemy.sourceSlot)} hint={t('Open enemy details', 'Открыть карточку противника')}
           badges={enemy.level != null && <span className={oow.mobLevelTag}>{t('Lv.', 'Ур.')} {num(enemy.level)}</span>}
-          aside={<EnemyHealthSummary label={t('Base HP', 'Базовые ОЗ')} icon={icons?.hp} value={knownEnemyValue(stats?.maxHealth) ? compact.format(stats.maxHealth) : '—'} />}>
+          aside={<EnemyHealthSummary label={t('Base HP', 'Базовые ОЗ')} icon={icons?.hp} value={knownEnemyValue(stats?.maxHealth) ? compactHp(stats.maxHealth, compact) : '—'} />}>
           <EnemyStatBadges items={badges} icons={icons} />
         </EnemyLineupCard></div>;
       })}

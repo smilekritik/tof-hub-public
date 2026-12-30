@@ -78,11 +78,6 @@
   font-size: 0.78125rem;
   font-variant-numeric: tabular-nums;
 }
-.table thead {
-  position: relative;
-  z-index: 3;
-  transform: translateY(var(--table-header-offset, 0px));
-}
 .table thead th {
   background: linear-gradient(var(--tool-table-header), var(--tool-table-header)), var(--tool-table-surface);
 }

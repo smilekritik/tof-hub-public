@@ -1,13 +1,16 @@
 'use client';
 
+import chartStyles from '../components/chart-hover-card.module.css';
+import { highHp } from '../components/hp-format';
+import { chartPalette } from '../components/chart-palette';
 import { localized, translateUiText, normalizeLocale} from '@tof-hub/i18n';
 import { fillText, localeText } from '@/lib/i18n/text';
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { intlLocale } from '@/lib/i18n/format';
 import { gameAsset } from '@tof-hub/game-assets';
 import { getElementLabel } from '@tof-hub/game-domain';
-import { CatalogSearch, Collapsible, Lightbox, setStoredServerMode, SortListbox } from '@tof-hub/ui';
+import { SegmentedGroup, CatalogSearch, Collapsible, Lightbox, setStoredServerMode, SortListbox } from '@tof-hub/ui';
 import { PillSwitcher } from '@/components/pill-switcher/pill-switcher';
 import { useSiteHeaderInset } from '@/components/site-shell/use-site-header-inset';
 import type {
@@ -22,11 +25,12 @@ import type {
   OowChartTheme,
   OowEnemy,
   OowFloor,
+  OowChartFloor,
   OowSeasonSummary,
 } from './oow-types';
 import { OOW_COPY } from './oow-copy';
 import {
-  getSeasonsList,
+  forecastRows, forecastSummary, getSeasonsList,
   getBuffsDictionary,
   fetchSeasonFloors,
 } from './oow-data';
@@ -36,6 +40,8 @@ import {
   buildMainEnemiesList,
   getOowMobLinkId,
   formatHpValue,
+  formatOowHp,
+  finalBossGrowth,
   formatPercentDelta,
   formatResistancePercent,
   getSeasonColor,
@@ -99,7 +105,7 @@ function formatSeasonDayRange(startDate: string | undefined, startDay: number, e
 
 import { enemyKindClass, getEnemyStatBadges, buildWaveGroups, buildFloorBuffCards } from './oow-floor-presentation';
 
-export function OowView({ initialSummary, initialEffectCatalog, initialBossCards, initialMode, initialTab, initialSeason, initialFloor, initialMob, initialFloors, initialLocale, initialLangQuery }: OowViewProps) {
+export function OowView({ initialChartFloors, forecast, initialForecast, initialSummary, initialEffectCatalog, initialBossCards, initialMode, initialTab, initialSeason, initialFloor, initialMob, initialFloors, initialLocale, initialLangQuery }: OowViewProps) {
   const { locale: activeLocale } = useI18n();
   const currentLocale = activeLocale;
   const copy = localized(OOW_COPY, currentLocale);
@@ -121,6 +127,11 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   const [tab, setTab] = useState<OowTab>(initialTab ?? 'table');
   const [seasonNum, setSeasonNum] = useState<number>(initialSeason ?? 0);
   const [railCollapsed, setRailCollapsed] = useState<boolean>(false);
+  const [previewForecast, setPreviewForecast] = useState(Boolean(initialForecast));
+  const future = mode === 'standard' && tab !== 'difficulty' ? forecast : null;
+  const prediction = previewForecast ? future : null;
+  const railSeason = prediction?.season ?? seasonNum;
+  const forecastLabel = localeText(currentLocale)('Forecast', 'Прогноз');
 
   // Table Filters & Units
   const [filter, setFilter] = useState<OowFilter>(initialFloor != null && initialFloor < (initialMode === 'mmo' ? 25 : 17) ? 'all' : 'ramp');
@@ -130,7 +141,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
   // Compare Drawer
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
-  const [compareSeasonNum, setCompareSeasonNum] = useState<number>(0);
+  const [compareSeasonNum, setCompareSeasonNum] = useState<number>(initialForecast && forecast ? forecast.baseSeason : 0);
 
   // Modals & Popups
   const [modalId, setModalId] = useState<string | null>(initialMob ?? null);
@@ -142,12 +153,13 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   const [chartMetric, setChartMetric] = useState<OowChartMetric>('boss');
   const [chartRange, setChartRange] = useState<OowChartRange>('ramp');
   const [chartTheme, setChartTheme] = useState<OowChartTheme>('light');
-  const [activeChartSeasons, setActiveChartSeasons] = useState<number[]>([]);
+  const [activeChartSeasons, setActiveChartSeasons] = useState<number[]>(() => initialChartFloors ? [...Object.keys(initialChartFloors).map(Number), ...(future ? [future.season] : [])] : []);
   const [promotedSub, setPromotedSub] = useState<'history' | 'jump' | null>(null);
-  const [jumpMode, setJumpMode] = useState<'season' | 'floor'>('season');
-  const [chartHoverFloor, setChartHoverFloor] = useState<number | null>(null);
+  const palette = chartPalette(chartTheme === 'dark');
+  const [hover, setHover] = useState<{floor: number; season?: number} | null>(null);
+  const chartHoverFloor = hover?.floor;
   const [histHoverSeason, setHistHoverSeason] = useState<number | null>(null);
-  const [jumpHoverFloor, setJumpHoverFloor] = useState<number | null>(null);
+  const [jumpHoverSeason, setJumpHoverSeason] = useState<number | null>(null);
   const mainSvgRef = useRef<SVGSVGElement>(null);
   const historySvgRef = useRef<SVGSVGElement>(null);
   const jumpSvgRef = useRef<SVGSVGElement>(null);
@@ -165,13 +177,16 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   const pendingFloorLink = useRef<{key: string; href: string} | null>(null);
   const [loadedSeason, setLoadedSeason] = useState<{key: string; floors: OowFloor[]} | null>(null);
   const seedMatches = seasonKey === seedKey;
-  const fullSeasonReady = loadedSeason?.key === seasonKey;
-  const floors = fullSeasonReady ? loadedSeason.floors : seedMatches ? initialFloors ?? [] : [];
+  const buffDictionary = useMemo(() => getBuffsDictionary(initialSummary?.buffs), [initialSummary?.buffs]);
+  const projectedFloors = useMemo(() => prediction && forecastRows(prediction, buffDictionary), [prediction, buffDictionary]);
+  const fullSeasonReady = Boolean(projectedFloors) || loadedSeason?.key === seasonKey;
+  const floors = projectedFloors ?? (loadedSeason?.key === seasonKey ? loadedSeason.floors : seedMatches ? initialFloors ?? [] : []);
   const detailedFloors = fullSeasonReady ? floors : seedMatches ? floors.filter(floor => floor.floor === initialFloor) : [];
   const modalMatch = findOowEnemy(detailedFloors, expandedFloor, modalId);
   const modalEnemy = modalMatch?.enemy ?? null;
   const modalHeaderInset = useSiteHeaderInset(Boolean(modalEnemy));
-  const [chartFloors, setChartFloors] = useState<Record<string, OowFloor[]>>({});
+  const [chartFloors, setChartFloors] = useState<NonNullable<OowViewProps['initialChartFloors']>>({});
+  const seededCharts = mode === initialMode ? initialChartFloors : undefined;
 
   const linkSearch = initialLangQuery ? new URLSearchParams({lang: initialLangQuery}).toString() : '';
   const syncUrl = useCallback(
@@ -188,24 +203,28 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   const updateEnemyModal = (enemy: OowEnemy, floor: number) => {
     setModalId(oowMobKey(enemy));
     setExpandedFloor(floor);
-    syncUrl(mode, seasonNum, tab, floor, oowMobKey(enemy));
+    syncUrl(mode, railSeason, tab, floor, oowMobKey(enemy));
   };
   const closeEnemyModal = useCallback(() => {
     setModalId(null);
-    syncUrl(mode, seasonNum, tab, expandedFloor, null, true);
-  }, [mode, seasonNum, tab, expandedFloor, syncUrl]);
+    syncUrl(mode, railSeason, tab, expandedFloor, null, true);
+  }, [mode, railSeason, tab, expandedFloor, syncUrl]);
 
   // Seasons list
   const seasons: OowSeasonSummary[] = useMemo(
     () => getSeasonsList(initialSummary, mode),
     [initialSummary, mode]
   );
+  const projectedSeason = useMemo(() => future && forecastSummary(future), [future]);
+  const railItems = useMemo(() => projectedSeason ? [...seasons, projectedSeason] : seasons, [seasons, projectedSeason]);
   const displaySeasonNumber = useCallback((season: number) => {
     if (mode !== 'mmo') return season;
     const index = seasons.findIndex((item) => item.season === season);
     return index >= 0 ? index + 1 : season;
   }, [mode, seasons]);
   const seasonLabel = useCallback((season: number) => `S${displaySeasonNumber(season)}`, [displaySeasonNumber]);
+
+  const chartLabel = (n: number) => n === future?.season ? seasonLabel(n) + ' · ' + forecastLabel : seasonLabel(n);
 
   // Live season: the one whose date range contains today. Drives the green
   // pulse in the rail and the default selection on fresh opens.
@@ -220,44 +239,6 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
     }),
     [mode, initialBossCards]
   );
-
-  // Keep the selected season visible inside the rail without moving the page.
-  // This is especially important for deep links such as ?s=22: the current
-  // season must remain visible at the end of the list as it is in legacy.
-  const scrollRailToSeason = useCallback((targetSeason: number | null, comfortable = true) => {
-    const list = seasonRailRef.current;
-    if (!list || targetSeason == null) return;
-
-    const target = list.querySelector<HTMLElement>(`[data-season-pill="${targetSeason}"]`);
-    if (!target) return;
-
-    const listRect = list.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-    const inset = 6;
-    const isHorizontal = list.scrollWidth > list.clientWidth;
-
-    if (isHorizontal) {
-      const targetLeft = targetRect.left - listRect.left + list.scrollLeft;
-      const centered = targetLeft - (list.clientWidth - target.offsetWidth) / 2;
-      const maxScrollLeft = Math.max(0, list.scrollWidth - list.clientWidth);
-      list.scrollLeft = Math.max(0, Math.min(centered, maxScrollLeft));
-      return;
-    }
-
-    const targetTop = targetRect.top - listRect.top + list.scrollTop;
-    const targetBottom = targetTop + target.offsetHeight;
-    const maxScrollTop = Math.max(0, list.scrollHeight - list.clientHeight);
-
-    if (comfortable) {
-      const centered = targetTop - (list.clientHeight - target.offsetHeight) / 2;
-      list.scrollTop = Math.max(0, Math.min(centered, maxScrollTop));
-    } else {
-      const visibleTop = list.scrollTop + inset;
-      const visibleBottom = list.scrollTop + list.clientHeight - inset;
-      if (targetTop < visibleTop) list.scrollTop = Math.max(0, targetTop - inset);
-      else if (targetBottom > visibleBottom) list.scrollTop = Math.min(maxScrollTop, targetBottom - list.clientHeight + inset);
-    }
-  }, []);
 
   useEffect(() => {
     if (seasons.length === 0) {
@@ -275,16 +256,29 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
       setCompareSeasonNum(seasons[Math.max(0, seasons.length - 2)].season);
     }
     setActiveChartSeasons((active) => {
-      const valid = active.filter((season) => seasons.some((item) => item.season === season));
-      return valid.length > 0 ? valid : seasons.slice(-4).map((season) => season.season);
+      const valid = active.filter((season) => railItems.some((item) => item.season === season));
+      return valid.length > 0 ? valid : railItems.slice(-4).map((season) => season.season);
     });
-  }, [seasons, seasonNum, compareSeasonNum, initialSummary, mode]);
+  }, [railItems, seasons, seasonNum, compareSeasonNum, initialSummary, mode]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || seasons.length === 0 || !seasonNum) return;
-    const frame = window.requestAnimationFrame(() => scrollRailToSeason(seasonNum, true));
-    return () => window.cancelAnimationFrame(frame);
-  }, [railCollapsed, seasonNum, seasons, scrollRailToSeason]);
+  useLayoutEffect(() => {
+    const rail = seasonRailRef.current;
+    const selected = rail?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!rail || !selected) return;
+
+    // Follow the CSS layout, even when a long title also overflows the other axis.
+    const center = () => {
+      const row = getComputedStyle(rail).flexDirection === 'row';
+      const box = rail.getBoundingClientRect();
+      const item = selected.getBoundingClientRect();
+      if (row) rail.scrollLeft += item.left - box.left + (item.width - rail.clientWidth) / 2;
+      else rail.scrollTop += item.top - box.top + (item.height - rail.clientHeight) / 2;
+    };
+    center();
+    const observer = new ResizeObserver(center);
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [railCollapsed, railSeason, railItems]);
 
   // The SSR seed already parsed the query. Only the legacy fragment needs
   // a mount-time read; browser Back/Forward restore all URL selections.
@@ -295,9 +289,15 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
       const query = readOowSelection(new URLSearchParams(window.location.search));
       const nextMode = query.mode ?? 'standard';
       const nextSeason = selectOowSeason(initialSummary, nextMode, query.s);
-      const valid = query.s == null || query.s === nextSeason;
+      const preview = Boolean(forecast && nextMode === 'standard' && query.tab !== 'difficulty' && query.s === forecast.season);
+      const valid = preview || query.s == null || query.s === nextSeason;
       const nextFloor = valid ? query.floor ?? null : null;
       setMode(nextMode);
+      setPreviewForecast(preview);
+      if (query.tab === 'charts') {
+        const selected = preview && forecast ? forecast.season : nextSeason;
+        setActiveChartSeasons(active => active.includes(selected) ? active : [...active, selected]);
+      }
       setSeasonNum(nextSeason);
       setTab(query.tab ?? 'table');
       setExpandedFloor(nextFloor);
@@ -313,7 +313,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
       window.removeEventListener('popstate', applyLocation);
       window.removeEventListener('hashchange', applyLocation);
     };
-  }, [initialSummary]);
+  }, [initialSummary, forecast]);
 
   useEffect(() => {
     if (!modalMatch || expandedFloor != null) return;
@@ -342,6 +342,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   // When mode changes, switch seasons
   const handleModeChange = useCallback(
     (nextMode: OowMode) => {
+      setPreviewForecast(false);
       setMode(nextMode);
       const nextList = getSeasonsList(initialSummary, nextMode);
       const defaultS = selectOowSeason(initialSummary, nextMode, null);
@@ -359,7 +360,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   // newer season, mode or locale's visible rows.
   useEffect(() => {
     let cancelled = false;
-    if (seasonNum) void fetchSeasonFloors(mode, seasonNum, currentLocale).then(data => {
+    if (seasonNum && !prediction && tab !== 'charts') void fetchSeasonFloors(mode, seasonNum, currentLocale).then(data => {
       if (cancelled) return;
       const pending = pendingFloorLink.current;
       if (pending?.key === seasonKey) pendingFloorLink.current = null;
@@ -376,7 +377,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
       }
     });
     return () => { cancelled = true; };
-  }, [currentLocale, mode, seasonNum, seasonKey]);
+  }, [currentLocale, mode, seasonNum, seasonKey, prediction, tab]);
 
   // Charts use the same real floor payload as the table. Load only the
   // selected seasons instead of inventing curves or scanning every season.
@@ -384,7 +385,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
     let cancelled = false;
     async function loadChartFloors() {
       const seasonIds = activeChartSeasons.filter((season) =>
-        seasons.some((item) => item.season === season),
+        !seededCharts?.[season] && seasons.some((item) => item.season === season),
       );
       const entries = await Promise.all(
         seasonIds.map(async (season) => [
@@ -400,7 +401,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
     return () => {
       cancelled = true;
     };
-  }, [activeChartSeasons, currentLocale, mode, seasons, tab]);
+  }, [activeChartSeasons, currentLocale, mode, seasons, tab, seededCharts]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -414,8 +415,9 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
   // Current season summary
   const currentSeason = useMemo(() => {
+    if (prediction && projectedSeason) return projectedSeason;
     return seasons.find((s) => s.season === seasonNum) || seasons[seasons.length - 1];
-  }, [seasons, seasonNum]);
+  }, [seasons, seasonNum, prediction, projectedSeason]);
 
   // Legacy OoW uses the late-season ramp as the default table view. The
   // challenge window starts at floor 26 for Original OoW and at 33 for MMO.
@@ -484,12 +486,12 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
     return [
       {
         label: copy.chartTotalSeasonEhp,
-        value: `${formatHpValue(curTot, 'G').value} ${formatHpValue(curTot, 'G').unitLabel}`,
+        value: formatOowHp(curTot, ' '),
         delta: formatPercentDelta(totDeltaPct),
       },
       {
         label: copy.chartFinalBossEhp,
-        value: `${formatHpValue(curBoss, 'G').value} ${formatHpValue(curBoss, 'G').unitLabel}`,
+        value: formatOowHp(curBoss, ' '),
         delta: formatPercentDelta(bossDeltaPct),
       },
     ];
@@ -502,13 +504,15 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   const zoomImagePng = modalEnemy ? getEnemyPresentation(modalEnemy, fceIndex).detailImagePng : null;
 
   const chartModel = useMemo(() => {
-    const selected = activeChartSeasons
-      .map((season) => ({
-        summary: seasons.find((item) => item.season === season),
-        floors: chartFloors[String(season)] || [],
-      }))
-      .filter((item): item is { summary: OowSeasonSummary; floors: OowFloor[] } => Boolean(item.summary))
-      .sort((a, b) => a.summary.season - b.summary.season);
+    const selected = railItems.filter(s => activeChartSeasons.includes(s.season)).map(summary => ({
+      summary,
+      floors: summary.season === future?.season ? future.floors :
+        seededCharts?.[summary.season] ?? chartFloors[summary.season] ?? [],
+    }));
+    const hp = (floor: OowChartFloor) =>
+      chartMetric === 'boss'
+        ? chartMode === 'ehp' ? floor.maxMobEffectiveHp : floor.maxHp
+        : chartMode === 'ehp' ? floor.effectiveHp : floor.totalHp;
     const maxFloor = Math.max(
       ...selected.flatMap((item) => item.floors.map((floor) => floor.floor)),
       mode === 'mmo' ? 36 : 28,
@@ -520,13 +524,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
         : 1;
     const values = selected.flatMap((item) => item.floors
       .filter((floor) => floor.floor >= minFloor && floor.floor <= maxFloor)
-      .map((floor) => {
-        const raw = chartMetric === 'boss' ? floor.maxHp : floor.totalHp;
-        const multiplier = floor.resistanceInfo?.effectiveMultiplier
-          ?? item.summary?.resistanceInfo?.effectiveMultiplier
-          ?? 1;
-        return chartMode === 'ehp' ? raw * multiplier : raw;
-      }));
+      .map(hp));
     const ymax = (Math.max(...values, 1) * 1.08) || 1;
     const W = 920, H = 300, L = 64, R = 24, T = 16, B = 30, pw = W - L - R, ph = H - T - B;
     const x = (f: number) => L + (maxFloor === minFloor ? 0 : ((f - minFloor) / (maxFloor - minFloor))) * pw;
@@ -535,11 +533,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
     const series = selected.map((item) => {
       const fls = item.floors.filter((floor) => floor.floor >= minFloor && floor.floor <= maxFloor);
       const points = fls.map((floor) => {
-        const raw = chartMetric === 'boss' ? floor.maxHp : floor.totalHp;
-        const multiplier = floor.resistanceInfo?.effectiveMultiplier
-          ?? item.summary.resistanceInfo?.effectiveMultiplier
-          ?? 1;
-        const value = chartMode === 'ehp' ? raw * multiplier : raw;
+        const value = hp(floor);
         const cx = Number(x(floor.floor).toFixed(1));
         const cy = Number(y(value).toFixed(1));
         return {
@@ -568,19 +562,25 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
         labelByPoint.set(key, { ...p, color: s.color, season: s.season });
       });
     });
-    const labels = Array.from(labelByPoint.values()).map((p, index) => ({
-      ...p,
-      labelY: Math.max(14, p.y - (index % 2 ? 18 : 9)),
-    }));
+    // Leave closely spaced values in the hover table if no label fits.
+    const labels: Array<{x: number; labelY: number; color: string; value: number}> = [];
+    for (const point of Array.from(labelByPoint.values()).sort((a, b) => a.y - b.y)) {
+      const labelY = [point.y - 9, point.y + 15].find(y =>
+        y >= 12 && y <= H - B && !labels.some(label =>
+          Math.abs(label.x - point.x) < 42 && Math.abs(label.labelY - y) < 12
+        )
+      );
+      if (labelY !== undefined) labels.push({...point, labelY});
+    }
 
     const yticks: Array<{ y: number; label: string }> = [];
     for (let i = 0; i <= 4; i++) {
       const v = (ymax * i) / 4;
       const yy = Number(y(v).toFixed(1));
-      const vG = v / 1e9;
+      const tick = highHp(v, v >= 1e11 ? 0 : 1);
       yticks.push({
         y: yy,
-        label: `${vG >= 100 ? Math.round(vG) : vG.toFixed(1)}G`,
+        label: tick.value + tick.unitLabel,
       });
     }
 
@@ -608,7 +608,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
       yticks,
       xticks,
     };
-  }, [activeChartSeasons, chartFloors, chartMetric, chartMode, chartRange, mode, seasons]);
+  }, [activeChartSeasons, chartFloors, chartMetric, chartMode, chartRange, mode, railItems, future, seededCharts]);
 
   const difficultySteps = useMemo(() => {
     const floor = floors.find((item) => item.floor === (diffFloorSearch || finalFloor)) || floors[floors.length - 1];
@@ -722,42 +722,69 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
       rawPath: raw.map((p, index) => `${index ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' '),
       ehpPath: ehp.map((p, index) => `${index ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' '),
       ehpArea,
+      yticks: Array.from({length: Math.max(0, Math.floor(maxLog) - Math.ceil(minLog) + 1)}, (_, n) => {
+        const hp = 10 ** (Math.ceil(minLog) + n);
+        const val = hp >= 1e12 ? hp / 1e12 + 'T' : hp >= 1e7 ? hp / 1e9 + 'G' : hp / 1e6 + 'M';
+        return {val, y: point(hp, 0).y};
+      }),
       xticks,
     };
   }, [seasons]);
 
-  const jumpModel = useMemo(() => chartModel.series.map((series) => {
-    const points = series.points.map((point, index) => {
-      const previous = jumpMode === 'floor'
-        ? series.points[index - 1]
-        : chartModel.series.find((item) => item.season === series.season - 1)?.points.find((p) => p.floor === point.floor);
-      const growth = previous && previous.value > 0 ? ((point.value - previous.value) / previous.value) * 100 : 0;
-      return { ...point, growth };
+  const jumpModel = useMemo(() => {
+    const changes = finalBossGrowth(railItems, chartMode);
+    const values = changes.map(point => point.growth);
+    const low = Math.min(0, ...values);
+    const high = Math.max(0, ...values);
+    const step = Math.max(1, Math.ceil((high - low) / 50) * 10);
+    const bottom = low === high ? -1 : Math.floor(low / step);
+    const top = low === high ? 1 : Math.ceil(high / step);
+    const y = (value: number) => 238 - (value / step - bottom) / (top - bottom) * 208;
+    const ticks = Array.from({length: top - bottom + 1}, (_, i) => (bottom + i) * step);
+    // Put labels outside peaks and troughs, then stagger neighbours on flat runs.
+    let lastLabelY = -Infinity;
+    const points = changes.map((point, index) => {
+      const cy = y(point.growth);
+      const left = values[index - 1] ?? point.growth;
+      const right = values[index + 1] ?? point.growth;
+      const below = point.growth < (left + right) / 2;
+      const preferred = cy + (below ? 21 : -13);
+      const alternate = cy + (below ? -13 : 21);
+      const labelY = changes.length > 15 && Math.abs(lastLabelY - preferred) < 14 ? alternate : preferred;
+      lastLabelY = labelY;
+      return {
+        ...point, labelY,
+        x: changes.length === 1 ? 460 : 82 + index * 796 / (changes.length - 1),
+        y: cy,
+        projected: point.current.season === future?.season,
+        label: (point.growth > 0 ? '+' : '') + point.growth.toFixed(2) + '%',
+      };
     });
-    return { ...series, points };
-  }), [chartModel.series, jumpMode]);
+    return {points, ticks, y};
+  }, [railItems, chartMode, future]);
+  const jumpHover = jumpModel.points.find(p => p.current.season === jumpHoverSeason);
 
   const modalPrimaryStats = useMemo<EnemyPrimaryStat[]>(() => {
-    if (!modalEnemy) return [];
+    if (!modalEnemy || prediction) return [];
     const stats = modalEnemy.stats || {};
     const number = (value: unknown, fallback = 0) => {
       const parsed = Number(value);
       return Number.isFinite(parsed) ? parsed : fallback;
     };
-    const maxHealth = number(stats.MaxHealth, modalEnemy.hp);
+    const maxHealth = number(stats.MaxHealth, modalEnemy.hp / 100);
     const atk = number(stats.CommonAtkBase, modalEnemy.atk);
     const armor = number(stats.ArmorBase ?? stats.Armor);
     const critDef = number(stats.FinalCritDef ?? stats.CritDef);
     return [
-      { icon: initialSummary?.statIcons?.hp, label: copy.statMaxHealth, value: `${(maxHealth / 1e7).toFixed(2)} G`, sub: maxHealth.toLocaleString(numLocale), tone: 'hp' },
+      { icon: initialSummary?.statIcons?.hp, label: copy.statMaxHealth, value: formatOowHp(maxHealth * 100, ' '), sub: maxHealth.toLocaleString(numLocale), tone: 'hp' },
       { icon: initialSummary?.statIcons?.atk, label: copy.statBaseAtk, value: atk.toLocaleString(numLocale), sub: '', tone: 'atk' },
       { icon: initialSummary?.statIcons?.armor, label: copy.statShield, value: armor.toLocaleString(numLocale), sub: copy.statShieldSub, tone: 'armor' },
       { icon: initialSummary?.statIcons?.crit, label: copy.statCritRes, value: `${Math.round(critDef * 100)}%`, sub: copy.statCritResSub, tone: 'crit' },
     ];
-  }, [currentLocale, modalEnemy, initialSummary?.statIcons]);
+  }, [currentLocale, modalEnemy, prediction, initialSummary?.statIcons]);
 
   const modalElements = useMemo(() => {
-    if (!modalEnemy) return [];
+    if (!modalEnemy || modalEnemy.def == null) return [];
     const stats = modalEnemy.stats || {};
     const resistance = formatResistancePercent(modalEnemy.resistanceInfo?.resistPercent);
     const number = (value: unknown, fallback: number) => {
@@ -814,12 +841,12 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
   const mainChartTitle = isRu
     ? `${chartMetric === 'boss' ? 'HP босса по этажам' : 'Суммарное HP по этажам'} — ${chartRange === 'overtime' ? 'испытание' : chartRange === 'ramp' ? 'разгон' : 'все этажи'} OOW`
     : `${translateUiText(chartMetric === 'boss' ? 'Boss HP across floors' : 'Total floor HP across floors', currentLocale)} — ${translateUiText(`OOW ${chartRange === 'overtime' ? 'Challenge' : chartRange === 'ramp' ? 'Ramp' : 'All'}`, currentLocale)}`;
-  const jumpChartTitle = jumpMode === 'season' ? copy.jumpTitleSeason : copy.jumpTitleFloor;
+  const jumpChartTitle = copy.jumpTitle + ' · ' + (chartMode === 'ehp' ? copy.effectiveHpLabel : copy.rawHpLabel);
 
   return (
     <div className={styles.container}>
       {/* Floating Boss Artwork (in right margin on large screens) */}
-      {floatingBossImg && (
+      {floatingBossImg && !prediction && (
         tab !== 'difficulty' &&
         <div className={styles.floatingBossArt} aria-hidden="true">
           <img src={floatingBossImg} alt="" />
@@ -851,9 +878,11 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
         <DatamineTabs
           activeTab={tab}
           onChange={(nextTab) => {
+            if (nextTab === 'difficulty') setPreviewForecast(false);
+            if (nextTab === 'charts') setActiveChartSeasons(active => active.includes(railSeason) ? active : [...active, railSeason]);
             setTab(nextTab as OowTab);
             setModalId(null);
-            syncUrl(mode, seasonNum, nextTab as OowTab, nextTab === 'table' ? expandedFloor : null);
+            syncUrl(mode, nextTab === 'difficulty' ? seasonNum : railSeason, nextTab as OowTab, nextTab === 'table' ? expandedFloor : null);
           }}
           tabs={[
             { id: 'table', label: copy.tableTabLabel },
@@ -879,17 +908,18 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                 </button>
                 <span
                   style={{
-                    font: '700 10px/1 var(--font-sans, system-ui)',
+                    font: '700 0.625rem/1 var(--font-sans, system-ui)',
                     color: '#8fe6d4',
                   }}
                 >
-                  {seasonCountLabel(seasons.length)}
+                  {seasonCountLabel(railItems.length)}
                 </span>
               </div>
 
               <div ref={seasonRailRef} className={styles.seasonRailScroll}>
-                {seasons.map((s) => {
-                  const isSelected = s.season === seasonNum;
+                {railItems.map((s) => {
+                  const isForecast = s.season === future?.season;
+                  const isSelected = s.season === railSeason;
                   const sColor = getSeasonColor(s.season);
                   const bossImgSrc = resolveAsset(s.bossImageThumb || s.bossImage);
                   const sEhp = formatHpValue(s.finalBossEffectiveHp || s.totalSeasonEffectiveHp, 'G');
@@ -899,12 +929,15 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                       key={s.season}
                       href={oowLink(mode, s.season, tab, null, null, linkSearch)}
                       data-season-pill={s.season}
-                      className={`${styles.seasonPill} ${isSelected ? styles.seasonPillActive : ''}`}
+                      className={`${styles.seasonPill} ${isSelected ? styles.seasonPillActive : ''} ${isForecast ? styles.forecastPill : ''}`}
                       aria-current={isSelected}
                       onClick={event => {
                         if (!oowPrimaryClick(event)) return;
                         event.preventDefault();
-                        setSeasonNum(s.season);
+                        setPreviewForecast(isForecast);
+                        if (tab === 'charts') setActiveChartSeasons(active => active.includes(s.season) ? active : [...active, s.season]);
+                        if (isForecast && future) setCompareSeasonNum(future.baseSeason);
+                        else setSeasonNum(s.season);
                         setExpandedFloor(null);
                         setModalId(null);
                         syncUrl(mode, s.season, tab, null);
@@ -932,6 +965,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                               style={{ background: sColor, boxShadow: `0 0 4px ${sColor}` }}
                             />
                             {seasonLabel(s.season)}
+                            {isForecast && <span>{forecastLabel}</span>}
                           </span>
                           <span className={styles.seasonPillFloors}>{s.floorCount}F</span>
                         </div>
@@ -970,10 +1004,34 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                       </button>
                     )}
 
-                    <div className={`${styles.activeSeasonBadge} ${seasonNum === liveSeason ? '' : styles.activeSeasonBadgeIdle}`}>
-                      <span className={seasonNum === liveSeason ? styles.pulsingDot : styles.idleDot} />
-                      {copy.seasonWord} {displaySeasonNumber(seasonNum)} · {formatLegacyDate(currentSeason?.startDate)} → {formatLegacyDate(currentSeason?.endDate)}
+                    <div className={`${styles.activeSeasonBadge} ${railSeason === liveSeason ? '' : styles.activeSeasonBadgeIdle}`}>
+                      <span className={railSeason === liveSeason ? styles.pulsingDot : styles.idleDot} />
+                      {copy.seasonWord} {displaySeasonNumber(railSeason)} · {formatLegacyDate(currentSeason?.startDate)} → {formatLegacyDate(currentSeason?.endDate)}
                     </div>
+
+                    {prediction && (
+                      <details className={styles.forecastInfo}>
+                        <summary>{forecastLabel} · CN {seasonLabel(prediction.cnSeason - 1)} → {seasonLabel(prediction.cnSeason)}</summary>
+                        <p>{prediction.startDate} → {prediction.endDate}</p>
+                        <p>{localeText(currentLocale)(
+                          'Estimates only. Each floor uses the CN lineup and HP growth, with the Global schedule and resistances. Open a floor to see each wave.',
+                          'Это оценка. Состав и прирост HP каждого этажа взяты из CN, расписание и сопротивления — из Global. Раскройте этаж, чтобы посмотреть волны.'
+                        )}</p>
+                        {prediction.floors.some(f => f.floor !== f.sourceFloor) && (
+                          <p>{localeText(currentLocale)(
+                            'Extra Global floors repeat the indicated CN floors with the previous Global HP multipliers.',
+                            'Дополнительные этажи Global повторяют указанные этажи CN с коэффициентами HP прошлого сезона Global.'
+                          )}</p>
+                        )}
+                        <p>{localeText(currentLocale)(
+                          'Effects use Global descriptions. Extra floors use effects repeated in both previous Global seasons.',
+                          'Описания эффектов взяты из Global. Для дополнительных этажей показаны эффекты, которые повторились в двух последних сезонах Global.'
+                        )}</p>
+                        <a href="https://tof-hub-ocsambf5xq-df.a.run.app/datamine/oow/" target="_blank" rel="noopener noreferrer">
+                          CN {seasonLabel(prediction.cnSeason)} ↗
+                        </a>
+                      </details>
+                    )}
 
                     <div className={styles.chipGroup} role="group" aria-label={translateUiText("Floor Filters", activeLocale)}>
                       <button
@@ -1051,11 +1109,11 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                   <section className={styles.compareDrawer} aria-label={copy.compareTitle}>
                     <div className={styles.compareHeader}>
                       <h2 className={styles.compareTitle}>
-                        {copy.compareTitle} — {seasonLabel(seasonNum)} {copy.versusLabel} {seasonLabel(compareSeasonNum)}
+                        {copy.compareTitle} — {seasonLabel(railSeason)} {copy.versusLabel} {seasonLabel(compareSeasonNum)}
                       </h2>
 
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 12, color: '#948aa8' }}>{copy.compareWithLabel}</span>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <span style={{ fontSize: '0.75rem', color: '#948aa8' }}>{copy.compareWithLabel}</span>
                         <select
                           className={styles.compareSelect}
                           value={compareSeasonNum}
@@ -1114,10 +1172,10 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                     return (
                       <div key={floor.floor}>
                         <a
-                          href={oowLink(mode, seasonNum, tab, isExpanded ? null : floor.floor, null, linkSearch)}
+                          href={oowLink(mode, railSeason, tab, isExpanded ? null : floor.floor, null, linkSearch)}
                           className={`${styles.floorGrid} ${styles.gridRow} ${floor.floor >= challengeStartFloor ? styles.challengeRow : ''}`}
                           aria-expanded={isExpanded}
-                          aria-controls={`oow-floor-${seasonNum}-${floor.floor}`}
+                          aria-controls={`oow-floor-${railSeason}-${floor.floor}`}
                           onKeyDown={(event) => {
                             if (event.target !== event.currentTarget) return;
                             if (event.key === ' ') { event.preventDefault(); event.currentTarget.click(); }
@@ -1130,14 +1188,14 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                             event.preventDefault();
                             setExpandedFloor(next);
                             setModalId(null);
-                            syncUrl(mode, seasonNum, tab, next);
+                            syncUrl(mode, railSeason, tab, next);
                             pendingFloorLink.current = needsDetails
                               ? { key: seasonKey, href: window.location.pathname + window.location.search }
                               : null;
                           }}
                         >
                           {/* Floor Badge */}
-                          <div style={{ textAlign: 'center', padding: '12px 6px' }}>
+                          <div style={{ textAlign: 'center', padding: '0.75rem 0.375rem' }}>
                             <span className={`${styles.floorBadge} ${floor.floor >= challengeStartFloor ? styles.challengeFloorBadge : ''}`}>F{floor.floor}</span>
                           </div>
 
@@ -1145,7 +1203,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                           <div className={styles.hpCell}>
                             <div>
                               {totFormatted.value}{' '}
-                              <span style={{ fontSize: 10, color: '#8f7a3f' }}>
+                              <span style={{ fontSize: '0.625rem', color: '#8f7a3f' }}>
                                 {totFormatted.unitLabel}
                               </span>
                             </div>
@@ -1158,7 +1216,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                           <div className={styles.maxHpCell}>
                             <div>
                               {maxFormatted.value}{' '}
-                              <span style={{ fontSize: 9, color: '#5b5470' }}>
+                              <span style={{ fontSize: '0.5625rem', color: '#5b5470' }}>
                                 {maxFormatted.unitLabel}
                               </span>
                             </div>
@@ -1192,7 +1250,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                                       </span>
                                     </span>
                                   ) : (
-                                    <span style={{ color: '#948aa8', fontSize: 12 }}>
+                                    <span style={{ color: '#948aa8', fontSize: '0.75rem' }}>
                                       {item.label}
                                     </span>
                                   )}
@@ -1267,13 +1325,15 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         </a>
 
                         {/* Floor Drawer (Opened) */}
-                        <Collapsible initiallyVisible={seedMatches && floor.floor === initialFloor} open={isExpanded && detailedFloors.some(item => item.floor === floor.floor)} id={`oow-floor-${seasonNum}-${floor.floor}`}>
+                        <Collapsible initiallyVisible={seedMatches && floor.floor === initialFloor} open={isExpanded && detailedFloors.some(item => item.floor === floor.floor)} id={`oow-floor-${railSeason}-${floor.floor}`}>
                           {() => (
                           <div className={styles.floorDrawer}>
                             {/* Lineup Header */}
                             <div className={styles.lineupHeader}>
                               <div className={styles.lineupTitle}>
                                 F{floor.floor} · {copy.waveLineup}
+                                {prediction && floor.baseMaxHp && <> · {seasonLabel(prediction.baseSeason)} → {seasonLabel(railSeason)} {formatPercentDelta((floor.maxHp / floor.baseMaxHp - 1) * 100).text}</>}
+                                {prediction && floor.sourceFloor !== floor.floor && <> · CN F{floor.sourceFloor}</>}
                               </div>
 
                               <div className={styles.resistsBadge}>
@@ -1323,7 +1383,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                                     name={enemyName} nameColor={presentation.color ?? undefined}
                                     portrait={avatarUrl} quantity={enemy.count > 1 ? String(enemy.count) : undefined}
                                     kind={kind} kindLabel={kindLabel}
-                                    inspectHref={oowLink(mode, seasonNum, tab, floor.floor, oowMobKey(enemy), linkSearch)}
+                                    inspectHref={oowLink(mode, railSeason, tab, floor.floor, oowMobKey(enemy), linkSearch)}
                                     onInspect={() => updateEnemyModal(enemy, floor.floor)} hint={copy.deepStatsHint}
                                     badges={typeof enemy.level === 'number' && enemy.level > 0 ? (
                                           <span className={styles.mobLevelTag}>
@@ -1331,8 +1391,8 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                                           </span>
                                     ) : null}
                                     aside={<EnemyHealthSummary label={copy.effectiveHpLabel} value={ehpVal.value} unit={ehpVal.unitLabel} icon={initialSummary?.statIcons?.hp}>
-                                      <span style={{ fontSize: 10, color: '#8a8398', marginRight: 4, fontWeight: 500 }}>({copy.rawHpTag})</span>
-                                      {rawVal.value}<span style={{ fontSize: 10, color: '#8a8398', marginLeft: 2 }}>{rawVal.unitLabel}</span>
+                                      <span style={{ fontSize: '0.625rem', color: '#8a8398', marginRight: '0.25rem', fontWeight: 500 }}>({copy.rawHpTag})</span>
+                                      {rawVal.value}<span style={{ fontSize: '0.625rem', color: '#8a8398', marginLeft: 2 }}>{rawVal.unitLabel}</span>
                                     </EnemyHealthSummary>}>
                                     <EnemyStatBadges items={getEnemyStatBadges(enemy, copy.defenseShieldPrefix, copy.defenseCritResPrefix, numLocale)} icons={initialSummary?.statIcons} />
                                   </EnemyLineupCard>
@@ -1345,7 +1405,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
                             {/* Mutators & Affixes */}
                             {(() => {
-                              const buffCards = buildFloorBuffCards(floor, getBuffsDictionary(initialSummary?.buffs), isRu, copy);
+                              const buffCards = buildFloorBuffCards(floor, buffDictionary, isRu, copy);
                               if (buffCards.length === 0) return null;
                               return (
                               <div className={styles.affixesSection}>
@@ -1368,7 +1428,9 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                                               <span key={index} className={`${styles.slotMarkDot} ${styles[`slotMarkDot${index + 1}`] || ''}`} />
                                             ))}
                                           </span>
-                                        )} description={buff.description} />
+                                        )} description={prediction && buff.description === buff.id
+                                          ? <>{localeText(currentLocale)('Description unavailable', 'Описание недоступно')} · <code>{buff.id}</code></>
+                                          : buff.description} />
                                     );
                                   })}
                                 </div>
@@ -1387,7 +1449,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
             {/* ================= TAB 2: SCALING CHARTS ================= */}
             {tab === 'charts' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 {/* Controls */}
                 <div className={styles.chartControls}>
                   <div className={styles.chartControlsTop}>
@@ -1468,14 +1530,14 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      gap: 12,
+                      gap: '0.75rem',
                       flexWrap: 'wrap',
                       borderTop: '1px solid rgba(255,255,255,.06)',
                       paddingTop: 8,
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ font: '700 9px/1 var(--font-sans, system-ui)', textTransform: 'uppercase', color: '#948aa8' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span style={{ font: '700 0.5625rem/1 var(--font-sans, system-ui)', textTransform: 'uppercase', color: '#948aa8' }}>
                         {copy.presetsLabel}
                       </span>
                       <button
@@ -1487,22 +1549,22 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                       </button>
                       <button
                         type="button"
-                        className={`${styles.chartPresetBtn} ${activeChartSeasons.length === Math.min(4, seasons.length) && activeChartSeasons.every((season) => seasons.slice(-4).some((item) => item.season === season)) ? styles.chartPresetBtnActive : ''}`}
-                        onClick={() => setActiveChartSeasons(seasons.slice(-4).map((s) => s.season))}
+                        className={`${styles.chartPresetBtn} ${activeChartSeasons.length === Math.min(4, railItems.length) && activeChartSeasons.every((season) => railItems.slice(-4).some((item) => item.season === season)) ? styles.chartPresetBtnActive : ''}`}
+                        onClick={() => setActiveChartSeasons(railItems.slice(-4).map((s) => s.season))}
                       >
                         {copy.rangeLast4}
                       </button>
                       <button
                         type="button"
-                        className={`${styles.chartPresetBtn} ${activeChartSeasons.length === Math.min(10, seasons.length) && activeChartSeasons.every((season) => seasons.slice(-10).some((item) => item.season === season)) ? styles.chartPresetBtnActive : ''}`}
-                        onClick={() => setActiveChartSeasons(seasons.slice(-10).map((s) => s.season))}
+                        className={`${styles.chartPresetBtn} ${activeChartSeasons.length === Math.min(10, railItems.length) && activeChartSeasons.every((season) => railItems.slice(-10).some((item) => item.season === season)) ? styles.chartPresetBtnActive : ''}`}
+                        onClick={() => setActiveChartSeasons(railItems.slice(-10).map((s) => s.season))}
                       >
                         {copy.rangeLast10}
                       </button>
                       <button
                         type="button"
-                        className={`${styles.chartPresetBtn} ${activeChartSeasons.length === seasons.length ? styles.chartPresetBtnActive : ''}`}
-                        onClick={() => setActiveChartSeasons(seasons.map((s) => s.season))}
+                        className={`${styles.chartPresetBtn} ${activeChartSeasons.length === railItems.length ? styles.chartPresetBtnActive : ''}`}
+                        onClick={() => setActiveChartSeasons(railItems.map((s) => s.season))}
                       >
                         {copy.allLabel}
                       </button>
@@ -1510,7 +1572,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
                     <div className={styles.controlItem}>
                       <span className={styles.controlLabel}>{copy.chartPaletteLabel}</span>
-                      <div className={styles.segmentedSwitch} role="group" aria-label={copy.chartPaletteAria}>
+                      <SegmentedGroup className={styles.segmentedSwitch} role="group" aria-label={copy.chartPaletteAria}>
                         <button
                           type="button"
                           className={`${styles.switchBtn} ${chartTheme === 'light' ? styles.switchBtnActive : ''}`}
@@ -1534,7 +1596,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                           </svg>
                           <span>{copy.darkLabel}</span>
                         </button>
-                      </div>
+                      </SegmentedGroup>
                     </div>
                   </div>
 
@@ -1542,17 +1604,17 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                   <div>
                     <div
                       style={{
-                        font: '700 9px/1 var(--font-sans, system-ui)',
+                        font: '700 0.5625rem/1 var(--font-sans, system-ui)',
                         letterSpacing: '.08em',
                         textTransform: 'uppercase',
                         color: '#948aa8',
-                        marginBottom: 8,
+                        marginBottom: '0.5rem',
                       }}
                     >
                       {copy.seasonsOnChartLabel}
                     </div>
-                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                      {seasons.map((s) => {
+                    <div style={{ display: 'flex', gap: '0.3125rem', flexWrap: 'wrap' }}>
+                      {railItems.map((s) => {
                         const isChartActive = activeChartSeasons.includes(s.season);
                         const sColor = getSeasonColor(s.season);
                         return (
@@ -1574,7 +1636,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                               className={styles.chartSeasonChipColor}
                               style={{ background: sColor }}
                             />
-                            {seasonLabel(s.season)}
+                            {chartLabel(s.season)}
                           </button>
                         );
                       })}
@@ -1592,7 +1654,6 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                   style={{
                     gridColumn: promotedSub ? '1' : '1 / -1',
                     gridRow: promotedSub ? '2' : '1',
-                    padding: '16px 20px',
                   }}
                 >
                   <div className={styles.chartHeader}>
@@ -1619,12 +1680,12 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         className={styles.actionBtn}
                         onClick={() => {
                           const csvRows = [
-                            ['Floor', ...chartModel.series.map((series) => `${seasonLabel(series.season)} (G)`)],
+                            ['Floor', ...chartModel.series.map((series) => `${chartLabel(series.season)} (G)`)],
                             ...Array.from({ length: chartModel.maxFloor - chartModel.minFloor + 1 }, (_, i) => chartModel.minFloor + i).map((floor) => [
                               `F${floor}`,
                               ...chartModel.series.map((series) => {
                                 const pt = series.points.find((p) => p.floor === floor);
-                                return pt ? formatHpValue(pt.value, 'G').value : '';
+                                return pt ? String(pt.value / 1e9) : '';
                               }),
                             ]),
                           ];
@@ -1656,22 +1717,26 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                   {/* SVG Chart Plot */}
                   <div
                     style={{ position: 'relative' }}
-                    onMouseMove={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      if (rect.width <= 0) return;
-                      const vx = ((e.clientX - rect.left) / rect.width) * 920;
-                      const floor = Math.round(chartModel.minFloor + ((vx - 64) / Math.max(1, 896 - 64)) * (chartModel.maxFloor - chartModel.minFloor));
-                      setChartHoverFloor(Math.max(chartModel.minFloor, Math.min(chartModel.maxFloor, floor)));
+                    onPointerMove={event => {
+                      const svg = mainSvgRef.current;
+                      const matrix = svg?.getScreenCTM();
+                      if (!svg || !matrix) return;
+                      const {x, y} = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+                      const {minFloor, maxFloor, series} = chartModel;
+                      const nearest = Math.round(minFloor + (x - 64) / (896 - 64) * (maxFloor - minFloor));
+                      const floor = Math.max(minFloor, Math.min(maxFloor, nearest));
+                      let distance = Infinity;
+                      let season: number | undefined;
+                      for (const line of series) {
+                        const point = line.points.find(p => p.floor === floor);
+                        if (point && Math.abs(point.y - y) < distance) {
+                          distance = Math.abs(point.y - y);
+                          season = line.season;
+                        }
+                      }
+                      setHover(prev => prev?.floor === floor && prev.season === season ? prev : {floor, season});
                     }}
-                    onPointerMove={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      if (rect.width <= 0) return;
-                      const vx = ((e.clientX - rect.left) / rect.width) * 920;
-                      const floor = Math.round(chartModel.minFloor + ((vx - 64) / Math.max(1, 896 - 64)) * (chartModel.maxFloor - chartModel.minFloor));
-                      setChartHoverFloor(Math.max(chartModel.minFloor, Math.min(chartModel.maxFloor, floor)));
-                    }}
-                    onMouseLeave={() => setChartHoverFloor(null)}
-                    onPointerLeave={() => setChartHoverFloor(null)}
+                    onPointerLeave={() => setHover(null)}
                   >
                     <svg
                       ref={mainSvgRef}
@@ -1686,7 +1751,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         width="920"
                         height={300 + OOW_TITLE_BAND}
                         rx="8"
-                        fill={chartTheme === 'light' ? '#ffffff' : '#0f0b15'}
+                        fill={palette.plotBg}
                       />
                       <text
                         x="460"
@@ -1695,7 +1760,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         fontFamily={CHART_FONT_FAMILY}
                         fontSize="14"
                         fontWeight={CHART_TITLE_FONT_WEIGHT}
-                        fill={chartTheme === 'light' ? '#1f2937' : '#f4f0f6'}
+                        fill={palette.title}
                       >
                         {mainChartTitle}
                       </text>
@@ -1708,13 +1773,13 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                             y1={tick.y}
                             x2="896"
                             y2={tick.y}
-                            stroke={chartTheme === 'light' ? '#e8e5eb' : 'rgba(255,255,255,.06)'}
+                            stroke={palette.grid}
                             strokeWidth="1"
                           />
                           <text
                             x="58"
                             y={tick.y + 3.5}
-                            fill={chartTheme === 'light' ? '#665e6d' : '#6b6480'}
+                            fill={palette.axis}
                             fontSize="10"
                             fontFamily="'JetBrains Mono', monospace"
                             textAnchor="end"
@@ -1730,7 +1795,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                           key={idx}
                           x={tick.x}
                           y="288"
-                          fill={chartTheme === 'light' ? '#665e6d' : '#6b6480'}
+                          fill={palette.axis}
                           fontSize="10"
                           fontFamily="'JetBrains Mono', monospace"
                           textAnchor="middle"
@@ -1745,11 +1810,11 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         return (
                           <g key={series.season}>
                             {series.area && (
-                              <path d={series.area} fill={series.color} opacity={0.12} />
+                              <path d={series.area} fill={series.color} opacity={0.075} />
                             )}
                             <polyline
                               fill="none"
-                              stroke={series.color}
+                              stroke={series.color} strokeDasharray={series.season === future?.season ? '6 4' : undefined}
                               strokeWidth="2.2"
                               strokeLinejoin="round"
                               points={points.join(' ')}
@@ -1759,7 +1824,9 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                                 key={pIdx}
                                 cx={point.x}
                                 cy={point.y}
-                                r={point.r}
+                                r={hover?.season === series.season && chartHoverFloor === point.floor ? point.r + 2 : point.r}
+                                stroke={palette.plotBg}
+                                strokeWidth={hover?.season === series.season && chartHoverFloor === point.floor ? 1.5 : 0}
                                 fill={series.color}
                               />
                             ))}
@@ -1773,20 +1840,20 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                           key={lIdx}
                           x={p.x}
                           y={p.labelY}
-                          fill={p.color}
+                          fill={palette.label(p.color)}
                           fontSize="9"
                           fontWeight="700"
                           fontFamily="'JetBrains Mono', monospace"
                           textAnchor="middle"
                           style={{
                             paintOrder: 'stroke fill',
-                            stroke: chartTheme === 'light' ? '#ffffff' : '#0f0b15',
+                            stroke: palette.plotBg,
                             strokeWidth: 3,
                             strokeLinejoin: 'round',
                             pointerEvents: 'none',
                           }}
                         >
-                          {formatHpValue(p.value, 'G').value}G
+                          {formatOowHp(p.value)}
                         </text>
                       ))}
 
@@ -1810,14 +1877,14 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         fill="transparent"
                         style={{ pointerEvents: 'none' }}
                       />
-                      <ChartWatermark x={8} y={295} fontSize={9} fill={chartTheme === 'light' ? '#665e6d' : '#8a8398'} />
+                      <ChartWatermark x={8} y={295} fontSize={9} fill={palette.axis} />
                     </svg>
 
-                    {/* Tooltip on Hover matching Legacy (Screen 1) */}
+                    {/* Values at the selected floor */}
                     {chartHoverFloor != null && (() => {
                       const guideX = 64 + (chartModel.maxFloor === chartModel.minFloor ? 0 : ((chartHoverFloor - chartModel.minFloor) / (chartModel.maxFloor - chartModel.minFloor)) * (896 - 64));
                       const guideLeftPct = (guideX / 920) * 100;
-                      const guideShift = guideLeftPct > 70 ? '-100%' : (guideLeftPct < 14 ? '0%' : '-50%');
+                      const guideShift = guideLeftPct > 50 ? 'calc(-100% - 10px)' : '10px';
                       const isChallenge = chartHoverFloor >= (mode === 'mmo' ? 33 : 26);
                       const floorLabel = (isRu ? 'Этаж F' : translateUiText('Floor F', currentLocale)) + chartHoverFloor + (isChallenge ? (isRu ? ' · Испытание' : translateUiText(' · Challenge', currentLocale)) : '');
 
@@ -1825,8 +1892,8 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         <div
                           className={styles.chartGuideTooltip}
                           style={{
-                            left: `${guideLeftPct}%`,
-                            transform: `translateX(${guideShift})`,
+                            left: `var(--guide-left, ${guideLeftPct}%)`,
+                            transform: `translateX(var(--guide-shift, ${guideShift}))`,
                           }}
                         >
                           <div className={styles.chartGuideTooltipTitle}>{floorLabel}</div>
@@ -1835,16 +1902,16 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                             if (!pt) return null;
                             const formatted = formatHpValue(pt.value, 'G');
                             return (
-                              <div key={series.season} className={styles.chartGuideTooltipRow}>
+                              <div key={series.season} className={`${styles.chartGuideTooltipRow} ${hover?.season === series.season ? chartStyles.highlight : ''}`} data-nearest={hover?.season === series.season || undefined}>
                                 <span className={styles.chartGuideTooltipSeries}>
                                   <span
                                     className={styles.chartGuideTooltipColor}
                                     style={{ background: series.color }}
                                   />
-                                  {seasonLabel(series.season)}
+                                  {chartLabel(series.season)}
                                 </span>
                                 <span className={styles.chartGuideTooltipValue}>
-                                  {formatted.value} G
+                                  {formatted.value} {formatted.unitLabel}
                                 </span>
                               </div>
                             );
@@ -1868,7 +1935,6 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                   style={{
                     gridColumn: promotedSub === 'history' ? '1 / -1' : promotedSub === 'jump' ? '2' : '1',
                     gridRow: promotedSub === 'history' ? '1' : promotedSub === 'jump' ? '2' : '2',
-                    padding: '16px 20px',
                   }}
                 >
                   <div className={styles.chartHeader}>
@@ -1876,9 +1942,6 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                       <h3 className={styles.chartTitle}>
                         {copy.historyChartTitle}
                       </h3>
-                      <p className={styles.chartSubtitle}>
-                        {copy.historyChartDescription}
-                      </p>
                     </div>
 
                     <div className={styles.chartActions}>
@@ -1901,8 +1964,8 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                             [translateUiText('Season', currentLocale), `${translateUiText('Raw HP', currentLocale)} (G)`, `${translateUiText('Effective HP', currentLocale)} (G)`],
                             ...historyModel.values.map((item) => [
                               seasonLabel(item.season),
-                              `${formatHpValue(item.raw, 'G').value}G`,
-                              `${formatHpValue(item.ehp, 'G').value}G`,
+                              String(item.raw / 1e9),
+                              String(item.ehp / 1e9),
                             ]),
                           ];
                           downloadCsv(csvRows, `oow-${mode}-final-floor-history.csv`);
@@ -1936,7 +1999,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                     </div>
                   </div>
 
-                  {/* Legend matching Screen 2 */}
+                  <p className={styles.chartSubtitle}>{copy.historyChartDescription}</p>
                   <div className={styles.chartLegendRow}>
                     <span className={styles.chartLegendItem} style={{ color: '#f5d97a' }}>
                       <span className={styles.chartLegendBar} style={{ background: '#f5d97a' }} />
@@ -1986,7 +2049,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         width="920"
                         height={300 + OOW_TITLE_BAND}
                         rx="8"
-                        fill={chartTheme === 'light' ? '#ffffff' : '#0f0b15'}
+                        fill={palette.plotBg}
                       />
                       <text
                         x="460"
@@ -1995,33 +2058,26 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         fontFamily={CHART_FONT_FAMILY}
                         fontSize="14"
                         fontWeight={CHART_TITLE_FONT_WEIGHT}
-                        fill={chartTheme === 'light' ? '#1f2937' : '#f4f0f6'}
+                        fill={palette.title}
                       >
                         {copy.historyChartTitle}
                       </text>
 
                       {/* Logarithmic Y Ticks & Grid */}
-                      {[
-                        { val: '1000G', y: 62 },
-                        { val: '100G', y: 101 },
-                        { val: '10G', y: 140 },
-                        { val: '1G', y: 180 },
-                        { val: '0.1G', y: 219 },
-                        { val: '0.01G', y: 258 },
-                      ].map((tick) => (
+                      {historyModel.yticks.map((tick) => (
                         <g key={tick.y}>
                           <line
                             x1="58"
                             y1={tick.y}
                             x2="898"
                             y2={tick.y}
-                            stroke={chartTheme === 'light' ? '#e8e5eb' : 'rgba(255,255,255,.06)'}
+                            stroke={palette.grid}
                             strokeWidth="1"
                           />
                           <text
                             x="52"
                             y={tick.y + 3.5}
-                            fill={chartTheme === 'light' ? '#665e6d' : '#6b6480'}
+                            fill={palette.axis}
                             fontSize="10"
                             fontFamily="'JetBrains Mono', monospace"
                             textAnchor="end"
@@ -2077,20 +2133,20 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                             key={`ehp-t-${index}`}
                             x={point.x}
                             y={Math.max(14, point.y - (index % 2 ? 18 : 9))}
-                            fill="#c79dff"
+                            fill={palette.label('#c79dff')}
                             fontSize="9"
                             fontWeight="700"
                             fontFamily="'JetBrains Mono', monospace"
                             textAnchor="middle"
                             style={{
                               paintOrder: 'stroke fill',
-                              stroke: chartTheme === 'light' ? '#ffffff' : '#0f0b15',
+                              stroke: palette.plotBg,
                               strokeWidth: 3,
                               strokeLinejoin: 'round',
                               pointerEvents: 'none',
                             }}
                           >
-                            {formatHpValue(historyModel.values[index].ehp, 'G').value}G
+                            {formatOowHp(historyModel.values[index].ehp)}
                           </text>
                         );
                       })}
@@ -2102,20 +2158,20 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                             key={`raw-t-${index}`}
                             x={point.x}
                             y={Math.min(270, point.y + 16)}
-                            fill="#f5d97a"
+                            fill={palette.label('#f5d97a')}
                             fontSize="9"
                             fontWeight="700"
                             fontFamily="'JetBrains Mono', monospace"
                             textAnchor="middle"
                             style={{
                               paintOrder: 'stroke fill',
-                              stroke: chartTheme === 'light' ? '#ffffff' : '#0f0b15',
+                              stroke: palette.plotBg,
                               strokeWidth: 3,
                               strokeLinejoin: 'round',
                               pointerEvents: 'none',
                             }}
                           >
-                            {formatHpValue(historyModel.values[index].raw, 'G').value}G
+                            {formatOowHp(historyModel.values[index].raw)}
                           </text>
                         );
                       })}
@@ -2126,7 +2182,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                           key={index}
                           x={tick.x}
                           y="288"
-                          fill={chartTheme === 'light' ? '#665e6d' : '#6b6480'}
+                          fill={palette.axis}
                           fontSize="10"
                           fontFamily="'JetBrains Mono', monospace"
                           textAnchor="middle"
@@ -2142,7 +2198,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         fill="transparent"
                         style={{ pointerEvents: 'none' }}
                       />
-                      <ChartWatermark x={8} y={295} fontSize={9} fill={chartTheme === 'light' ? '#665e6d' : '#8a8398'} />
+                      <ChartWatermark x={8} y={295} fontSize={9} fill={palette.axis} />
                     </svg>
 
                     {/* Tooltip on Hover matching Legacy */}
@@ -2152,16 +2208,16 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                       const pt = historyModel.raw[sIdx];
                       if (!val || !pt) return null;
                       const guideLeftPct = (pt.x / 920) * 100;
-                      const guideShift = guideLeftPct > 70 ? '-100%' : (guideLeftPct < 14 ? '0%' : '-50%');
+                      const guideShift = guideLeftPct > 50 ? 'calc(-100% - 10px)' : '10px';
                       const targetSeason = seasons.find((s) => s.season === val.season);
-                      const subText = targetSeason?.finalBossName ? `${targetSeason.finalBossName} (F${targetSeason.finalFloor})` : `F${targetSeason?.finalFloor || 28}`;
+                      const subText = [targetSeason?.finalBossName, targetSeason && 'F' + (targetSeason.maxFloor || targetSeason.floorCount)].filter(Boolean).join(' · ');
 
                       return (
                         <div
                           className={styles.chartGuideTooltip}
                           style={{
-                            left: `${guideLeftPct}%`,
-                            transform: `translateX(${guideShift})`,
+                            left: `var(--guide-left, ${guideLeftPct}%)`,
+                            transform: `translateX(var(--guide-shift, ${guideShift}))`,
                           }}
                         >
                           <div className={styles.chartGuideTooltipTitle}>{fillText(localeText(currentLocale)('Season {0}', 'Сезон {0}'), [seasonLabel(val.season)])}</div>
@@ -2172,7 +2228,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                               {copy.rawHpLabel}
                             </span>
                             <span className={styles.chartGuideTooltipValue} style={{ color: '#f5d97a' }}>
-                              {formatHpValue(val.raw, 'G').value} G
+                              {formatOowHp(val.raw, ' ')}
                             </span>
                           </div>
                           <div className={styles.chartGuideTooltipRow}>
@@ -2181,7 +2237,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                               {copy.effectiveHpLabel}
                             </span>
                             <span className={styles.chartGuideTooltipValue} style={{ color: '#c79dff' }}>
-                              {formatHpValue(val.ehp, 'G').value} G
+                              {formatOowHp(val.ehp, ' ')}
                             </span>
                           </div>
                         </div>
@@ -2203,17 +2259,13 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                   style={{
                     gridColumn: promotedSub === 'jump' ? '1 / -1' : '2',
                     gridRow: promotedSub === 'jump' ? '1' : '2',
-                    padding: '16px 20px',
                   }}
                 >
                   <div className={styles.chartHeader}>
                     <div className={styles.chartHeaderContent}>
                       <h3 className={styles.chartTitle}>
-                        {jumpChartTitle}
+                        {copy.jumpTitle}
                       </h3>
-                      <p className={styles.chartSubtitle}>
-                        {jumpMode === 'season' ? copy.jumpSubSeason : copy.jumpSubFloor}
-                      </p>
                     </div>
 
                     <div className={styles.chartActions}>
@@ -2222,7 +2274,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         className={`${styles.actionBtn} ${styles.actionBtnPrimary}`}
                         onClick={() => {
                           if (jumpSvgRef.current) {
-                            downloadSvgAsPng(jumpSvgRef.current, `oow-${mode}-${jumpMode}-growth.png`);
+                            downloadSvgAsPng(jumpSvgRef.current, `oow-${mode}-final-boss-${chartMode}-growth.png`);
                           }
                         }}
                       >
@@ -2232,18 +2284,15 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         type="button"
                         className={styles.actionBtn}
                         onClick={() => {
-                          const floorsOnChart = Array.from(new Set(jumpModel.flatMap((series) => series.points.map((point) => point.floor)))).sort((a, b) => a - b);
                           const csvRows = [
-                            ['Floor', ...jumpModel.map((series) => `${seasonLabel(series.season)} (%)`)],
-                            ...floorsOnChart.map((floor) => [
-                              `F${floor}`,
-                              ...jumpModel.map((series) => {
-                                const point = series.points.find((item) => item.floor === floor);
-                                return point ? `${point.growth.toFixed(2)}%` : '';
-                              }),
+                            ['Previous season', 'Previous floor', 'Previous boss HP', 'Season', 'Floor', 'Boss HP', 'Mode', 'Growth (%)', 'Forecast'],
+                            ...jumpModel.points.map(({previous, current, growth, projected}) => [
+                              seasonLabel(previous.season), String(previous.floor), String(previous.hp),
+                              seasonLabel(current.season), String(current.floor), String(current.hp),
+                              chartMode, growth.toFixed(2), projected ? 'yes' : 'no',
                             ]),
                           ];
-                          downloadCsv(csvRows, `oow-${mode}-${jumpMode}-growth.csv`);
+                          downloadCsv(csvRows, `oow-${mode}-final-boss-${chartMode}-growth.csv`);
                         }}
                       >
                         CSV
@@ -2274,236 +2323,93 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                     </div>
                   </div>
 
-                  {/* Mode Toggle Bar for Season <-> Floor */}
-                  <div className={styles.subchartToggleBar}>
-                    <div className={styles.subchartToggleGroup}>
-                      <button
-                        type="button"
-                        className={`${styles.subchartToggleBtn} ${jumpMode === 'season' ? styles.subchartToggleBtnActiveSeason : ''}`}
-                        onClick={() => setJumpMode('season')}
-                      >
-                        {copy.jumpSeasonButton}
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.subchartToggleBtn} ${jumpMode === 'floor' ? styles.subchartToggleBtnActiveFloor : ''}`}
-                        onClick={() => setJumpMode('floor')}
-                      >
-                        {copy.jumpFloorButton}
-                      </button>
-                    </div>
+                  <p className={styles.chartSubtitle}>{copy.jumpDescription}</p>
+                  <div className={styles.chartLegendRow}>
+                    <span className={styles.chartLegendItem} style={{ color: '#ff9bb2' }}>
+                      <span className={styles.chartLegendBar} style={{ background: 'currentColor' }} />
+                      {chartMode === 'ehp' ? copy.effectiveHpLabel : copy.rawHpLabel}
+                    </span>
+                    {future && (
+                      <span className={styles.chartLegendItem}>
+                        <span className={styles.forecastLine} />
+                        {forecastLabel} · {seasonLabel(future.season)}
+                      </span>
+                    )}
                   </div>
 
-                  <div
-                    style={{ position: 'relative' }}
-                    onMouseMove={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      if (rect.width <= 0) return;
-                      const vx = ((e.clientX - rect.left) / rect.width) * 920;
-                      const floor = Math.round(chartModel.minFloor + ((vx - 56) / Math.max(1, 900 - 56)) * (chartModel.maxFloor - chartModel.minFloor));
-                      setJumpHoverFloor(Math.max(chartModel.minFloor, Math.min(chartModel.maxFloor, floor)));
-                    }}
-                    onPointerMove={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      if (rect.width <= 0) return;
-                      const vx = ((e.clientX - rect.left) / rect.width) * 920;
-                      const floor = Math.round(chartModel.minFloor + ((vx - 56) / Math.max(1, 900 - 56)) * (chartModel.maxFloor - chartModel.minFloor));
-                      setJumpHoverFloor(Math.max(chartModel.minFloor, Math.min(chartModel.maxFloor, floor)));
-                    }}
-                    onMouseLeave={() => setJumpHoverFloor(null)}
-                    onPointerLeave={() => setJumpHoverFloor(null)}
-                  >
+                  <div style={{ position: 'relative' }} onPointerLeave={() => setJumpHoverSeason(null)}>
                     <svg
                       ref={jumpSvgRef}
                       viewBox={`0 ${-OOW_TITLE_BAND} 920 ${300 + OOW_TITLE_BAND}`}
-                      style={{ width: '100%', height: 'auto', display: 'block', overflow: 'visible' }}
-                      role="img"
-                      aria-label={translateUiText("OoW HP growth chart", activeLocale)}
+                      style={{ width: '100%', height: 'auto', display: 'block' }}
+                      role="group"
+                      aria-label={jumpChartTitle}
                     >
-                      <rect
-                        x="0"
-                        y={-OOW_TITLE_BAND}
-                        width="920"
-                        height={300 + OOW_TITLE_BAND}
-                        rx="8"
-                        fill={chartTheme === 'light' ? '#ffffff' : '#0f0b15'}
-                      />
-                      <text
-                        x="460"
-                        y={-OOW_TITLE_BAND / 2 + 5}
-                        textAnchor="middle"
-                        fontFamily={CHART_FONT_FAMILY}
-                        fontSize="14"
-                        fontWeight={CHART_TITLE_FONT_WEIGHT}
-                        fill={chartTheme === 'light' ? '#1f2937' : '#f4f0f6'}
-                      >
+                      <rect y={-OOW_TITLE_BAND} width="920" height={300 + OOW_TITLE_BAND} rx="8" fill={palette.plotBg} />
+                      <text x="460" y={-OOW_TITLE_BAND / 2 + 5} textAnchor="middle" fontFamily={CHART_FONT_FAMILY}
+                        fontSize="14" fontWeight={CHART_TITLE_FONT_WEIGHT} fill={palette.title}>
                         {jumpChartTitle}
                       </text>
-
-                      {/* Y-axis Ticks and Horizontal Lines */}
-                      {[
-                        { label: '+300%', y: 30 },
-                        { label: '+200%', y: 70 },
-                        { label: '+100%', y: 110 },
-                        { label: '0%', y: 150 },
-                        { label: '-50%', y: 190 },
-                      ].map((tick) => (
-                        <g key={tick.y}>
-                          <line
-                            x1="56"
-                            y1={tick.y}
-                            x2="900"
-                            y2={tick.y}
-                            stroke={tick.y === 150 ? (chartTheme === 'light' ? '#b8b1bf' : 'rgba(255,255,255,.24)') : (chartTheme === 'light' ? '#e8e5eb' : 'rgba(255,255,255,.06)')}
-                            strokeWidth="1"
-                            strokeDasharray={tick.y === 150 ? '4 4' : undefined}
-                          />
-                          <text
-                            x="50"
-                            y={tick.y + 3.5}
-                            fill={chartTheme === 'light' ? '#665e6d' : '#6b6480'}
-                            fontSize="10"
-                            fontFamily="'JetBrains Mono', monospace"
-                            textAnchor="end"
-                          >
-                            {tick.label}
-                          </text>
+                      {!jumpModel.points.length ? (
+                        <text x="460" y="150" textAnchor="middle" fill={palette.axis}>{translateUiText('No data yet', activeLocale)}</text>
+                      ) : jumpModel.ticks.map(tick => (
+                        <g key={tick} transform={`translate(0 ${jumpModel.y(tick)})`}>
+                          <line x1="54" x2="906" stroke={tick === 0 ? palette.axis : palette.grid} opacity={tick === 0 ? 0.6 : 1} />
+                          <text x="46" y="4" textAnchor="end" fill={palette.axis} fontSize="11">{tick}%</text>
                         </g>
                       ))}
-
-                      {/* X-axis Ticks */}
-                      {chartModel.xticks.map((tick, idx) => (
-                        <text
-                          key={idx}
-                          x={tick.x}
-                          y="288"
-                          fill={chartTheme === 'light' ? '#665e6d' : '#6b6480'}
-                          fontSize="10"
-                          fontFamily="'JetBrains Mono', monospace"
-                          textAnchor="middle"
-                        >
-                          {tick.label}
-                        </text>
-                      ))}
-
-                      {/* Hover Guide Line */}
-                      {jumpHoverFloor != null && (() => {
-                        const gx = 56 + (chartModel.maxFloor === chartModel.minFloor ? 0 : ((jumpHoverFloor - chartModel.minFloor) / (chartModel.maxFloor - chartModel.minFloor)) * (900 - 56));
-                        return (
-                          <line
-                            x1={gx}
-                            y1="14"
-                            x2={gx}
-                            y2="258"
-                            stroke="rgba(245,217,122,.5)"
-                            strokeWidth="1"
-                            strokeDasharray="4 4"
-                          />
+                      {jumpModel.points.map((point, i, points) => {
+                        const prev = points[i - 1];
+                        return prev && prev.current.season === point.previous.season && (
+                          <line key={point.current.season} x1={prev.x} y1={prev.y} x2={point.x} y2={point.y}
+                            stroke="#ff9bb2" strokeWidth="2.4" strokeDasharray={point.projected ? '7 5' : undefined} />
                         );
-                      })()}
-
-                      {jumpModel.map((series) => {
-                        const maxGrowth = Math.max(...jumpModel.flatMap((item) => item.points.map((point) => Math.abs(point.growth))), 1);
-                        const plotted = series.points.map((point) => ({ ...point, y: 150 - (point.growth / maxGrowth) * 120 }));
-                        const points = plotted.map((point) => `${point.x},${point.y}`).join(' ');
+                      })}
+                      {jumpModel.points.map(point => {
                         return (
-                          <g key={series.season}>
-                            <polyline points={points} fill="none" stroke={series.color} strokeWidth="2.2" strokeLinejoin="round" />
-                            {plotted.map((point, index) => (
-                              <circle key={index} cx={point.x} cy={point.y} r="2.4" fill={series.color} />
-                            ))}
-                            {plotted.map((point, index) => {
-                              const show = plotted.length <= 14 || index % 2 === 0 || index === plotted.length - 1;
-                              if (!show) return null;
-                              return (
-                                <text
-                                  key={`jlbl-${index}`}
-                                  x={point.x}
-                                  y={Math.max(14, point.y - 10)}
-                                  fill={series.color}
-                                  fontSize="9"
-                                  fontWeight="700"
-                                  fontFamily="'JetBrains Mono', monospace"
-                                  textAnchor="middle"
-                                  style={{
-                                    paintOrder: 'stroke fill',
-                                    stroke: chartTheme === 'light' ? '#ffffff' : '#0f0b15',
-                                    strokeWidth: 3,
-                                    strokeLinejoin: 'round',
-                                    pointerEvents: 'none',
-                                  }}
-                                >
-                                  {point.growth > 0 ? '+' : ''}{Math.round(point.growth)}%
-                                </text>
-                              );
-                            })}
+                          <g key={point.current.season} textAnchor="middle">
+                            {point === jumpHover && <line x1={point.x} x2={point.x} y1="8" y2="260" stroke={palette.axis} strokeDasharray="4 4" opacity=".6" />}
+                            <circle cx={point.x} cy={point.y} r="4.6" fill={point.projected ? palette.plotBg : '#ff9bb2'}
+                              stroke={point.projected ? '#ff9bb2' : palette.plotBg} strokeWidth="1.6" />
+                            <text x={point.x} y={point.labelY} fill={palette.label('#ff9bb2')}
+                              fontSize="12" fontWeight="600" stroke={palette.plotBg} strokeWidth="3" paintOrder="stroke">
+                              {point.label}
+                            </text>
+                            <text x={point.x} y="278" fill={palette.axis} fontSize="11">{seasonLabel(point.current.season)}</text>
                           </g>
                         );
                       })}
-                      {/* Hover Guide Line */}
-                      {jumpHoverFloor != null && (() => {
-                        const gx = 56 + (chartModel.maxFloor === chartModel.minFloor ? 0 : ((jumpHoverFloor - chartModel.minFloor) / (chartModel.maxFloor - chartModel.minFloor)) * (900 - 56));
+                      {jumpModel.points.map(({previous, current, x, label}, i, points) => {
+                        const width = 796 / Math.max(1, points.length - 1);
+                        const start = i === 0 ? 54 : x - width / 2;
+                        const select = () => setJumpHoverSeason(current.season);
                         return (
-                          <line
-                            x1={gx}
-                            y1="14"
-                            x2={gx}
-                            y2="274"
-                            stroke="rgba(245,217,122,.55)"
-                            strokeWidth="1.2"
-                            strokeDasharray="4 4"
+                          <rect key={current.season} x={start}
+                            width={(i === points.length - 1 ? 906 : x + width / 2) - start}
+                            height="284" fill="transparent" tabIndex={0} role="img"
+                            aria-label={`${seasonLabel(previous.season)} F${previous.floor} → ${chartLabel(current.season)} F${current.floor} · ${label}`}
+                            onPointerEnter={select} onPointerDown={select} onFocus={select} onBlur={() => setJumpHoverSeason(null)}
                           />
                         );
-                      })()}
-
-                      <rect
-                        x="0"
-                        y="0"
-                        width="920"
-                        height="300"
-                        fill="transparent"
-                        style={{ pointerEvents: 'none' }}
-                      />
-                      <ChartWatermark x={8} y={295} fontSize={9} fill={chartTheme === 'light' ? '#665e6d' : '#8a8398'} />
+                      })}
+                      <ChartWatermark x={8} y={295} fontSize={9} fill={palette.axis} />
                     </svg>
-
-                    {/* Tooltip on Hover matching Legacy */}
-                    {jumpHoverFloor != null && (() => {
-                      const gx = 56 + (chartModel.maxFloor === chartModel.minFloor ? 0 : ((jumpHoverFloor - chartModel.minFloor) / (chartModel.maxFloor - chartModel.minFloor)) * (900 - 56));
-                      const guideLeftPct = (gx / 920) * 100;
-                      const guideShift = guideLeftPct > 70 ? '-100%' : (guideLeftPct < 14 ? '0%' : '-50%');
-
-                      return (
-                        <div
-                          className={styles.chartGuideTooltip}
-                          style={{
-                            left: `${guideLeftPct}%`,
-                            transform: `translateX(${guideShift})`,
-                          }}
-                        >
-                          <div className={styles.chartGuideTooltipTitle}>{(isRu ? 'Этаж F' : translateUiText('Floor F', currentLocale)) + jumpHoverFloor}</div>
-                          {jumpModel.map((series) => {
-                            const pt = series.points.find((p) => p.floor === jumpHoverFloor);
-                            if (!pt) return null;
-                            const isPos = pt.growth >= 0;
-                            return (
-                              <div key={series.season} className={styles.chartGuideTooltipRow}>
-                                <span className={styles.chartGuideTooltipSeries}>
-                                  <span className={styles.chartGuideTooltipColor} style={{ background: series.color }} />
-                                  {seasonLabel(series.season)}
-                                </span>
-                                <span
-                                  className={styles.chartGuideTooltipValue}
-                                  style={{ color: isPos ? '#4fe3c1' : '#ff9bb2' }}
-                                >
-                                  {isPos ? '+' : ''}{Math.round(pt.growth)}%
-                                </span>
-                              </div>
-                            );
-                          })}
+                    {jumpHover && (
+                      <div className={styles.chartGuideTooltip} style={{
+                        left: `var(--guide-left, ${jumpHover.x / 9.2}%)`,
+                        transform: `translateX(var(--guide-shift, ${jumpHover.x > 460 ? 'calc(-100% - 10px)' : '10px'}))`,
+                      }}>
+                        <div className={styles.chartGuideTooltipTitle}>
+                          {seasonLabel(jumpHover.previous.season)} → {chartLabel(jumpHover.current.season)} · {jumpHover.label}
                         </div>
-                      );
-                    })()}
+                        {[jumpHover.previous, jumpHover.current].map(row => (
+                          <div key={row.season} className={styles.chartGuideTooltipRow}>
+                            <span>{seasonLabel(row.season)} · F{row.floor}</span>
+                            <span className={styles.chartGuideTooltipValue}>{formatOowHp(row.hp)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
                 </div>
@@ -2512,7 +2418,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
             {/* ================= TAB 3: DIFFICULTY DECAY ================= */}
             {tab === 'difficulty' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div className={styles.difficultyPageHeader}>
                   <h2>{copy.seasonWord} {displaySeasonNumber(seasonNum)} · {formatLegacyDate(currentSeason?.startDate)} ~ {formatLegacyDate(currentSeason?.endDate)} · {copy.difficultyTabLabel}</h2>
                 </div>
@@ -2551,27 +2457,27 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
                 {/* Step Progression */}
                 <section className={styles.chartCard} aria-label={copy.diffFloorTitle}>
-                  <h2 style={{ font: '600 17px/1.2 var(--font-sans)', color: '#e9e3f2', margin: '0 0 4px' }}>
+                  <h2 style={{ font: '600 1.0625rem/1.2 var(--font-sans)', color: '#e9e3f2', margin: '0 0 0.25rem' }}>
                     F{diffFloorSearch || finalFloor} · {copy.diffFloorTitle}
                   </h2>
-                  <p style={{ font: '500 12px/1.5 var(--font-sans)', color: '#8a8398', margin: '0 0 16px' }}>
+                  <p style={{ font: '500 0.75rem/1.5 var(--font-sans)', color: '#8a8398', margin: '0 0 1rem' }}>
                     {copy.difficultyDescription}
                   </p>
 
                   <div className={styles.diffStepGrid}>
                     {difficultySteps.map((step, sIdx) => (
                       <div key={sIdx} className={styles.diffStepCard}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                          <span style={{ font: '700 12px/1 var(--font-sans)', color: '#cbc2de' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                          <span style={{ font: '700 0.75rem/1 var(--font-sans)', color: '#cbc2de' }}>
                             {step.day}
                           </span>
                           <span
                             style={{
-                              font: '700 12px/1 var(--font-sans)',
+                              font: '700 0.75rem/1 var(--font-sans)',
                               color: '#f5d97a',
                               background: 'rgba(245,217,122,.12)',
-                              padding: '2px 6px',
-                              borderRadius: 4,
+                              padding: '2px 0.375rem',
+                              borderRadius: '0.25rem',
                             }}
                           >
                             {step.dur}
@@ -2592,8 +2498,8 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
                 {/* All Floors Difficulty Schedule Table */}
                 <section className={styles.tablePanel} aria-label={copy.allFloorsDifficultyTitle}>
-                  <div style={{ padding: '16px 20px 12px' }}>
-                    <h3 style={{ font: '600 17px/1.2 var(--font-sans)', color: '#f6f1fb', margin: 0 }}>
+                  <div style={{ padding: '1rem 1.25rem 0.75rem' }}>
+                    <h3 style={{ font: '600 1.0625rem/1.2 var(--font-sans)', color: '#f6f1fb', margin: 0 }}>
                       {copy.allFloorsDifficultyTitle}
                     </h3>
                   </div>
@@ -2601,10 +2507,9 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                   <div
                     className={styles.difficultyTableHeader}
                     style={{
-                      background: 'rgba(255,255,255,.03)',
                       borderTop: '1px solid rgba(255,255,255,.07)',
                       borderBottom: '1px solid rgba(255,255,255,.07)',
-                      font: '700 10px/1 var(--font-sans)',
+                      font: '700 0.625rem/1 var(--font-sans)',
                       letterSpacing: '.04em',
                       textTransform: 'uppercase',
                       color: '#7a7290',
@@ -2628,7 +2533,7 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         borderBottom: '1px solid rgba(255,255,255,.05)',
                         background: floor.floor === (diffFloorSearch || finalFloor) ? 'rgba(245,217,122,.06)' : 'transparent',
                         padding: 0,
-                        fontSize: 12,
+                        fontSize: '0.75rem',
                         cursor: 'pointer',
                       }}
                     >
@@ -2658,13 +2563,13 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                         {firstStep
                           ? <>
                               <strong>{firstStep.startDay === firstStep.endDay ? copy.daySingle + ` ${firstStep.startDay}` : copy.dayPlural + ` ${firstStep.startDay}–${firstStep.endDay}`}</strong>
-                              <small style={{ display: 'block', color: '#948aa8', marginTop: 3 }}>{formatSeasonDayRange(currentSeason?.startDate, firstStep.startDay, firstStep.endDay)}</small>
+                              <small style={{ display: 'block', color: '#948aa8', marginTop: '0.1875rem' }}>{formatSeasonDayRange(currentSeason?.startDate, firstStep.startDay, firstStep.endDay)}</small>
                             </>
                           : '—'}
                       </div>
                       <div className={styles.difficultyBaseline}>
                         {floor.difficultySchedule?.daysToMin
-                          ? <><strong>{copy.daySingle} {floor.difficultySchedule.daysToMin}</strong><small style={{ display: 'block', color: '#948aa8', marginTop: 3 }}>{formatSeasonDayRange(currentSeason?.startDate, floor.difficultySchedule.daysToMin, floor.difficultySchedule.daysToMin)}</small></>
+                          ? <><strong>{copy.daySingle} {floor.difficultySchedule.daysToMin}</strong><small style={{ display: 'block', color: '#948aa8', marginTop: '0.1875rem' }}>{formatSeasonDayRange(currentSeason?.startDate, floor.difficultySchedule.daysToMin, floor.difficultySchedule.daysToMin)}</small></>
                           : '—'}
                       </div>
                       <div className={styles.difficultyStepCount}>{visibleSteps.length || 1}</div>
@@ -2710,7 +2615,8 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
           >
             <EnemyDetailsHeader
               name={isRu ? getEnemyPresentation(modalEnemy, fceIndex).nameRu : getEnemyPresentation(modalEnemy, fceIndex).nameEn}
-              titleId="oow-boss-dialog-title" kind={enemyKindClass(modalEnemy)} kindLabel={enemyKindClass(modalEnemy)}
+              titleId="oow-boss-dialog-title" kind={enemyKindClass(modalEnemy)}
+              kindLabel={enemyKindClass(modalEnemy) === 'boss' ? copy.kindBoss : enemyKindClass(modalEnemy) === 'elite' ? copy.kindElite : copy.kindCreep}
               portrait={<img
                 className={styles.modalBossImg}
                 src={resolveAsset(getEnemyPresentation(modalEnemy, fceIndex).detailImage || modalEnemy.detailImageFull || modalEnemy.image)}
@@ -2727,11 +2633,11 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
                 title={copy.zoomImageTitle}
               />}
               badges={typeof modalEnemy.level === 'number' && modalEnemy.level > 0 ? <span className={styles.modalLevelTag}>{translateUiText('Lv.', activeLocale)} {modalEnemy.level}</span> : null}
-              context={<>{copy.blueprintId} · {modalEnemy.codeName || modalEnemy.key} · {seasonLabel(seasonNum)} / F{modalEnemy.floor || 1}</>}
+              context={<>{copy.blueprintId} · {modalEnemy.codeName || modalEnemy.key} · {seasonLabel(railSeason)} / F{modalEnemy.floor || 1}{prediction && ' · ' + forecastLabel}</>}
               stats={[
-                {label: 'HP', value: formatHpValue(modalEnemy.hp, 'G').value + 'G', tone: 'hp'},
-                {label: copy.effectiveHpLabel, value: formatHpValue(modalEnemy.effectiveHp, 'G').value + 'G', tone: 'effective'},
-                {label: 'ATK', value: modalEnemy.atk.toLocaleString()},
+                {label: 'HP', value: formatOowHp(modalEnemy.hp), tone: 'hp'},
+                {label: copy.effectiveHpLabel, value: formatOowHp(modalEnemy.effectiveHp), tone: 'effective'},
+                ...(modalEnemy.atk == null ? [] : [{label: 'ATK', value: modalEnemy.atk.toLocaleString()}]),
                 {label: copy.resistsLabel, value: formatResistancePercent(modalEnemy.resistanceInfo?.resistPercent) + '%', tone: 'resistance'},
               ]}
               onClose={closeEnemyModal} closeLabel={copy.closeLabel}
@@ -2739,11 +2645,12 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
 
             {/* Modal Body */}
             <div className={styles.modalBody}>
-              <EnemyPrimaryStats heading={copy.primaryStatsLabel} stats={modalPrimaryStats} />
-
-              <EnemyElementStats heading={copy.elementalResistancesLabel} context={copy.difficultyContextLabel}
-                stats={modalElements.map(element => ({name: element.name, element: element.element, icon: element.icon,
-                  value: element.resistance + '%', sub: element.def.toLocaleString(numLocale) + ' DEF'}))} />
+              {!prediction && <>
+                <EnemyPrimaryStats heading={copy.primaryStatsLabel} stats={modalPrimaryStats} />
+                <EnemyElementStats heading={copy.elementalResistancesLabel} context={copy.difficultyContextLabel}
+                  stats={modalElements.map(element => ({name: element.name, element: element.element, icon: element.icon,
+                    value: element.resistance + '%', sub: element.def.toLocaleString(numLocale) + ' DEF'}))} />
+              </>}
 
               {/* Joined Boss Mechanics (FCE Join) */}
               {(() => {
@@ -2789,27 +2696,27 @@ export function OowView({ initialSummary, initialEffectCatalog, initialBossCards
               {/* Notable overrides, matching legacy modalStats() rules */}
               {modalOverrides.length > 0 && (
                 <div>
-                  <div style={{ font: '700 11px/1 var(--font-sans, system-ui)', textTransform: 'uppercase', color: '#ff9bb2', marginBottom: 12 }}>
+                  <div style={{ font: '700 0.6875rem/1 var(--font-sans, system-ui)', textTransform: 'uppercase', color: '#ff9bb2', marginBottom: '0.75rem' }}>
                     {copy.overridesLabel}
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {modalOverrides.map((override) => (
                       <div
                         key={override.key}
                         style={{
                           background: 'rgba(255,107,139,.06)',
                           border: '1px solid rgba(255,107,139,.4)',
-                          borderRadius: 10,
-                          padding: '10px 14px',
+                          borderRadius: '0.625rem',
+                          padding: '0.625rem 0.875rem',
                         }}
                       >
-                        <div style={{ fontWeight: 700, color: '#ff9bb2', fontSize: 12 }}>
+                        <div style={{ fontWeight: 700, color: '#ff9bb2', fontSize: '0.75rem' }}>
                           {override.key}
                         </div>
-                        <div style={{ color: '#cbc2de', fontSize: 11, marginTop: 4 }}>
+                        <div style={{ color: '#cbc2de', fontSize: '0.6875rem', marginTop: '0.25rem' }}>
                           {override.label}
                         </div>
-                        <div style={{ color: '#ff6b8b', fontWeight: 800, fontFamily: 'var(--font-sans), system-ui', fontSize: 15 }}>
+                        <div style={{ color: '#ff6b8b', fontWeight: 800, fontFamily: 'var(--font-sans), system-ui', fontSize: '0.9375rem' }}>
                           {override.value}
                         </div>
                       </div>

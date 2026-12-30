@@ -90,3 +90,7 @@ the unavailable-description state. This adds no guessed values or unit conversio
 - The unit of `MonsterStrength.Keys[].Time` (mapped to a day-like schedule).
 - How the game samples drop choices from their weights.
 - The MMO round table configures seasons 1, 3 and 4 only. Season 2 has dates but no rounds, so it is not generated. The page numbers the configured seasons S1–S3 while URLs keep the raw IDs.
+
+## Season comparison and forecasts
+
+The change chart compares the last available floor of consecutive seasons even if their floor counts differ. `tools/patch-exporter/src/oow-forecast.ts` requires a unique alignment across two Global and CN seasons. A future enemy's estimated HP is its CN HP times the previous Global/CN maximum HP ratio on the mapped floor, rounded to the nearest integer. The projected schedule uses the Global calendar. A missing match suppresses the projection.

@@ -1,13 +1,19 @@
 'use client';
 
+import { gameAsset } from '@tof-hub/game-assets';
+import { MediaLightbox, Modal, SegmentedGroup } from '@tof-hub/ui';
+import { chartPalette } from '../components/chart-palette';
 import { localized, translateUiText} from '@tof-hub/i18n';
+import { ChartRangeFields } from '../components/chart-range-fields';
+import {DatamineTableHead} from '../components/datamine-table-head';
 import { EncounterModeSwitcher } from '../components/encounter-ui';
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { useI18n } from '@/lib/i18n';
 import type {
   SeqViewProps,
   SeqStageItem,
+  SeqChartRow,
   SeqStageView,
   SeqChartTheme,
   SeqChartKey,
@@ -27,6 +33,8 @@ import {
   SEQ_RESIST_IGNORE_RANGE,
   seqDamageBonusMultiplier,
   seqRequiredCactusDamage,
+  sequentialChartRows,
+  seqLostSeconds,
   seqResistanceHpMultiplier,
 } from './seq-domain';
 import { exportSeqCsv, exportSvgAsPng } from './seq-export';
@@ -39,11 +47,14 @@ import {
   CHART_TITLE_FONT_WEIGHT,
   ChartWatermark,
 } from '../components/chart-branding';
+import { useChartZoom } from '../components/use-chart-zoom';
 import { ChartHoverCard } from '../components/chart-hover-card';
 import styles from './seq.module.css';
+import forecastStyles from '../components/forecast.module.css';
 
 const CHART_WIDTH = 1800;
 const CHART_HEIGHT = 760;
+
 /** Author mark: bottom-left corner, under the y-axis labels. */
 const WATERMARK_X = 40;
 const WATERMARK_Y = 740;
@@ -105,6 +116,7 @@ function ChartParamsBadge({
 }
 
 export function SeqView({
+  forecast,
   initialData,
   initialLocale,
   initialStageView,
@@ -124,7 +136,7 @@ export function SeqView({
 
   // View States, seeded from the server-parsed URL (?stageView=&chartTheme=)
   // so shared links render the selected view on the first paint.
-  const [stageView, setStageView] = useState<SeqStageView>(initialStageView ?? '16plus');
+  const [stageView, setStageView] = useState<SeqStageView>(initialStageView ?? 'latest20');
   const [chartTheme, setChartTheme] = useState<SeqChartTheme>(initialChartTheme ?? 'light');
 
   // Required cactus damage inputs (first chart only).
@@ -143,7 +155,7 @@ export function SeqView({
     x: number;
     y: number;
     chartKey: SeqChartKey;
-    stage: SeqStageItem;
+    stage: SeqChartRow;
     value: number;
   } | null>(null);
 
@@ -153,29 +165,30 @@ export function SeqView({
     scale: number;
     translateX: number;
     translateY: number;
-    isDragging: boolean;
-    dragStartX: number;
-    dragStartY: number;
   }>({
     isOpen: false,
     chartKey: 'effective',
     scale: 1,
     translateX: 0,
     translateY: 0,
-    isDragging: false,
-    dragStartX: 0,
-    dragStartY: 0,
   });
 
-  const [bossModal, setBossModal] = useState<{
-    isOpen: boolean;
-    title: string;
-    image: string;
-  }>({
-    isOpen: false,
-    title: '',
-    image: '',
-  });
+  const [bossModal, setBossModal] = useState<{title: string; image: string} | null>(null);
+
+  // A horizontal scroll container would trap position: sticky even on a wide screen.
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [horizontalScroll, setHorizontalScroll] = useState(false);
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    const panel = table?.parentElement;
+    if (!table || !panel) return;
+    const measure = () => setHorizontalScroll(table.offsetWidth > panel.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(table);
+    observer.observe(panel);
+    measure();
+    return () => observer.disconnect();
+  }, []);
 
   // SVG Refs for PNG export
   const effectiveSvgRef = useRef<SVGSVGElement>(null);
@@ -190,16 +203,12 @@ export function SeqView({
       // State is seeded from the server-parsed URL: only correct on
       // disagreement, and only consult storage when the URL is silent.
       const params = new URLSearchParams(window.location.search);
-      const v = params.get('stageView');
-      if (v === 'all' || v === '16plus') {
-        setStageView((prev) => (prev === v ? prev : v));
-      } else {
-        try {
-          const stored = localStorage.getItem('tof-datamine-seq-stage-view');
-          if (stored === 'all' || stored === '16plus') {
-            setStageView((prev) => (prev === stored ? prev : stored));
-          }
-        } catch {}
+      let view = params.get('stageView');
+      if (!view) {
+        try { view = localStorage.getItem('tof-datamine-seq-stage-view'); } catch {}
+      }
+      if (view === 'all' || view === 'latest20' || view === '16plus') {
+        setStageView(view === 'all' ? 'all' : 'latest20');
       }
 
       const t = params.get('chartTheme');
@@ -234,26 +243,8 @@ export function SeqView({
     };
   }, []);
 
-  useEffect(() => {
-    if (!bossModal.isOpen && !zoomModal.isOpen) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        if (bossModal.isOpen) {
-          e.preventDefault();
-          setBossModal((prev) => ({ ...prev, isOpen: false }));
-        } else if (zoomModal.isOpen) {
-          e.preventDefault();
-          setZoomModal((prev) => ({ ...prev, isOpen: false }));
-        }
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [bossModal.isOpen, zoomModal.isOpen]);
+  const closeBoss = useCallback(() => setBossModal(null), []);
+  const closeZoom = useCallback(() => setZoomModal(prev => ({...prev, isOpen: false})), []);
 
   // Keep chart deep-links in sync with the section currently in view.
   useEffect(() => {
@@ -297,7 +288,7 @@ export function SeqView({
     } catch {}
   }, []);
 
-  const handleSetStageView = useCallback((v: SeqStageView) => {
+  const handleSetStageView = useCallback((v: Extract<SeqStageView, string>) => {
     setStageView(v);
     try {
       localStorage.setItem('tof-datamine-seq-stage-view', v);
@@ -305,17 +296,19 @@ export function SeqView({
   }, []);
 
   // Filtered rows
-  const visibleStages = useMemo(
-    () => getVisibleSequentialRows(stages, stageView),
-    [stages, stageView]
+  const allRows = useMemo(
+    () => sequentialChartRows(stages, forecast?.stages, initialData?.meta?.effectiveHpMultiplier),
+    [stages, forecast, initialData?.meta?.effectiveHpMultiplier],
   );
-
+  const visibleRows = useMemo(() => getVisibleSequentialRows(allRows, stageView), [allRows, stageView]);
+  const forecastLabel = translateUiText('Forecast', currentLocale);
   const requiredDamage = useMemo(() => {
     const byStage = new Map<number, number>();
-    for (const s of stages) {
+    for (const s of allRows) {
       const value = seqRequiredCactusDamage({
+        stage: s.stage,
         maxHealth: s.maxHealth,
-        resistance: s.def,
+        resistance: s.forecast ? s.assumedDef : s.def,
         resistanceConstant,
         resistIgnore,
         damageBonus,
@@ -323,15 +316,15 @@ export function SeqView({
       if (value !== null) byStage.set(s.stage, value);
     }
     return byStage;
-  }, [stages, resistanceConstant, resistIgnore, damageBonus]);
+  }, [allRows, resistanceConstant, resistIgnore, damageBonus]);
 
   const requiredStages = useMemo(
-    () => visibleStages.filter((s) => requiredDamage.has(s.stage)),
-    [visibleStages, requiredDamage]
+    () => visibleRows.filter((s) => requiredDamage.has(s.stage)),
+    [visibleRows, requiredDamage]
   );
 
   // Every stage shares DEF 7500 today; the summary shows the first stage's multiplier.
-  const summaryResistance = requiredStages[0]?.def ?? stages[0]?.def ?? null;
+  const summaryResistance = requiredStages[0]?.forecast ? requiredStages[0].assumedDef : requiredStages[0]?.def ?? stages[0]?.def ?? null;
   const resistMultiplier =
     summaryResistance !== null && resistanceConstant
       ? seqResistanceHpMultiplier(summaryResistance, resistanceConstant, resistIgnore)
@@ -339,6 +332,7 @@ export function SeqView({
   const totalMultiplier =
     resistMultiplier === null ? null : resistMultiplier / seqDamageBonusMultiplier(damageBonus);
   const percentLabel = (value: number) => `${Math.round(value * 100)}%`;
+  const showMechanics = stages.some(stage => stage.mechanicsNote || seqLostSeconds(stage.stage));
   const requiredParams = [
     {
       label: copy.resistIgnoreLabel,
@@ -351,18 +345,10 @@ export function SeqView({
   const isDark = chartTheme === 'dark';
   const themeColors = useMemo(
     () => ({
-      plotBg: isDark ? '#0f0b15' : '#ffffff',
-      grid: isDark ? 'rgba(255,255,255,0.06)' : '#e6e6e6',
-      gridMajor: isDark ? 'rgba(255,255,255,0.12)' : '#cccccc',
-      baseline: isDark ? 'rgba(255,255,255,0.18)' : '#bdbdbd',
-      axis: isDark ? '#9a91ad' : '#555555',
-      text: isDark ? '#f4f0f6' : '#1f2937',
-      title: isDark ? '#f6f1fb' : '#1f2937',
+      ...chartPalette(isDark),
       effective: '#b57bff',
       pure: '#f5d97a',
       powercreep: '#ff9bb2',
-      pointStroke: isDark ? '#0f0b15' : '#ffffff',
-      halo: isDark ? '#0f0b15' : '#ffffff',
       // Page gold (--seq-gold); a deeper shade keeps it readable on the light plot.
       gold: isDark ? '#f5d97a' : '#b8860b',
     }),
@@ -371,11 +357,11 @@ export function SeqView({
 
   // Helper to build SVG curve paths & points
   const buildSvgData = useCallback(
-    (
+    <T extends SeqChartRow,>(
       key: SeqChartKey,
-      accessor: (s: SeqStageItem) => number,
+      accessor: (s: T) => number,
       formatter: (v: number) => string,
-      rows: SeqStageItem[] = visibleStages
+      rows: T[]
     ) => {
       const margin = { top: 76, right: 86, bottom: 92, left: 104 };
       const plotW = CHART_WIDTH - margin.left - margin.right;
@@ -385,7 +371,7 @@ export function SeqView({
       if (rows.length === 0) {
         return {
           gridLines: [],
-          pathD: '',
+          pathD: '', forecastD: '',
           areaD: '',
           points: [],
           margin,
@@ -423,12 +409,17 @@ export function SeqView({
         margin.top + plotH - ((val - minVal) / (maxVal - minVal)) * plotH;
 
       // Curve path
-      let pathD = '';
+      let pathD = '', forecastD = '';
+      let previous = '';
       const points = rows.map((s, idx) => {
         const x = getX(idx);
         const y = getY(accessor(s));
-        if (idx === 0) pathD += `M ${x} ${y}`;
-        else pathD += ` L ${x} ${y}`;
+        const coord = `${x} ${y}`;
+        if (s.forecast) {
+          if (!forecastD && previous) forecastD = 'M ' + previous;
+          forecastD += (forecastD ? ' L ' : 'M ') + coord;
+        } else pathD += (idx ? ' L ' : 'M ') + coord;
+        previous = coord;
 
         return {
           stage: s.stage,
@@ -436,11 +427,10 @@ export function SeqView({
           x,
           y,
           value: accessor(s),
-          label:
-            key === 'powercreep'
-              ? `${formatPercent(s.powercreep)}${s.isMechanicsAdjusted ? '*' : ''}`
-              : formatCompact(accessor(s)),
-          isMechanicsAdjusted: s.isMechanicsAdjusted,
+          label: key === 'powercreep'
+            ? formatPercent(s.powercreep) + (!s.forecast && s.isMechanicsAdjusted && !seqLostSeconds(s.stage) ? '*' : '')
+            : formatCompact(accessor(s)),
+          isMechanicsAdjusted: !s.forecast && s.isMechanicsAdjusted,
         };
       });
 
@@ -449,9 +439,9 @@ export function SeqView({
         0
       )} ${margin.top + plotH} Z`;
 
-      return { gridLines, pathD, areaD, points, margin, plotW, plotH };
+      return { gridLines, pathD, forecastD, areaD, points, margin, plotW, plotH };
     },
-    [visibleStages, isRu, copy]
+    []
   );
 
   const effectiveChartData = useMemo(
@@ -470,9 +460,9 @@ export function SeqView({
       buildSvgData(
         'pure',
         (s) => s.maxHealth,
-        (v) => formatCompact(v)
+        (v) => formatCompact(v), visibleRows
       ),
-    [buildSvgData]
+    [buildSvgData, visibleRows]
   );
 
   const powercreepChartData = useMemo(
@@ -480,9 +470,9 @@ export function SeqView({
       buildSvgData(
         'powercreep',
         (s) => s.powercreep,
-        (v) => `${v.toFixed(0)}%`
+        (v) => `${v.toFixed(0)}%`, visibleRows
       ),
-    [buildSvgData]
+    [buildSvgData, visibleRows]
   );
 
   // Download handlers
@@ -493,16 +483,17 @@ export function SeqView({
       else if (key === 'pure') svg = pureSvgRef.current;
       else svg = powercreepSvgRef.current;
 
-      if (svg) {
-        exportSvgAsPng(svg, `sequential-${key}-stages-1-to-35.png`, 2);
+      const rows = key === 'effective' ? requiredStages : visibleRows;
+      if (svg && rows.length) {
+        exportSvgAsPng(svg, `sequential-${key}-stages-${rows[0].stage}-to-${rows.at(-1)?.stage}.png`, 2);
       }
     },
-    []
+    [requiredStages, visibleRows]
   );
 
   const handleDownloadCsv = useCallback(
     (key: SeqChartKey) => {
-      exportSeqCsv(stages, key, 35, {
+      exportSeqCsv(key === 'effective' ? requiredStages : visibleRows, key, {
         requiredDamage,
         resistIgnore,
         damageBonus,
@@ -510,42 +501,25 @@ export function SeqView({
         baseDamagePercent: SEQ_REFERENCE_DAMAGE_PERCENT,
       });
     },
-    [stages, requiredDamage, resistIgnore, damageBonus, supportLevel]
+    [visibleRows, requiredStages, requiredDamage, resistIgnore, damageBonus, supportLevel]
   );
 
-  // Zoom Modal Wheel / Pan
-  const handleZoomWheel = useCallback((e: React.WheelEvent) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.15 : 0.85;
-    setZoomModal((prev) => ({
-      ...prev,
-      scale: Math.max(0.5, Math.min(4, prev.scale * factor)),
-    }));
-  }, []);
+  const chartTrigger = (chartKey: SeqChartKey, title: string) => {
+    const open = () => setZoomModal({isOpen: true, chartKey, scale: 1, translateX: 0, translateY: 0});
+    return {
+      role: 'button', tabIndex: 0, 'aria-haspopup': 'dialog' as const,
+      'aria-label': copy.zoomEyebrow + ' · ' + title,
+      onClick: (e: React.MouseEvent) => { if (!isTextInteraction(e)) open(); },
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (!e.repeat) open();
+      },
+    };
+  };
 
-  const handleZoomMouseDown = useCallback((e: React.MouseEvent) => {
-    setZoomModal((prev) => ({
-      ...prev,
-      isDragging: true,
-      dragStartX: e.clientX - prev.translateX,
-      dragStartY: e.clientY - prev.translateY,
-    }));
-  }, []);
-
-  const handleZoomMouseMove = useCallback((e: React.MouseEvent) => {
-    setZoomModal((prev) => {
-      if (!prev.isDragging) return prev;
-      return {
-        ...prev,
-        translateX: e.clientX - prev.dragStartX,
-        translateY: e.clientY - prev.dragStartY,
-      };
-    });
-  }, []);
-
-  const handleZoomMouseUp = useCallback(() => {
-    setZoomModal((prev) => ({ ...prev, isDragging: false }));
-  }, []);
+  const resetZoom = useRef<HTMLButtonElement>(null);
+  const { viewportProps, changeZoom, handleZoomKey } = useChartZoom(zoomModal.isOpen, setZoomModal);
 
   return (
     <div className={styles.container}>
@@ -555,7 +529,6 @@ export function SeqView({
           <div className={styles.heroContent}>
             <p className={styles.heroEyebrow}>{copy.eyebrow}</p>
             <h1 className={styles.heroTitle}>{copy.title}</h1>
-            <p className={styles.heroSubtitle}>{copy.subtitle}</p>
             {roomCounts.length > 0 && <p className={styles.roomCounts}><span>{copy.roomCountsLabel}:</span>{roomCounts.map(([label, count]) => <span key={label}>{label} <b>{count}</b></span>)}</p>}
           </div>
           <EncounterModeSwitcher mode="gacha" path="/datamine/seq/" />
@@ -565,7 +538,7 @@ export function SeqView({
         <section className={styles.section} id="charts">
           <div className={styles.sectionInner}>
             <div className={styles.sectionHeader}>
-              <h2 className={styles.sectionTitle}>{copy.chartsTitle}</h2>
+              <h2 className="sr-only">{copy.chartsTitle}</h2>
 
               <div className={styles.requiredControls} role="group" aria-label={copy.chartEffective}>
                 <label className={styles.rangeBlock}>
@@ -616,10 +589,14 @@ export function SeqView({
 
 
               <div className={styles.controlsGroup}>
-                {/* Selection switch: All vs 16+ */}
+                {stages.length > 0 && <ChartRangeFields
+                  min={stages[0]!.stage} max={allRows.at(-1)!.stage}
+                  from={typeof stageView === 'object' ? stageView.from : visibleRows[0]!.stage}
+                  to={typeof stageView === 'object' ? stageView.to : visibleRows.at(-1)!.stage}
+                  onChange={(from, to) => setStageView({from, to})}
+                />}
                 <div className={styles.controlItem}>
-                  <span className={styles.controlLabel}>{copy.stageViewLabel}</span>
-                  <div className={styles.switchWrap} role="group" aria-label={copy.stageViewLabel}>
+                  <SegmentedGroup className={styles.switchWrap} role="group" aria-label={copy.stageViewLabel}>
                     <button
                       type="button"
                       className={`${styles.switchBtn} ${stageView === 'all' ? styles.isActive : ''}`}
@@ -630,19 +607,18 @@ export function SeqView({
                     </button>
                     <button
                       type="button"
-                      className={`${styles.switchBtn} ${stageView === '16plus' ? styles.isActive : ''}`}
-                      onClick={() => handleSetStageView('16plus')}
-                      aria-pressed={stageView === '16plus'}
+                      className={`${styles.switchBtn} ${stageView === 'latest20' ? styles.isActive : ''}`}
+                      onClick={() => handleSetStageView('latest20')}
+                      aria-pressed={stageView === 'latest20'}
                     >
-                      {copy.stageView16Plus}
+                      {translateUiText('Latest 20', currentLocale)}
                     </button>
-                  </div>
+                  </SegmentedGroup>
                 </div>
 
                 {/* Palette Switch */}
                 <div className={styles.controlItem}>
-                  <span className={styles.controlLabel}>{copy.chartPalette}</span>
-                  <div className={styles.switchWrap} role="group" aria-label={copy.chartPalette}>
+                  <SegmentedGroup className={styles.switchWrap} role="group" aria-label={copy.chartPalette}>
                     <button
                       type="button"
                       className={`${styles.switchBtn} ${chartTheme === 'light' ? styles.isActive : ''}`}
@@ -653,7 +629,7 @@ export function SeqView({
                         <circle cx="12" cy="12" r="4" />
                         <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" />
                       </svg>
-                      <span>{copy.paletteLight}</span>
+                      <span className={styles.paletteText}>{copy.paletteLight}</span>
                     </button>
                     <button
                       type="button"
@@ -664,9 +640,9 @@ export function SeqView({
                       <svg className={styles.paletteIcon} viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" />
                       </svg>
-                      <span>{copy.paletteDark}</span>
+                      <span className={styles.paletteText}>{copy.paletteDark}</span>
                     </button>
-                  </div>
+                  </SegmentedGroup>
                 </div>
               </div>
             </div>
@@ -675,7 +651,9 @@ export function SeqView({
               {/* 1. Effective HP Chart Card */}
               <article className={styles.chartCard} id="effective">
                 <div className={styles.chartCardHeader}>
-                  <h3 className={styles.chartCardTitle}>{copy.chartEffective}</h3>
+                  <h3 className={styles.chartCardTitle}>
+                    {copy.chartEffective}
+                  </h3>
                   <div className={styles.actionGroup}>
                     <button
                       type="button"
@@ -698,22 +676,7 @@ export function SeqView({
 
                 <div
                   className={styles.svgFrame}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={translateUiText("Click to zoom Effective HP chart", activeLocale)}
-                  onClick={(e) =>
-                    !isTextInteraction(e) &&
-                    setZoomModal({
-                      isOpen: true,
-                      chartKey: 'effective',
-                      scale: 1,
-                      translateX: 0,
-                      translateY: 0,
-                      isDragging: false,
-                      dragStartX: 0,
-                      dragStartY: 0,
-                    })
-                  }
+                  {...chartTrigger('effective', copy.chartEffective)}
                 >
                   <svg
                     ref={effectiveSvgRef}
@@ -772,14 +735,15 @@ export function SeqView({
                       colors={themeColors}
                     />
                     {/* Points & Labels */}
+                    {effectiveChartData.forecastD && <path d={effectiveChartData.forecastD} fill="none" stroke={themeColors.effective} strokeWidth="3" strokeDasharray="9 6" />}
                     {effectiveChartData.points.map((p) => (
                       <g key={`p-${p.stage}`}>
                         <circle
                           cx={p.x}
                           cy={p.y}
                           r={p.isMechanicsAdjusted ? 8.5 : 8.5}
-                          fill={themeColors.effective}
-                          stroke={themeColors.pointStroke}
+                          fill={p.stageItem.forecast ? themeColors.plotBg : themeColors.effective}
+                          stroke={p.stageItem.forecast ? themeColors.effective : themeColors.pointStroke}
                           strokeWidth="2.6"
                         />
 
@@ -796,7 +760,7 @@ export function SeqView({
                         <text
                           x={p.x}
                           y={p.y - 26}
-                          fill={themeColors.effective}
+                          fill={themeColors.label(themeColors.effective)}
                           fontSize="15.5"
                           fontWeight="bold"
                           fontFamily="Manrope, sans-serif"
@@ -860,22 +824,7 @@ export function SeqView({
 
                 <div
                   className={styles.svgFrame}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={translateUiText("Click to zoom Pure HP chart", activeLocale)}
-                  onClick={(e) =>
-                    !isTextInteraction(e) &&
-                    setZoomModal({
-                      isOpen: true,
-                      chartKey: 'pure',
-                      scale: 1,
-                      translateX: 0,
-                      translateY: 0,
-                      isDragging: false,
-                      dragStartX: 0,
-                      dragStartY: 0,
-                    })
-                  }
+                  {...chartTrigger('pure', copy.chartPure)}
                 >
                   <svg
                     ref={pureSvgRef}
@@ -925,14 +874,15 @@ export function SeqView({
                       stroke={themeColors.pure}
                       strokeWidth="3.5"
                     />
+                    {pureChartData.forecastD && <path d={pureChartData.forecastD} fill="none" stroke={themeColors.pure} strokeWidth="3" strokeDasharray="9 6" />}
                     {pureChartData.points.map((p) => (
                       <g key={`pure-p-${p.stage}`}>
                         <circle
                           cx={p.x}
                           cy={p.y}
                           r="8.5"
-                          fill={themeColors.pure}
-                          stroke={themeColors.pointStroke}
+                          fill={p.stageItem.forecast ? themeColors.plotBg : themeColors.pure}
+                          stroke={p.stageItem.forecast ? themeColors.pure : themeColors.pointStroke}
                           strokeWidth="2.6"
                         />
 
@@ -949,7 +899,7 @@ export function SeqView({
                         <text
                           x={p.x}
                           y={p.y - 26}
-                          fill={themeColors.pure}
+                          fill={themeColors.label(themeColors.pure)}
                           paintOrder="stroke"
                           stroke={themeColors.halo}
                           strokeWidth="3"
@@ -1016,22 +966,7 @@ export function SeqView({
 
                 <div
                   className={styles.svgFrame}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={translateUiText("Click to zoom Powercreep chart", activeLocale)}
-                  onClick={(e) =>
-                    !isTextInteraction(e) &&
-                    setZoomModal({
-                      isOpen: true,
-                      chartKey: 'powercreep',
-                      scale: 1,
-                      translateX: 0,
-                      translateY: 0,
-                      isDragging: false,
-                      dragStartX: 0,
-                      dragStartY: 0,
-                    })
-                  }
+                  {...chartTrigger('powercreep', copy.chartPowercreep)}
                 >
                   <svg
                     ref={powercreepSvgRef}
@@ -1081,14 +1016,15 @@ export function SeqView({
                       stroke={themeColors.powercreep}
                       strokeWidth="3.5"
                     />
+                    {powercreepChartData.forecastD && <path d={powercreepChartData.forecastD} fill="none" stroke={themeColors.powercreep} strokeWidth="3" strokeDasharray="9 6" />}
                     {powercreepChartData.points.map((p) => (
                       <g key={`pc-p-${p.stage}`}>
                         <circle
                           cx={p.x}
                           cy={p.y}
                           r="8.5"
-                          fill={themeColors.powercreep}
-                          stroke={themeColors.pointStroke}
+                          fill={p.stageItem.forecast ? themeColors.plotBg : themeColors.powercreep}
+                          stroke={p.stageItem.forecast ? themeColors.powercreep : themeColors.pointStroke}
                           strokeWidth="2.6"
                         />
 
@@ -1105,7 +1041,7 @@ export function SeqView({
                         <text
                           x={p.x}
                           y={p.y - 26}
-                          fill={themeColors.powercreep}
+                          fill={themeColors.label(themeColors.powercreep)}
                           paintOrder="stroke"
                           stroke={themeColors.halo}
                           strokeWidth="3"
@@ -1161,9 +1097,9 @@ export function SeqView({
               </div>
             </div>
 
-            <div className={styles.tableWrap} tabIndex={0}>
-              <table className={styles.table}>
-                <thead>
+            <div className={styles.tableWrap} data-scroll={horizontalScroll || undefined} tabIndex={horizontalScroll ? 0 : undefined}>
+              <table ref={tableRef} className={styles.table}>
+                <DatamineTableHead enabled={horizontalScroll}>
                   <tr>
                     <th>{copy.stage}</th>
                     <th>{copy.row}</th>
@@ -1173,33 +1109,30 @@ export function SeqView({
                     <th>{copy.statDef}</th>
                     <th>{copy.statCritResist}</th>
                     <th>{copy.powercreep}</th>
-                    <th>{copy.mechanicsCol}</th>
+                    {showMechanics && <th>{copy.mechanicsCol}</th>}
                   </tr>
-                </thead>
+                </DatamineTableHead>
                 <tbody>
-                  {stages.map((s) => {
+                  {allRows.map((s) => {
                     const bossName = isRu
-                      ? s.enemyNameRu || s.name_ru
-                      : s.enemyNameEn || s.name_en;
-                    const portrait = s.portrait || '/datamine/shared/media/Hotta/Content/Resources/UI/void/boss/placeholder-boss.webp';
+                      ? s.enemyNameRu || (s.forecast ? s.enemyCode : s.name_ru)
+                      : s.enemyNameEn || (s.forecast ? s.enemyCode : s.name_en);
+                    const portrait = s.portrait;
 
                     return (
-                      <tr key={`stage-row-${s.stage}`}>
+                      <tr key={`stage-row-${s.stage}`} className={s.forecast ? forecastStyles.row : undefined}>
                         <td>
-                          <strong>{s.stage}</strong>
+                          <span className={styles.stageLabel}>
+                            <strong>{s.stage}</strong>
+                            {s.forecast && <span className={forecastStyles.badge}>{forecastLabel}</span>}
+                          </span>
                         </td>
                         <td>
                           <div className={styles.enemyCell}>
-                            <button
+                            {portrait && <button
                               type="button"
                               className={styles.enemyAvatarBtn}
-                              onClick={() =>
-                                setBossModal({
-                                  isOpen: true,
-                                  title: bossName || s.codename,
-                                  image: portrait,
-                                })
-                              }
+                              onClick={() => setBossModal({title: bossName || s.codename, image: portrait})}
                               title={bossName || s.codename}
                             >
                               <img
@@ -1208,36 +1141,39 @@ export function SeqView({
                                 className={styles.enemyAvatar}
                                 loading="lazy"
                               />
-                            </button>
-                            {bossName ? (
+                            </button>}
+                            {bossName && portrait ? (
                               <button
                                 type="button"
                                 className={styles.enemyNameBtn}
-                                onClick={() =>
-                                  setBossModal({
-                                    isOpen: true,
-                                    title: bossName,
-                                    image: portrait,
-                                  })
-                                }
+                                onClick={() => setBossModal({title: bossName, image: portrait})}
                               >
                                 {bossName}
                               </button>
                             ) : (
-                              <code>{s.codename}</code>
+                              <code>{bossName || s.codename}</code>
                             )}
                           </div>
                         </td>
                         <td>{formatInteger(s.maxHealth)}</td>
-                        <td className={s.isMechanicsAdjusted ? styles.mechanicsAdjusted : ''}>
+                        {s.forecast ? <>
+                          <td>{formatInteger(s.effectiveHp)}</td>
+                          <td colSpan={3}>—</td>
+                          <td>{formatPercent(s.powercreep)}</td>
+                          {showMechanics && <td>—</td>}
+                        </> : <>
+                        <td className={s.isMechanicsAdjusted && !seqLostSeconds(s.stage) ? styles.mechanicsAdjusted : ''}>
                           {formatInteger(s.effectiveHp)}
-                          {s.isMechanicsAdjusted && ' *'}
+                          {s.isMechanicsAdjusted && !seqLostSeconds(s.stage) && ' *'}
                         </td>
                         <td>{s.atk ? formatInteger(s.atk) : '—'}</td>
                         <td>{s.def ? formatInteger(s.def) : '—'}</td>
                         <td>{formatCritResist(s.critResist)}</td>
                         <td>{formatPercent(s.powercreep)}</td>
-                        <td>{s.mechanicsNote || '—'}</td>
+                        {showMechanics && <td>{seqLostSeconds(s.stage)
+                          ? getMechanicsNote(s, isRu, copy.mechanicsNote, copy.combatTimeLost)
+                          : s.mechanicsNote || '—'}</td>}
+                        </>}
                       </tr>
                     );
                   })}
@@ -1252,15 +1188,12 @@ export function SeqView({
         <ChartHoverCard
           x={tooltip.x}
           y={tooltip.y}
-          eyebrow={`${copy.stage} ${tooltip.stage.stage}`}
-          portrait={
-            tooltip.stage.portrait ||
-            '/datamine/shared/media/Hotta/Content/Resources/UI/void/boss/placeholder-boss.webp'
-          }
+          eyebrow={`${copy.stage} ${tooltip.stage.stage}${tooltip.stage.forecast ? ' · ' + forecastLabel : ''}`}
+          portrait={tooltip.stage.portrait}
           name={
             (isRu
-              ? tooltip.stage.enemyNameRu || tooltip.stage.name_ru
-              : tooltip.stage.enemyNameEn || tooltip.stage.name_en) || tooltip.stage.codename
+              ? tooltip.stage.enemyNameRu
+              : tooltip.stage.enemyNameEn) || tooltip.stage.enemyCode || tooltip.stage.codename
           }
           value={
             tooltip.chartKey === 'powercreep'
@@ -1271,30 +1204,22 @@ export function SeqView({
             tooltip.chartKey !== 'powercreep' && (
               <>
                 {copy.powercreep}: {formatPercent(tooltip.stage.powercreep)}
-                {tooltip.stage.isMechanicsAdjusted ? ' *' : ''}
+                {!tooltip.stage.forecast && tooltip.stage.isMechanicsAdjusted ? ' *' : ''}
               </>
             )
           }
-          footer={getMechanicsNote(tooltip.stage, isRu, copy.mechanicsNote) || undefined}
+          footer={tooltip.stage.forecast ? undefined : getMechanicsNote(tooltip.stage, isRu, copy.mechanicsNote, copy.combatTimeLost) || undefined}
         />
       )}
 
       {/* Full-Screen Zoom Modal */}
       {zoomModal.isOpen && (
-        <div className={styles.modal}>
-          <div
-            className={styles.modalBackdrop}
-            onClick={() => setZoomModal((prev) => ({ ...prev, isOpen: false }))}
-          />
-          <div
-            className={styles.modalDialog}
-            role="dialog"
-            aria-modal="true"
-            aria-label={copy.zoomEyebrow}
-          >
+        <Modal isOpen onClose={closeZoom} size="full" viewportTopInset={0} ariaLabel={copy.zoomAria} initialFocusRef={resetZoom}
+          className={styles.modalDialog} overlayClassName={styles.modal}>
+          <div className={styles.zoomContent} onKeyDown={handleZoomKey}>
             <div className={styles.modalHeader}>
               <div>
-                <p className={styles.modalEyebrow}>{copy.zoomEyebrow}</p>
+                <p className={styles.modalEyebrow}>{copy.zoomEyebrow} · {Math.round(zoomModal.scale * 100)}%</p>
                 <h3 className={styles.modalTitle}>
                   {zoomModal.chartKey === 'effective'
                     ? copy.chartEffective
@@ -1307,16 +1232,14 @@ export function SeqView({
                 <button
                   type="button"
                   className={`${styles.button} ${styles.buttonSubtle}`}
-                  onClick={() =>
-                    setZoomModal((prev) => ({
-                      ...prev,
-                      scale: Math.max(0.5, prev.scale * 0.8),
-                    }))
-                  }
+                  aria-label={translateUiText('Zoom out', currentLocale)}
+                  disabled={zoomModal.scale === 0.5}
+                  onClick={() => changeZoom(0.8)}
                 >
                   −
                 </button>
                 <button
+                  ref={resetZoom}
                   type="button"
                   className={`${styles.button} ${styles.buttonSubtle}`}
                   onClick={() =>
@@ -1333,19 +1256,16 @@ export function SeqView({
                 <button
                   type="button"
                   className={`${styles.button} ${styles.buttonSubtle}`}
-                  onClick={() =>
-                    setZoomModal((prev) => ({
-                      ...prev,
-                      scale: Math.min(4, prev.scale * 1.25),
-                    }))
-                  }
+                  aria-label={translateUiText('Zoom in', currentLocale)}
+                  disabled={zoomModal.scale === 4}
+                  onClick={() => changeZoom(1.25)}
                 >
                   +
                 </button>
                 <button
                   type="button"
                   className={styles.button}
-                  onClick={() => setZoomModal((prev) => ({ ...prev, isOpen: false }))}
+                  onClick={closeZoom}
                 >
                   {copy.close}
                 </button>
@@ -1355,11 +1275,8 @@ export function SeqView({
             <p className={styles.modalHint}>{copy.zoomHint}</p>
 
             <div
+              {...viewportProps}
               className={styles.modalViewport}
-              onWheel={handleZoomWheel}
-              onMouseDown={handleZoomMouseDown}
-              onMouseMove={handleZoomMouseMove}
-              onMouseUp={handleZoomMouseUp}
             >
               <div
                 className={styles.modalCanvasWrap}
@@ -1407,10 +1324,11 @@ export function SeqView({
                       stroke={themeColors.effective}
                       strokeWidth="3.5"
                     />
+                    {effectiveChartData.forecastD && <path d={effectiveChartData.forecastD} fill="none" stroke={themeColors.effective} strokeWidth="3" strokeDasharray="9 6" />}
                     {effectiveChartData.points.map((p) => (
                       <g key={`zoom-pt-${p.stage}`}>
-                        <circle cx={p.x} cy={p.y} r="6" fill={themeColors.effective} />
-                        <text x={p.x} y={p.y - 26} fill={themeColors.effective} fontSize="14" textAnchor="middle">{p.label}</text>
+                        <circle cx={p.x} cy={p.y} r="6" fill={p.stageItem.forecast ? themeColors.plotBg : themeColors.effective} stroke={themeColors.effective} strokeWidth="2" />
+                        <text x={p.x} y={p.y - 26} fill={themeColors.label(themeColors.effective)} fontSize="14" textAnchor="middle">{p.label}</text>
                         <text x={p.x} y={effectiveChartData.margin.top + effectiveChartData.plotH + 24} fill={themeColors.axis} fontSize="14" textAnchor="middle">{p.stage}</text>
                       </g>
                     ))}
@@ -1449,10 +1367,11 @@ export function SeqView({
                       stroke={themeColors.pure}
                       strokeWidth="3.5"
                     />
+                    {pureChartData.forecastD && <path d={pureChartData.forecastD} fill="none" stroke={themeColors.pure} strokeWidth="3" strokeDasharray="9 6" />}
                     {pureChartData.points.map((p) => (
                       <g key={`zoom-pt-pure-${p.stage}`}>
                         <circle cx={p.x} cy={p.y} r="6" fill={themeColors.pure} />
-                        <text x={p.x} y={p.y - 26} fill={themeColors.pure} fontSize="14" textAnchor="middle">{p.label}</text>
+                        <text x={p.x} y={p.y - 26} fill={themeColors.label(themeColors.pure)} fontSize="14" textAnchor="middle">{p.label}</text>
                         <text x={p.x} y={pureChartData.margin.top + pureChartData.plotH + 24} fill={themeColors.axis} fontSize="14" textAnchor="middle">{p.stage}</text>
                       </g>
                     ))}
@@ -1491,10 +1410,11 @@ export function SeqView({
                       stroke={themeColors.powercreep}
                       strokeWidth="3.5"
                     />
+                    {powercreepChartData.forecastD && <path d={powercreepChartData.forecastD} fill="none" stroke={themeColors.powercreep} strokeWidth="3" strokeDasharray="9 6" />}
                     {powercreepChartData.points.map((p) => (
                       <g key={`zoom-pt-pc-${p.stage}`}>
-                        <circle cx={p.x} cy={p.y} r="6" fill={themeColors.powercreep} />
-                        <text x={p.x} y={p.y - 26} fill={themeColors.powercreep} fontSize="14" textAnchor="middle">{p.label}</text>
+                        <circle cx={p.x} cy={p.y} r="6" fill={p.stageItem.forecast ? themeColors.plotBg : themeColors.powercreep} stroke={themeColors.powercreep} strokeWidth="2" />
+                        <text x={p.x} y={p.y - 26} fill={themeColors.label(themeColors.powercreep)} fontSize="14" textAnchor="middle">{p.label}</text>
                         <text x={p.x} y={powercreepChartData.margin.top + powercreepChartData.plotH + 24} fill={themeColors.axis} fontSize="14" textAnchor="middle">{p.stage}</text>
                       </g>
                     ))}
@@ -1503,30 +1423,20 @@ export function SeqView({
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
-      {/* Boss Lightbox Modal */}
-      {bossModal.isOpen && (
-        <div className={styles.modal}>
-          <div
-            className={styles.modalBackdrop}
-            onClick={() => setBossModal((prev) => ({ ...prev, isOpen: false }))}
-          />
-          <div className={styles.bossModalDialog} role="dialog" aria-modal="true">
-            <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>{bossModal.title}</h3>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.buttonSubtle}`}
-                onClick={() => setBossModal((prev) => ({ ...prev, isOpen: false }))}
-              >
-                ✕
-              </button>
-            </div>
-            <img src={bossModal.image} alt={bossModal.title} className={styles.bossModalImg} />
-          </div>
-        </div>
+      {bossModal && (
+        <MediaLightbox
+          isOpen
+          onClose={closeBoss}
+          src={gameAsset(bossModal.image, 'png')}
+          webpSrc={bossModal.image}
+          title={bossModal.title}
+          alt={bossModal.title}
+          locale={currentLocale}
+          zoomable={false}
+        />
       )}
       <SeqFormulaInfo
         isOpen={formulaOpen}

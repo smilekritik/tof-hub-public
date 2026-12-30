@@ -21,7 +21,8 @@ export interface ChartHoverCardProps {
 /** Hover card shared by the datamine charts (Sequential, Bygone). */
 export function ChartHoverCard({ x, y, eyebrow, portrait, name, value, meta, footer }: ChartHoverCardProps) {
   return (
-    <div className={styles.card} role="status" style={{ left: x, top: y }}>
+    <div className={styles.card} role="status" data-below={y < 200 || undefined}
+      style={{ left: `clamp(var(--inset), ${x}px, 100vw - var(--inset))`, top: y }}>
       <p className={styles.eyebrow}>{eyebrow}</p>
       <div className={styles.enemy}>
         {portrait && <img src={portrait} alt="" className={styles.portrait} />}

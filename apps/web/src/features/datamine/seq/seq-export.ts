@@ -1,4 +1,5 @@
-import type { SeqStageItem, SeqChartKey } from './seq-types';
+import { seqLostSeconds } from './seq-domain';
+import type { SeqChartRow, SeqChartKey } from './seq-types';
 
 /**
  * Generates and downloads a CSV export for Sequential stages.
@@ -12,15 +13,18 @@ export interface SeqRequiredDamageExport {
   baseDamagePercent: number;
 }
 
-export function exportSeqCsv(
-  stages: SeqStageItem[],
-  chartKey: SeqChartKey,
-  stageLimit: number = 35,
-  required?: SeqRequiredDamageExport
-): void {
-  if (!Array.isArray(stages) || stages.length === 0) return;
+// Some names originate in external forecasts. Keep them text in spreadsheets.
+function csvText(value: string | undefined | null) {
+  const text = (value ?? '').replace(/[\r\n]+/g, ' ');
+  const prefix = /^[\s\p{Cf}]*[=+@-]/u.test(text) ? "'" : '';
+  return '"' + prefix + text.replaceAll('"', '""') + '"';
+}
 
-  const fileName = `${chartKey}-sequential-stage-1-to-${stageLimit}.csv`;
+export function buildSeqCsv(
+  input: SeqChartRow[],
+  chartKey: SeqChartKey,
+  required?: SeqRequiredDamageExport
+): string {
   let headers: string[] = [];
   let rows: string[] = [];
 
@@ -36,50 +40,58 @@ export function exportSeqCsv(
       'SpaceSupportSequentialLevel',
       'SequentialDamageBonus',
       'BaseDamagePercent',
+      'LostCombatSeconds',
       'RequiredCactusDamage150s',
+      'Forecast', 'AssumedDef',
     ];
-    rows = stages.map((s) => {
+    rows = input.map((s) => {
       const value = required?.requiredDamage.get(s.stage);
       return [
         s.stage,
-        `"${s.enemyNameEn || s.codename}"`,
+        csvText(s.enemyNameEn || s.codename),
         s.maxHealth,
-        s.def ?? '',
+        s.forecast ? '' : s.def ?? '',
         percent(required?.resistIgnore),
         required?.supportLevel ?? '',
         percent(required?.damageBonus),
         percent(required?.baseDamagePercent),
+        seqLostSeconds(s.stage),
         value === undefined ? '' : Math.round(value),
+        s.forecast ? 'CN' : '', s.forecast ? s.assumedDef : '',
       ].join(',');
     });
   } else if (chartKey === 'pure') {
-    headers = ['Stage', 'Codename', 'MaxHealth', 'Atk', 'Def', 'CritResist', 'Powercreep'];
-    rows = stages.map((s) =>
+    headers = ['Stage', 'Codename', 'MaxHealth', 'Atk', 'Def', 'CritResist', 'Powercreep', 'Forecast'];
+    rows = input.map((s) =>
       [
         s.stage,
-        `"${s.enemyNameEn || s.codename}"`,
+        csvText(s.enemyNameEn || s.codename),
         s.maxHealth,
-        s.atk ?? '',
-        s.def ?? '',
-        s.critResist,
-        s.powercreep.toFixed(2) + '%',
+        ...(s.forecast ? ['', '', '', s.powercreep.toFixed(2) + '%', 'CN'] : [s.atk ?? '', s.def ?? '', s.critResist, s.powercreep.toFixed(2) + '%', '']),
       ].join(',')
     );
   } else {
     // powercreep
-    headers = ['Stage', 'Codename', 'EffectiveHp', 'PowercreepPercent', 'MechanicsNote'];
-    rows = stages.map((s) =>
+    headers = ['Stage', 'Codename', 'EffectiveHp', 'PowercreepPercent', 'MechanicsNote', 'Forecast'];
+    rows = input.map((s) =>
       [
         s.stage,
-        `"${s.enemyNameEn || s.codename}"`,
+        csvText(s.enemyNameEn || s.codename),
         s.effectiveHp,
         s.powercreep.toFixed(2) + '%',
-        `"${s.mechanicsNote}"`,
+        s.forecast ? '' : csvText(s.mechanicsNote),
+        s.forecast ? 'CN' : '',
       ].join(',')
     );
   }
 
-  const csvContent = [headers.join(','), ...rows].join('\n');
+  return [headers.join(','), ...rows].join('\n');
+}
+
+export function exportSeqCsv(input: SeqChartRow[], chartKey: SeqChartKey, required?: SeqRequiredDamageExport): void {
+  if (!input.length) return;
+  const fileName = `${chartKey}-sequential-stage-${input[0].stage}-to-${input.at(-1)?.stage}.csv`;
+  const csvContent = buildSeqCsv(input, chartKey, required);
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

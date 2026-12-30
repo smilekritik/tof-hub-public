@@ -1,15 +1,16 @@
 'use client';
 
-import {useLayoutEffect, useRef} from 'react';
+import {useLayoutEffect, useRef, type ReactNode} from 'react';
 import {useSiteHeaderInset} from '@/components/site-shell/use-site-header-inset';
+import styles from './datamine-table-head.module.css';
 
 /** Keep the actual header inside its horizontal scroll panel and bounded by its table. */
-export function useTableHeader(enabled = true) {
-  const tableRef = useRef<HTMLTableElement>(null);
+export function DatamineTableHead({children, enabled = true}: {children: ReactNode; enabled?: boolean}) {
   const headerRef = useRef<HTMLTableSectionElement>(null);
   const inset = useSiteHeaderInset(enabled);
   useLayoutEffect(() => {
-    const table = tableRef.current, header = headerRef.current;
+    const header = headerRef.current;
+    const table = header?.closest('table');
     if (!enabled || !table || !header) return;
     let offset = 0, frame = 0;
     const update = () => {
@@ -34,5 +35,5 @@ export function useTableHeader(enabled = true) {
       header.style.removeProperty('--table-header-offset');
     };
   }, [enabled, inset]);
-  return {tableRef, headerRef};
+  return <thead ref={headerRef} className={enabled ? styles.header : undefined}>{children}</thead>;
 }

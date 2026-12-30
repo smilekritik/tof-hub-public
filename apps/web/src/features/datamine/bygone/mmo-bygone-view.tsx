@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EmptyState } from '@tof-hub/ui';
+import { SegmentedGroup, EmptyState } from '@tof-hub/ui';
 import { gameAsset } from '@tof-hub/game-assets';
 import type { HandbookMmoBygoneData, HandbookMmoBygoneMedia } from '../contracts/handbook';
 import { useHandbookText } from '../handbook/sections/handbook-ui';
@@ -127,17 +127,17 @@ export function MmoBygoneView({ data, portraits, identities, combatIcons, select
     <section className={styles.section} aria-labelledby="mmo-bygone-charts"><div className={styles.sectionInner}>
       <div className={styles.sectionHeader}><h2 className={styles.sectionTitle} id="mmo-bygone-charts">{copy.chartsTitle}</h2><div className={`${styles.chartsControls} ${mmo.controls}`}>
         {data.rounds.length > 1 && <label className={mmo.rangeField}>{t('Season', 'Сезон')}<select className={mmo.season} value={season.id} onChange={event => {setSeason(event.target.value); setFloor(String(data.rounds.find(entry => entry.id === event.target.value)?.rounds.at(-1)?.index ?? ''));}}>{data.rounds.map(entry => <option key={entry.id} value={entry.id}>{entry.id}</option>)}</select></label>}
-        <div className={styles.controlItem}><span className={styles.controlLabel}>{copy.ctrlRange}</span><div className={styles.segmentedSwitch} role="group" aria-label={t('Floor range', 'Диапазон этажей')}>
+        <div className={styles.controlItem}><span className={styles.controlLabel}>{copy.ctrlRange}</span><SegmentedGroup className={styles.segmentedSwitch} role="group" aria-label={t('Floor range', 'Диапазон этажей')}>
           <button type="button" className={`${styles.switchBtn} ${range.preset === 'latest20' ? styles.isActive : ''}`} aria-pressed={range.preset === 'latest20'} onClick={latest}>{copy.rangeLatest20}</button>
           <button type="button" className={`${styles.switchBtn} ${range.preset === 'all' ? styles.isActive : ''}`} aria-pressed={range.preset === 'all'} onClick={() => {setSearch(''); setRange({minFloor: first, maxFloor: last, preset: 'all'});}}>{copy.rangeAll}</button>
-        </div></div>
-        <div className={styles.controlItem}><span className={styles.controlLabel}>{t('Floors', 'Этажи')}</span><div className={styles.segmentedSwitch} role="group" aria-label={t('Chart floors', 'Этажи на графиках')}>
+        </SegmentedGroup></div>
+        <div className={styles.controlItem}><span className={styles.controlLabel}>{t('Floors', 'Этажи')}</span><SegmentedGroup className={styles.segmentedSwitch} role="group" aria-label={t('Chart floors', 'Этажи на графиках')}>
           {(['all', 'boss'] as const).map(value => <button key={value} type="button" className={`${styles.switchBtn} ${filter === value ? styles.isActive : ''}`} aria-pressed={filter === value} onClick={() => chooseFilter(value)}>{value === 'all' ? t('All', 'Все') : t('Bosses', 'Боссы')}</button>)}
-        </div></div>
+        </SegmentedGroup></div>
         <label className={mmo.rangeField}>{t('From', 'От')}<input type="number" min={first} max={range.maxFloor} value={range.minFloor} onChange={event => {if (event.target.value) {setSearch(''); const value = Math.max(first, Math.min(range.maxFloor, Number(event.target.value))); setRange({...range, minFloor: value, preset: 'custom'}); if (selected.index < value) setFloor(String(value));}}} /></label>
         <label className={mmo.rangeField}>{t('To', 'До')}<input type="number" min={range.minFloor} max={last} value={range.maxFloor} onChange={event => {if (event.target.value) {setSearch(''); const value = Math.min(last, Math.max(range.minFloor, Number(event.target.value))); setRange({...range, maxFloor: value, preset: 'custom'}); if (selected.index > value) setFloor(String(value));}}} /></label>
         <span className={styles.rangeStatus} aria-live="polite">{formatRangeStatus(copy.rangeStatus, range.minFloor, range.maxFloor, chartRounds.length)}</span>
-        <div className={styles.controlItem}><span className={styles.controlLabel}>{copy.chartPalette}</span><div className={styles.segmentedSwitch} role="group" aria-label={t('Chart palette', 'Палитра графиков')}>{(['light', 'dark'] as const).map(value => <button key={value} type="button" className={`${styles.switchBtn} ${theme === value ? styles.isActive : ''}`} aria-pressed={theme === value} onClick={() => {setTheme(value); localStorage.setItem('tof-datamine-bygone-chart-theme', value);}}>{value === 'light' ? copy.paletteLight : copy.paletteDark}</button>)}</div></div>
+        <div className={styles.controlItem}><span className={styles.controlLabel}>{copy.chartPalette}</span><SegmentedGroup className={styles.segmentedSwitch} role="group" aria-label={t('Chart palette', 'Палитра графиков')}>{(['light', 'dark'] as const).map(value => <button key={value} type="button" className={`${styles.switchBtn} ${theme === value ? styles.isActive : ''}`} aria-pressed={theme === value} onClick={() => {setTheme(value); localStorage.setItem('tof-datamine-bygone-chart-theme', value);}}>{value === 'light' ? copy.paletteLight : copy.paletteDark}</button>)}</SegmentedGroup></div>
       </div></div>
       <div className={styles.chartStack}>
         <MmoBygoneChart rounds={chartRounds} allRounds={filteredRounds} portraits={portraits} selected={selected.index} field="hp" label={t('Bygone MMO: maximum known enemy HP', 'Былой фантазм MMO: максимум известных ОЗ противника')} theme={theme} onSelect={chooseFloor} onZoom={factor => chooseWindow(selected.index, Math.max(2, rangeRounds.length * factor))} onReset={latest} />
@@ -149,7 +149,7 @@ export function MmoBygoneView({ data, portraits, identities, combatIcons, select
       <div className={styles.floorsHeader}><div><h2 className={styles.sectionTitle} id="mmo-bygone-floors">{t('Floors', 'Этажи')}</h2><p className={styles.sectionBody}>{t('HP includes floor HP stacks. Other attributes use source baselines.', 'ОЗ учитывают стаки HP этажа. Остальные характеристики показаны по исходной базе.')}</p></div>
         <div className={styles.searchWrap}><input className={styles.searchInput} type="search" value={search} aria-label={t('Find a floor or enemy', 'Найти этаж или противника')} placeholder={t('Find a floor or enemy…', 'Найти этаж или противника…')} onChange={event => {const value = event.target.value; setSearch(value); if (/^\d+$/.test(value) && filteredRounds.some(round => round.index === Number(value))) {setFloor(value); setRange({...mmoBygoneWindow(rounds, Number(value)), preset: 'custom'});}}} /></div>
       </div>
-      <div className={styles.filterBar}><div className={styles.segmentedSwitch} role="group" aria-label={t('Floor filters', 'Фильтры этажей')}>{(['all', 'boss'] as const).map(value => <button key={value} type="button" className={`${styles.switchBtn} ${filter === value ? styles.isActive : ''}`} aria-pressed={filter === value} onClick={() => chooseFilter(value)}>{value === 'all' ? copy.filterAll : t('Boss floors', 'Этажи с боссом')}</button>)}</div>
+      <div className={styles.filterBar}><SegmentedGroup className={styles.segmentedSwitch} role="group" aria-label={t('Floor filters', 'Фильтры этажей')}>{(['all', 'boss'] as const).map(value => <button key={value} type="button" className={`${styles.switchBtn} ${filter === value ? styles.isActive : ''}`} aria-pressed={filter === value} onClick={() => chooseFilter(value)}>{value === 'all' ? copy.filterAll : t('Boss floors', 'Этажи с боссом')}</button>)}</SegmentedGroup>
         <div className={styles.actionGroup}>
           {previousRound ? <a href={floorHref(previousRound.index)} className={`${styles.button} ${styles.buttonSubtle} ${mmo.floorNavLink}`} aria-label={t('Previous floor', 'Предыдущий этаж')} onClick={event => followBygoneFloorLink(event, () => chooseFloor(previousRound.index))}>←</a> : <button type="button" className={`${styles.button} ${styles.buttonSubtle}`} disabled aria-label={t('Previous floor', 'Предыдущий этаж')}>←</button>}
           <span className={mmo.status}>{t('Floor', 'Этаж')} {selected.index}</span>

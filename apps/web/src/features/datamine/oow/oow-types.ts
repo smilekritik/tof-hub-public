@@ -70,12 +70,12 @@ export interface OowEnemy {
   monsterType?: string;
   enemyKind: 'normal' | 'elite' | 'boss';
   count: number;
-  level: number;
+  level?: number;
   hp: number;
   combinedHp: number;
   hpFormatted?: string;
-  atk: number;
-  def: number;
+  atk?: number;
+  def?: number;
   effectiveHp: number;
   effHpFormatted?: string;
   image?: string | null;
@@ -118,20 +118,28 @@ export interface OowFloorDifficulty {
 
 export interface OowFloor {
   floor: number;
-  unlockDay: number;
+  unlockDay?: number;
+  sourceFloor?: number;
+  baseMaxHp?: number;
   mobCount: number;
   totalHp: number;
   maxHp: number;
   resistPercent: number;
   effectiveHp: number;
-  effectiveHpFormatted: string;
+  effectiveHpFormatted?: string;
   maxMobEffectiveHp: number;
-  maxMobEffectiveHpFormatted: string;
+  maxMobEffectiveHpFormatted?: string;
   dropBuffs: (string | OowBuff | any)[];
   resistanceInfo?: OowResistanceInfo;
   enemies: OowEnemy[];
   difficultySchedule?: OowFloorDifficulty;
   [key: string]: unknown;
+}
+
+/** Native season shards include combat fields that are unavailable for a projection. */
+export interface OowSeasonFloor extends OowFloor {
+  unlockDay: number;
+  enemies: (OowEnemy & {level: number; atk: number; def: number})[];
 }
 
 export interface OowSeasonSummary {
@@ -180,7 +188,11 @@ export interface OowMainEnemyItem {
   hasSeparator?: boolean;
 }
 
+export type OowChartFloor = Pick<OowFloor, 'floor' | 'totalHp' | 'effectiveHp' | 'maxHp' | 'maxMobEffectiveHp'>;
+
 export interface OowViewProps {
+  forecast?: import('@tof-hub/contracts').OowForecast | null;
+  initialForecast?: boolean;
   initialEffectCatalog?: { modes: Record<'standard' | 'mmo', import('../components/encounter-effect-catalog').EncounterCatalogEffect[]> } | null;
   initialBossCards?: import('../fce/fce-types').FceViewProps['initialCards'];
   initialSummary?: OowCurrentSummaryDataset | null;
@@ -190,6 +202,7 @@ export interface OowViewProps {
   initialSeason?: number | null;
   initialFloor?: number | null;
   initialMob?: string | null;
+  initialChartFloors?: Record<number, OowChartFloor[]>;
   initialFloors?: OowFloor[];
   initialLangQuery?: string;
 }

@@ -97,6 +97,23 @@ test('unique-player counter covers the full selection and current names survive 
   await expect(counter).toHaveText(before!);
 });
 
+test('raid list headings follow the site header on desktop and mobile', async ({page}) => {
+  await page.goto('/datamine/raids/?tab=ranking&region=AP&layout=list&lang=en', {waitUntil: 'domcontentloaded'});
+  const list = page.getByRole('table', {name: 'Raid rankings', exact: true});
+  await expect(list).toBeVisible({timeout: 30000});
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height: 720});
+    await list.evaluate(table => {
+      window.scrollBy(0, table.getBoundingClientRect().top + 200);
+      table.parentElement!.scrollLeft = 200;
+    });
+    await expect.poll(() => list.locator('thead').evaluate(header => {
+      const inset = document.querySelector('[data-site-header]')!.getBoundingClientRect().bottom;
+      return Math.abs(header.getBoundingClientRect().top - inset);
+    })).toBeLessThan(2);
+  }
+});
+
 test('S16 teams, filtering, current names and player statistics through comparison', async ({page, context, baseURL}) => {
   await context.addCookies([{name: 'tof_locale', value: 'en', url: baseURL!}]);
   const hydration: string[] = [];
@@ -104,7 +121,7 @@ test('S16 teams, filtering, current names and player statistics through comparis
   await page.goto('/datamine/raids/?tab=ranking&season=S16&layout=teams&unique=0&region=AP', {waitUntil: 'domcontentloaded'});
   const ranking = page.getByRole('region', {name: 'Raid rankings', exact: true});
   await expect(page.locator('[data-ranking-ready="true"]')).toBeVisible({timeout: 60000});
-  await expect(ranking.getByRole('article')).toHaveCount(24);
+  await expect(ranking.getByRole('article')).toHaveCount(25);
   expect(await ranking.getByRole('button', {name: /^S\d+$/}).allTextContents()).toEqual(Array.from({length: 16}, (_, index) => `S${index + 1}`));
   await expect(ranking.getByText('00:27:496', {exact: true}).first()).toBeVisible();
   await expect(ranking.getByRole('heading')).toHaveCount(0);
@@ -117,18 +134,19 @@ test('S16 teams, filtering, current names and player statistics through comparis
   await expect(ranking.getByRole('button', {name: 'ネローローツ', exact: true})).toHaveCount(1);
   await expect(page).toHaveURL(/unique=1/);
   await ranking.getByRole('textbox').fill('nightcore');
-  await expect(ranking.getByRole('article')).toHaveCount(1);
-  await expect(ranking.getByRole('article').first()).toHaveAccessibleName('AP · #2');
-  await expect(ranking.getByRole('article').first().locator('[data-raid-player]')).toHaveCount(8);
+  await expect(ranking.getByRole('article')).toHaveCount(2);
+  for (const place of ['AP · #4', 'AP · #8']) {
+    const team = ranking.getByRole('article', {name: place, exact: true});
+    await expect(team.getByRole('button', {name: 'nightcore', exact: true})).toBeVisible();
+    await expect(team.locator('[data-raid-player]')).toHaveCount(8);
+  }
   await ranking.getByRole('textbox').fill('');
-  await expect(ranking.getByRole('article')).not.toHaveCount(1);
+  await expect(ranking.getByRole('article')).not.toHaveCount(2);
   await ranking.getByRole('radio', {name: 'List', exact: true}).click();
   await expect.poll(() => ranking.getByRole('radiogroup', {name: 'Display', exact: true}).evaluate(toggle => new DOMMatrixReadOnly(getComputedStyle(toggle, '::before').transform).m41)).toBeGreaterThan(40);
   const list = ranking.getByRole('table', {name: 'Raid rankings', exact: true});
   await expect(list).toBeVisible();
   expect(await list.getByRole('img').evaluateAll(icons => icons.slice(0, 8).map(icon => icon.getAttribute('aria-label')))).toEqual(['DPS', 'DPS', 'DPS', 'Tank', 'Healer', 'Healer', 'Healer', 'Healer']);
-  await list.evaluate(table => window.scrollTo(0, table.getBoundingClientRect().top + window.scrollY + 200));
-  await expect.poll(() => list.locator('thead').evaluate(header => header.getBoundingClientRect().bottom)).toBeLessThan(0);
   await page.route('**/api/v1/ranking/player-names', route => route.fulfill({json: {available: true, entries: [{identifier: '47300474936903', nickname: 'Current Sr1ver', observedAt: '2026-10-26T10:00:00.000Z'}]}}));
   await ranking.getByRole('button', {name: 'Current nicknames', exact: true}).click();
   await ranking.getByRole('button', {name: 'Current Sr1ver', exact: true}).first().click();

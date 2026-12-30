@@ -657,3 +657,18 @@
   backdrop-filter: none !important;
   background: #0c0a14 !important;
 }
+
+.bossChoices .forecastChoice { border: 1px dashed var(--dm-gold, #f5d97a); }
+.forecastBadge {
+  position: absolute;
+  left: 72px;
+  top: 80px;
+  z-index: 4;
+  padding: 10px 20px;
+  color: #f5d97a;
+  background: #101218dd;
+  border: 2px dashed currentColor;
+  border-radius: 12px;
+  font-size: 30px;
+  font-weight: 700;
+}

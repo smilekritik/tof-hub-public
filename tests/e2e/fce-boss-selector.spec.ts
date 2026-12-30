@@ -40,7 +40,9 @@ test('FCE shows the verified last phase for Laurent and does not invent missing 
   await page.goto('/datamine/fce/?boss=laurent');
   const plate = page.locator('ul[aria-label="Laurent"]');
   await expect(plate).toContainText('Phase 5');
-  await expect(plate).toContainText(String(Number((stats.fields.MaxHealth / 1e7).toFixed(2))) + ' G');
+  const hp = stats.fields.MaxHealth;
+  const hpLabel = hp >= 1e12 ? Number((hp / 1e12).toFixed(2)) + ' T' : Number((hp / 1e9).toFixed(2)) + ' G';
+  await expect(plate.getByTitle(hp.toLocaleString('en-US'))).toContainText(hpLabel);
   await expect(plate).toContainText(String(Number(stats.derived.resistPct.physical.toFixed(1))) + '%');
   await expect(plate).toContainText(String(Number(stats.derived.finalCritDefPct.toFixed(1))) + '%');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('tof_fce_last_boss_standard'))).toBe('laurent');

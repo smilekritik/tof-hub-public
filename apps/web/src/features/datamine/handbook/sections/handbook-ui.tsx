@@ -12,7 +12,7 @@ import { gameAsset } from '@tof-hub/game-assets';
 import { useI18n, formatFixed, formatNumber } from '@/lib/i18n';
 import type { HandbookItem, ItemCounts, Localized } from '../../contracts/handbook';
 import styles from './sections.module.css';
-import {useTableHeader} from './use-table-header';
+import {DatamineTableHead} from '../../components/datamine-table-head';
 
 export type HandbookLocale = Locale;
 
@@ -54,13 +54,12 @@ export function HandbookTable({ columns, rows, caption, heading, compact = false
   stickyHeader?: boolean;
 }) {
   const [hoveredColumn, setHoveredColumn] = React.useState<number | null>(null);
-  const {tableRef, headerRef} = useTableHeader(stickyHeader);
   const fixedWidth = columns.length > 0 && columns.every((column) => column.width !== undefined)
     ? columns.reduce((sum, column) => sum + column.width!, 0) : undefined;
   return (
     <div className={styles.tableWrap}>
       {heading}
-      <table ref={tableRef} className={`${styles.table} ${compact === 'dense' ? styles.tableDense : compact ? styles.tableCompact : ''}`}
+      <table className={`${styles.table} ${compact === 'dense' ? styles.tableDense : compact ? styles.tableCompact : ''}`}
         data-header-hover={highlightColumnHeader || undefined}
         data-row-hover={highlightRowOnHover || undefined}
         style={fixedWidth ? { tableLayout: 'fixed', minWidth: fixedWidth } : undefined}
@@ -71,13 +70,13 @@ export function HandbookTable({ columns, rows, caption, heading, compact = false
         onMouseLeave={highlightColumnHeader ? () => setHoveredColumn(null) : undefined}>
         {caption && <caption className="sr-only">{caption}</caption>}
         {fixedWidth && <colgroup>{columns.map((column, index) => <col key={index} style={{ width: `${column.width! / fixedWidth * 100}%` }} />)}</colgroup>}
-        <thead ref={headerRef}>
+        <DatamineTableHead enabled={stickyHeader}>
           <tr>
             {columns.map((column, index) => (
                 <th key={index} scope="col" data-column-hover={highlightColumnHeader && hoveredColumn === index || undefined} data-divider={column.divider} data-pinned={index === 0 && column.pinned || undefined} data-align={column.align ?? (index === 0 ? 'start' : 'end')}>{column.label}</th>
             ))}
           </tr>
-        </thead>
+        </DatamineTableHead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.key} data-highlight={row.highlight || undefined} data-separator-before={row.separatorBefore || undefined}>

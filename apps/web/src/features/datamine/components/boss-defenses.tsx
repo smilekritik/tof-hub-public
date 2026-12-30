@@ -1,3 +1,4 @@
+import {compactHp} from './hp-format';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { ExportButton } from '@tof-hub/ui';
 import { gameAsset } from '@tof-hub/game-assets';
@@ -58,7 +59,7 @@ export function BossBaseStats({ data, hpIcon, critIcon, className, style, label 
   const defs = [fields.PhyDefBase, fields.FireDefBase, fields.IceDefBase, fields.ThunderDefBase, fields.SuperpowerDefBase];
   return <ul className={`${styles.plate} ${styles.basePlate} ${className ?? ''}`} style={style} aria-label={label}>
     <li className={styles.phase}><span>{t('Phase', 'Фаза')} {data.phase} · {t('Lv.', 'Ур.')} {data.level}</span></li>
-    <li title={num(fields.MaxHealth)}>{hpIcon && <img src={gameAsset(hpIcon)} alt="" />}<span>{t('Base HP', 'Базовые ОЗ')}</span><b>{compact.format(fields.MaxHealth)}</b></li>
+    <li title={num(fields.MaxHealth)}>{hpIcon && <img src={gameAsset(hpIcon)} alt="" />}<span>{t('Base HP', 'Базовые ОЗ')}</span><b>{compactHp(fields.MaxHealth, compact)}</b></li>
     <li title={num(fields.CommonAtkBase)}><span>{t('Base ATK', 'Базовая АТК')}</span><b>{compact.format(fields.CommonAtkBase)}</b></li>
     {defs.every(value => value === defs[0])
       ? <li title={num(defs[0])}><img src={gameAsset(resistanceIcons.phys)} alt="" /><span>{t('Base DEF', 'Базовый DEF')}</span><b>{compact.format(defs[0])}</b></li>
@@ -79,7 +80,6 @@ export interface BossDefensesData {
   maxHealth: number | null;
 }
 
-/** Phase, HP in G (`MaxHealth / 1e7`, as on Origin of War), resistances (one chip when equal) and crit resistance. */
 export function BossDefenses({ data, phase, hpIcon, critIcon, className, style, label }: {
   data: BossDefensesData;
   phase?: number | null;
@@ -90,11 +90,13 @@ export function BossDefenses({ data, phase, hpIcon, critIcon, className, style, 
   label: string;
 }) {
   const { locale, t } = useHandbookText();
+  // FCE and raids provide actual MaxHealth. OoW's seasonal normalization is specific to OoW.
+  const compact = new Intl.NumberFormat(locale, {notation: 'compact', maximumSignificantDigits: 4});
   const resistValues = [...new Set(ELEMENTS.map(([key]) => percent(data.resistPct[key])))];
   return <ul className={`${styles.plate} ${className ?? ''}`} style={style} aria-label={label}>
     {phase != null && <li className={styles.phase}><span>{t('Phase', 'Фаза')} {phase}</span></li>}
     {data.maxHealth != null && <li title={data.maxHealth.toLocaleString(locale)}>
-      {hpIcon && <img src={gameAsset(hpIcon)} alt="" />}<span>{t('HP', 'HP')}</span><b>{`${Number((data.maxHealth / 1e7).toFixed(2))} G`}</b>
+      {hpIcon && <img src={gameAsset(hpIcon)} alt="" />}<span>{t('HP', 'HP')}</span><b>{compactHp(data.maxHealth, compact)}</b>
     </li>}
     {resistValues.length === 1
       ? <li><img src={gameAsset(resistanceIcons.phys)} alt="" /><span>{t('Resists', 'Резисты')}</span><b>{resistValues[0]}</b></li>

@@ -10,7 +10,9 @@
 .canvasPanel { border: 1px solid rgba(255,255,255,.1); background: #10151b; border-radius: 0.875rem; overflow: hidden; min-width: 0; }
 .scroller { overflow: auto; scrollbar-width: thin; background-image: radial-gradient(circle, rgba(111,174,177,.12) 1px, transparent 1px); background-size: 1.125rem 1.125rem; background-attachment: local; }
 .panHint { padding: 0 1.125rem 0.875rem; margin: 0; color: #aaa6b2; font-size: 0.6875rem; line-height: 1.6; }
-.canvas { position: relative; margin: auto; }
+.scroller { touch-action: pan-x pan-y; overflow-anchor: none; }
+@media (any-pointer: coarse) { .scroller { max-height: 65dvh; } }
+.canvas { position: relative; margin: auto; transform-origin: top left; }
 .connections { position: absolute; inset: 0; pointer-events: none; }
 .connections path { stroke: #40505c; stroke-width: 2; fill: none; }
 .connections path[data-active="true"] { stroke: #77c4bb; }

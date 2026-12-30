@@ -56,3 +56,7 @@ confirmed primary enemy and use the processor's placeholder bases 180/2
 are calculations from the extracted `BigSecret_Boss` scaling template, not
 a specific enemy. The visible chart and CSV use raw buff-stack curves, not
 these legacy estimates. Retain the distinction when consuming the JSON.
+
+## Forecast
+
+The runtime generator uses only Global floor records. It requires two matching cycles, 8% ordinary steps and alternating weakness pairs. A placeholder must duplicate the last known floor. The projection rounds the previous stack count times 1.08 to the nearest integer and stops before a possible jump, four-element room or unsupported row. Confirmed floors always take precedence.

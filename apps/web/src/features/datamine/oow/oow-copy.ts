@@ -60,10 +60,8 @@ export interface OowCopyTable {
   downloadCsvLabel: string;
   historyChartTitle: string;
   historyChartDescription: string;
-  jumpTitleFloor: string;
-  jumpTitleSeason: string;
-  jumpSubFloor: string;
-  jumpSubSeason: string;
+  jumpTitle: string;
+  jumpDescription: string;
   seasonToSeasonLabel: string;
   floorToFloorLabel: string;
   diffFloorTitle: string;
@@ -115,8 +113,6 @@ export interface OowCopyTable {
   dblClickEnlarge: string;
   moveToTop: string;
   moveDown: string;
-  jumpSeasonButton: string;
-  jumpFloorButton: string;
   blueprintId: string;
   defenseShieldPrefix: string;
   defenseCritResPrefix: string;
@@ -198,10 +194,8 @@ export const OOW_COPY: Record<Locale, (Record<'en' | 'ru', OowCopyTable>)['en']>
     downloadCsvLabel: 'Download CSV',
     historyChartTitle: 'Historical final-floor inflation',
     historyChartDescription: 'Final boss HP from the first season to now — raw vs effective on a logarithmic scale.',
-    jumpTitleFloor: 'Floor-over-floor HP jump',
-    jumpTitleSeason: 'Season-over-season HP growth (per floor)',
-    jumpSubFloor: '% increase of each floor vs the previous floor.',
-    jumpSubSeason: '% growth of each floor vs the same floor last season.',
+    jumpTitle: 'Final boss HP change by season',
+    jumpDescription: 'Each point compares the last floors of two consecutive seasons.',
     seasonToSeasonLabel: 'Season to Season',
     floorToFloorLabel: 'Floor to Floor',
     diffFloorTitle: 'Day-by-Day Difficulty & Dates',
@@ -253,8 +247,6 @@ export const OOW_COPY: Record<Locale, (Record<'en' | 'ru', OowCopyTable>)['en']>
     dblClickEnlarge: 'Double-click to enlarge',
     moveToTop: 'Move to top',
     moveDown: 'Restore down',
-    jumpSeasonButton: 'Season → Season',
-    jumpFloorButton: 'Floor → Floor',
     blueprintId: 'Blueprint ID',
     defenseShieldPrefix: 'Shield',
     defenseCritResPrefix: 'Crit Res',
@@ -333,11 +325,9 @@ export const OOW_COPY: Record<Locale, (Record<'en' | 'ru', OowCopyTable>)['en']>
     downloadPngLabel: 'Скачать PNG',
     downloadCsvLabel: 'Скачать CSV',
     historyChartTitle: 'Историческая инфляция финального этажа',
-    historyChartDescription: 'HP финального босса от первого сезона до текущего — номинальное против EHP (лог. шкала).',
-    jumpTitleFloor: 'Рост HP от этажа к этажу',
-    jumpTitleSeason: 'Инфляция HP между сезонами (по этажам)',
-    jumpSubFloor: '% прироста каждого этажа относительно предыдущего.',
-    jumpSubSeason: '% роста каждого этажа относительно того же этажа в прошлом сезоне.',
+    historyChartDescription: 'Номинальное и эффективное HP босса в логарифмической шкале.',
+    jumpTitle: 'Изменение HP финального босса по сезонам',
+    jumpDescription: 'Каждая точка сравнивает последние этажи двух соседних сезонов.',
     seasonToSeasonLabel: 'Между сезонами',
     floorToFloorLabel: 'По этажам',
     diffFloorTitle: 'Поэтапный спад сложности и даты',
@@ -389,8 +379,6 @@ export const OOW_COPY: Record<Locale, (Record<'en' | 'ru', OowCopyTable>)['en']>
     dblClickEnlarge: 'Двойной клик — увеличить',
     moveToTop: 'Переместить вверх',
     moveDown: 'Вернуть вниз',
-    jumpSeasonButton: 'Сезон → Сезон',
-    jumpFloorButton: 'Этаж → Этаж',
     blueprintId: 'ID шаблона',
     defenseShieldPrefix: 'Щит',
     defenseCritResPrefix: 'Сопр. крита',

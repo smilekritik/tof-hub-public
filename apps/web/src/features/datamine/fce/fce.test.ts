@@ -139,3 +139,11 @@ describe('FCE Datamine Feature', () => {
   });
 
 });
+
+it('keeps the latest Global boss selected when a CN forecast is available', () => {
+  const current = BASELINE_STANDARD_BOSSES[0];
+  const future = {...current, slug: 'cn-2', order: 2, forecast: 'cn' as const};
+  const cards = [{...current, order: 1}, future];
+  expect(getDefaultBossSlug('standard', cards)).toBe(current.slug);
+  expect(resolveBossSlugFromHash('cn-2', cards)).toBe('cn-2');
+});

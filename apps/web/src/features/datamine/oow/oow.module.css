@@ -19,7 +19,7 @@
   font-family: var(--font-sans, system-ui);
   color: var(--oow-text);
   background: var(--oow-bg);
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .mainWrap {
@@ -252,9 +252,35 @@
 }
 
 .seasonPillActive {
+  /* Position the server-rendered selection before hydration, inside the rail only. */
+  scroll-initial-target: nearest;
   background: linear-gradient(135deg, rgba(245, 217, 122, 0.08), rgba(167, 122, 221, 0.05)), rgba(22, 17, 30, 0.96) !important;
   border-color: rgba(245, 217, 122, 0.55) !important;
   box-shadow: 0 0.25rem 1.125rem rgba(0, 0, 0, 0.4), 0 0 0.75rem rgba(245, 217, 122, 0.08) !important;
+}
+
+.seasonPill.forecastPill {
+  border: 1px dashed rgba(245, 217, 122, 0.55);
+}
+
+.forecastPill .seasonPillTitle span:last-child,
+.forecastInfo summary, .forecastInfo a {
+  color: var(--oow-gold);
+}
+
+.forecastInfo {
+  font-size: 0.75rem;
+  color: var(--oow-text);
+  line-height: 1.5;
+}
+.forecastInfo summary { cursor: pointer; font-weight: 700; }
+.forecastInfo p { margin: 0.375rem 0; }
+.forecastInfo a { text-decoration: underline; }
+
+@media (min-width: 1081px) {
+  .seasonAside:has(.forecastPill) {
+    max-height: max(15rem, 100dvh - 13rem);
+  }
 }
 
 .seasonPillAvatar {
@@ -651,7 +677,7 @@
   background: var(--tool-table-surface);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 1rem;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .floorGrid {
@@ -660,8 +686,15 @@
   align-items: center;
 }
 
+.gridHeader,
+.difficultyTableHeader {
+  position: sticky;
+  top: var(--site-header-inset, var(--site-header-height));
+  z-index: 3;
+  background: linear-gradient(var(--tool-table-header), var(--tool-table-header)), var(--tool-table-surface);
+}
+
 .gridHeader {
-  background: var(--tool-table-header);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   font: 700 0.625rem/1 var(--font-sans, system-ui);
   letter-spacing: 0.04em;
@@ -1101,17 +1134,12 @@
   border-radius: 1.125rem;
   width: 40rem;
   max-width: 100%;
-  max-height: 88vh;
+  max-height: min(88dvh, 100%);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   box-shadow: 0 2.5rem 6.25rem rgba(0, 0, 0, 0.7);
   animation: oowmodal 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   scrollbar-width: thin;
-}
-
-.modalOverlay > .modalCard {
-  max-height: min(88vh, 100%);
-  max-height: min(88dvh, 100%);
-  overscroll-behavior-y: contain;
 }
 
 .modalCardBoss { border-color: rgba(255, 107, 139, .4); }
@@ -1366,20 +1394,11 @@
 }
 
 .chartCard {
-  min-width: 0;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 0.875rem;
-  padding: 1rem 1.25rem;
+  composes: panel from '../components/chart-hover-card.module.css';
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   transition: grid-column .24s var(--oow-ease), grid-row .24s var(--oow-ease), transform .24s var(--oow-ease);
-}
-
-:global([data-chart-theme="light"]) .chartCard,
-.chartCard[data-theme="light"] {
-  background: #ffffff;
-  border-color: #dedbe3;
-  color: #17111f;
-  box-shadow: 0 0.25rem 1.125rem rgba(0, 0, 0, 0.05);
 }
 
 .chartsGrid {
@@ -1399,9 +1418,21 @@
   }
 }
 
+.chartCard[data-chart-card="main"] > :last-child { margin-top: auto; }
+.chartCard svg[role="img"], .chartCard svg[role="group"] { border-radius: .375rem; }
+
+.chartCard:not([data-chart-card="main"]) .chartHeader {
+  margin-bottom: .375rem;
+}
+
+.chartCard:not([data-chart-card="main"]) .chartHeaderContent {
+  flex: 1 1 12rem;
+}
+
 .chartHeader {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.75rem;
   margin-bottom: 0.75rem;
@@ -1413,25 +1444,15 @@
 }
 
 .chartTitle {
-  font: 700 1rem/1.2 "Barlow", "Manrope", var(--font-sans, system-ui);
+  font: 600 .875rem/1.35 var(--font-sans, system-ui);
   color: var(--oow-text-strong);
   margin: 0;
-}
-
-:global([data-chart-theme="light"]) .chartTitle,
-.chartCard[data-theme="light"] .chartTitle {
-  color: #17111f;
 }
 
 .chartSubtitle {
   font: 500 0.75rem/1.5 "Barlow", "Manrope", var(--font-sans, system-ui);
   color: #948aa8;
-  margin: 0.25rem 0 0;
-}
-
-:global([data-chart-theme="light"]) .chartSubtitle,
-.chartCard[data-theme="light"] .chartSubtitle {
-  color: #665e6d;
+  margin: 0 0 .625rem;
 }
 
 .chartActions {
@@ -1454,13 +1475,6 @@
   display: inline-flex;
   align-items: center;
   user-select: none;
-}
-
-:global([data-chart-theme="light"]) .modeBadge,
-.chartCard[data-theme="light"] .modeBadge {
-  color: #6f5312;
-  background: #fff8dd;
-  border: 1px solid #e8d38a;
 }
 
 .actionBtn {
@@ -1501,111 +1515,19 @@
   color: #17111f;
 }
 
-:global([data-chart-theme="light"]) .actionBtn,
-.chartCard[data-theme="light"] .actionBtn {
-  border-color: #d5d1dc;
-  background: #f4f3f7;
-  color: #17111f;
-}
-
-:global([data-chart-theme="light"]) .actionBtn:hover,
-.chartCard[data-theme="light"] .actionBtn:hover {
-  border-color: #b8b1bf;
-  background: #eae8f0;
-  color: #000000;
-}
-
-:global([data-chart-theme="light"]) .actionBtnPrimary,
-.chartCard[data-theme="light"] .actionBtnPrimary {
-  border-color: #f5d97a;
-  background: #f5d97a;
-  color: #17111f;
-}
-
-:global([data-chart-theme="light"]) .actionBtnPrimary:hover,
-.chartCard[data-theme="light"] .actionBtnPrimary:hover {
-  background: #ffe87a;
-  border-color: #ffe87a;
-  color: #17111f;
-}
-
-/* Subchart Toggle Bar */
-.subchartToggleBar {
-  display: flex;
-  align-items: center;
-  margin: 0.375rem 0 0.75rem;
-}
-
-.subchartToggleGroup {
-  display: inline-flex;
-  align-items: center;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0.5rem;
-  padding: 0.125rem;
-  gap: 0.125rem;
-}
-
-.subchartToggleBtn {
-  min-height: 1.5rem;
-  padding: 0 0.75rem;
-  border-radius: 0.375rem;
-  border: none;
-  background: transparent;
-  color: #948aa8;
-  font: 600 0.6875rem/1 "Manrope", var(--font-sans, system-ui);
-  cursor: pointer;
-  transition: all .15s ease;
-}
-
-.subchartToggleBtn:hover {
-  color: #f6f1fb;
-}
-
-.subchartToggleBtnActiveSeason {
-  background: #c79dff;
-  color: #17111f;
-  font-weight: 700;
-}
-
-.subchartToggleBtnActiveSeason:hover {
-  background: #d8b8ff;
-  color: #17111f;
-}
-
-.subchartToggleBtnActiveFloor {
-  background: #f5d97a;
-  color: #17111f;
-  font-weight: 700;
-}
-
-.subchartToggleBtnActiveFloor:hover {
-  background: #ffe87a;
-  color: #17111f;
-}
-
-:global([data-chart-theme="light"]) .subchartToggleGroup,
-.chartCard[data-theme="light"] .subchartToggleGroup {
-  background: #f0edf4;
-  border-color: #dedbe3;
-}
-
-:global([data-chart-theme="light"]) .subchartToggleBtn,
-.chartCard[data-theme="light"] .subchartToggleBtn {
-  color: #665e6d;
-}
-
-:global([data-chart-theme="light"]) .subchartToggleBtn:hover,
-.chartCard[data-theme="light"] .subchartToggleBtn:hover {
-  color: #17111f;
-}
-
 /* Legend */
 .chartLegendRow {
   display: flex;
   align-items: center;
   gap: 1rem;
-  margin: 0.375rem 0 0.75rem;
+  flex-wrap: wrap;
+  margin: auto 0 .75rem;
+}
+
+.forecastLine {
+  width: 1.125rem;
+  margin-right: .375rem;
+  border-top: 2px dashed #ff9bb2;
 }
 
 .chartLegendItem {
@@ -1622,33 +1544,57 @@
   display: inline-block;
 }
 
-/* Tooltip & Guides matching Legacy */
 .chartGuideTooltip {
+  composes: popup from '../components/chart-hover-card.module.css';
   position: absolute;
-  top: 0.5rem;
-  background: rgba(18, 10, 26, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 0.625rem;
-  padding: 0.625rem 0.875rem;
-  pointer-events: none;
+  top: .5rem;
   min-width: 9.375rem;
-  box-shadow: 0 0.625rem 1.875rem rgba(0, 0, 0, 0.6);
   z-index: 25;
   white-space: nowrap;
-  backdrop-filter: blur(0.5rem);
+  overflow: hidden;
+}
+
+/* Keep long season comparisons inside the plot. */
+.chartGuideTooltip:has(.chartGuideTooltipRow:nth-child(12)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(7.25rem, 1fr));
+  width: max-content;
+}
+
+.chartGuideTooltip:has(.chartGuideTooltipRow:nth-child(22)) {
+  grid-template-columns: repeat(3, minmax(7.25rem, 1fr));
+}
+
+.chartGuideTooltip:has(.chartGuideTooltipRow:nth-child(12)) .chartGuideTooltipRow {
+  gap: .5rem;
+  padding: .125rem .5rem;
+  border-right: 1px solid #ffffff0d;
+}
+
+@container (width < 46rem) {
+  .chartGuideTooltip:has(.chartGuideTooltipRow:nth-child(12)) {
+    --guide-left: 50%;
+    --guide-shift: -50%;
+    grid-template-columns: repeat(2, minmax(7.25rem, 1fr));
+  }
+}
+
+@container (width < 26rem) {
+  .chartGuideTooltip {
+    --guide-left: 50%;
+    --guide-shift: -50%;
+    top: 100%;
+  }
 }
 
 .chartGuideTooltipTitle {
-  font: 700 0.6875rem/1 var(--font-sans, system-ui);
-  color: #f5d97a;
-  margin-bottom: 0.5rem;
-  letter-spacing: 0.02em;
+  grid-column: 1 / -1;
+  composes: heading from '../components/chart-hover-card.module.css';
 }
 
 .chartGuideTooltipSub {
-  font: 500 0.6875rem/1.2 "Manrope", var(--font-sans, system-ui);
-  color: #948aa8;
-  margin-bottom: 0.5rem;
+  color: #bec7d6;
+  padding: .3125rem .625rem;
 }
 
 .chartGuideTooltipRow {
@@ -1656,58 +1602,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-top: 0.3125rem;
+  padding: .1875rem .625rem;
 }
 
-.chartGuideTooltipSeries {
-  font: 700 0.6875rem/1 var(--font-sans, system-ui);
-  color: #e0d8f0;
-  display: inline-flex;
-  align-items: center;
-}
-
-.chartGuideTooltipColor {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 0.125rem;
-  display: inline-block;
-  margin-right: 0.375rem;
-  flex: none;
-}
-
-.chartGuideTooltipValue {
-  font: 700 0.6875rem/1 var(--font-sans, system-ui);
-  color: #f6f1fb;
-  margin-left: 1.25rem;
-  font-variant-numeric: tabular-nums;
-}
-
-:global([data-chart-theme="light"]) .chartGuideTooltip,
-.chartCard[data-theme="light"] .chartGuideTooltip {
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(0, 0, 0, 0.14);
-  box-shadow: 0 0.625rem 1.875rem rgba(0, 0, 0, 0.12);
-}
-
-:global([data-chart-theme="light"]) .chartGuideTooltipTitle,
-.chartCard[data-theme="light"] .chartGuideTooltipTitle {
-  color: #a86200;
-}
-
-:global([data-chart-theme="light"]) .chartGuideTooltipSub,
-.chartCard[data-theme="light"] .chartGuideTooltipSub {
-  color: #6a617a;
-}
-
-:global([data-chart-theme="light"]) .chartGuideTooltipSeries,
-.chartCard[data-theme="light"] .chartGuideTooltipSeries {
-  color: #2b2438;
-}
-
-:global([data-chart-theme="light"]) .chartGuideTooltipValue,
-.chartCard[data-theme="light"] .chartGuideTooltipValue {
-  color: #1a1523;
-}
+.chartGuideTooltipRow + .chartGuideTooltipRow { border-top: 1px solid #ffffff0d; }
+.chartGuideTooltipSeries { display: inline-flex; align-items: center; gap: .375rem; }
+.chartGuideTooltipColor { width: .5rem; height: .5rem; border-radius: .125rem; flex: none; }
+.chartGuideTooltipValue { font-weight: 650; text-align: right; }
+.chartGuideTooltipRow[data-nearest] .chartGuideTooltipValue { color: #f5d97a; }
 
 /* Multi-season chart season chips & presets matching legacy */
 .chartPresetBtn {
@@ -1777,34 +1679,6 @@
   display: inline-block;
   margin-right: 0.375rem;
   flex: none;
-}
-
-:global([data-chart-theme="light"]) .chartPresetBtn,
-.chartCard[data-theme="light"] .chartPresetBtn {
-  background: #f4f3f7;
-  border-color: #d5d1dc;
-  color: #514958;
-}
-
-:global([data-chart-theme="light"]) .chartPresetBtnActive,
-.chartCard[data-theme="light"] .chartPresetBtnActive {
-  background: #f5d97a;
-  border-color: transparent;
-  color: #17111f;
-}
-
-:global([data-chart-theme="light"]) .chartSeasonChip,
-.chartCard[data-theme="light"] .chartSeasonChip {
-  background: #f7f6f9;
-  border-color: #dedbe3;
-  color: #7a7290;
-}
-
-:global([data-chart-theme="light"]) .chartSeasonChipActive,
-.chartCard[data-theme="light"] .chartSeasonChipActive {
-  background: #fff8dd;
-  border-color: #e8d38a;
-  color: #17111f;
 }
 
 /* Difficulty Tab */
@@ -2035,7 +1909,14 @@
     padding: 0.75rem 0.75rem 0;
   }
   .floorGrid {
-    grid-template-columns: 2.75rem minmax(0, 1.1fr) minmax(0, 1fr) 2rem minmax(3.5rem, 1fr);
+    grid-template-columns: 3.25rem repeat(2, minmax(0, 1fr)) 3.25rem;
+  }
+  .gridHeader > div:nth-child(n + 5) {
+    display: none;
+  }
+  .mainEnemiesCell {
+    grid-column: 1 / -1;
+    padding: 0 0.5rem 0.625rem;
   }
   .gridHeader > div {
     padding-inline: 0.25rem;
@@ -2044,6 +1925,7 @@
   .maxHpCell {
     min-width: 0;
     padding-inline: 0.25rem;
+    overflow-wrap: anywhere;
   }
   .chevronCell {
     display: none;

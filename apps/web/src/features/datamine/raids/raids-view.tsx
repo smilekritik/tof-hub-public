@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EmptyState, EncounterChoice, ExportButton, GameRichText, MediaLightbox, ModeSwitcher } from '@tof-hub/ui';
 import type { RaidRankingDataset } from '@tof-hub/game-domain';
+import type { RaidForecast } from '@tof-hub/contracts';
 import { getLanguageMenuLocale, localizedUi } from '@tof-hub/i18n';
 import { gameAsset } from '@tof-hub/game-assets';
 import { PillSwitcher } from '@/components/pill-switcher/pill-switcher';
@@ -260,7 +261,7 @@ export function RaidCard({ eyebrow, title, level, bosses, facts, mechanics, tact
         <div className={raidStyles.signature}>@kritik</div>
       </article>
     </div>
-    {art && <MediaLightbox isOpen={lightbox} onClose={() => setLightbox(false)} src={gameAsset(art)} webpSrc={gameAsset(art)} showPngDownload={false}
+    {art && <MediaLightbox isOpen={lightbox} onClose={() => setLightbox(false)} src={gameAsset(art, 'png')} webpSrc={gameAsset(art)} downloadPngLabel={t('Download PNG', 'Скачать PNG')}
       downloadWebpLabel={t('Download WebP', 'Скачать WebP')} title={artTitle} alt={bossLabel || title} zoomable={false} locale={locale} />}
     <div ref={exportBarRef} className={raidStyles.exportBar}>
       {defenses && <BossStatsToggle visible={statsVisible} onToggle={toggleStats} />}
@@ -329,8 +330,9 @@ function ScheduleHistory({ schedules, raidArt }: {schedules: HandbookMmoRaidData
   </details>;
 }
 
-export function RaidsView({ originalData, mmoData, critIcon, hpIcon, selection, rankingData = null, rankingError = false }: {
+export function RaidsView({ originalData, forecasts, mmoData, critIcon, hpIcon, selection, rankingData = null, rankingError = false }: {
   originalData: HandbookTeamRaidData | null;
+  forecasts?: RaidForecast['raids'];
   mmoData: HandbookMmoRaidData | null;
   /** Crit resistance icon of the Origin of War enemy panel. */
   critIcon?: string | null;
@@ -359,7 +361,7 @@ export function RaidsView({ originalData, mmoData, critIcon, hpIcon, selection, 
   }, [rankingData]);
   // Compact hero with the same rhythm as the Bosses (FCE) page.
   const header = (controls?: ReactNode) => <header className={raidStyles.hero}>
-    <div><p className={raidStyles.heroEyebrow}>{t('Datamine · Raids', 'Датамайн · Рейды')}</p><h1 className={raidStyles.heroTitle}>{t('Raids', 'Рейды')}</h1></div>
+    <h1 className={raidStyles.heroTitle}>{t('Raids', 'Рейды')}</h1>
     <div className={raidStyles.headerControls}>{controls}{activeServer === 'original' && <fieldset className={raidStyles.pageTabs} disabled={!ready || !tabReady}>
       <ModeSwitcher presentation="standalone" value={activeTab} onChange={setTab} ariaLabel={t('Raid page', 'Раздел рейдов')} options={[
         {value: 'overview', label: t('Description', 'Описание')}, {value: 'ranking', label: t('Ranking', 'Рейтинг')}, {value: 'comparison', label: t('Comparison', 'Сравнение')},
@@ -374,7 +376,7 @@ export function RaidsView({ originalData, mmoData, critIcon, hpIcon, selection, 
   }));
   if (activeServer === 'mmo') return <MmoRaidsContent catalog={originalData} data={mmoData} selection={selection} header={header} serverReady={ready} background={background} raidArt={raidArt} />;
   if (activeTab === 'comparison') return <div className={`${styles.page} ${raidStyles.page} info-ui`} data-encounter-ready={ready && tabReady}>{header()}<RaidRankingComparison data={rankingData} raids={originalData?.raids} error={rankingError} initial={selection} /></div>;
-  return <OriginalRaidsContent data={originalData} selection={selection} header={header} ready={ready} critIcon={critIcon} hpIcon={hpIcon} ranking={activeTab === 'ranking'} rankingData={rankingData} rankingError={rankingError} />;
+  return <OriginalRaidsContent data={originalData} forecasts={forecasts} selection={selection} header={header} ready={ready} critIcon={critIcon} hpIcon={hpIcon} ranking={activeTab === 'ranking'} rankingData={rankingData} rankingError={rankingError} />;
 }
 
 function TacticsSource({guide}: {guide?: number}) {
@@ -496,8 +498,9 @@ function useRaidSelection(seasons: RaidRankingDataset['seasons'] | undefined, fa
   return [raidId, ready] as const;
 }
 
-function OriginalRaidsContent({ data, selection, header, ready, critIcon, hpIcon, ranking, rankingData, rankingError }: {
+function OriginalRaidsContent({ data, forecasts = [], selection, header, ready, critIcon, hpIcon, ranking, rankingData, rankingError }: {
   data: HandbookTeamRaidData | null;
+  forecasts?: RaidForecast['raids'];
   selection?: {raid?: string} & RaidRankingSelection;
   header: (controls?: ReactNode) => ReactNode;
   ready: boolean;
@@ -512,6 +515,7 @@ function OriginalRaidsContent({ data, selection, header, ready, critIcon, hpIcon
   const firstRaid = data?.raids.reduce<(typeof data.raids)[number] | undefined>((best, entry) => (!best || entry.index >= best.index ? entry : best), undefined);
   const [raidId, selectionReady] = useRaidSelection(rankingData?.seasons, firstRaid?.id ?? '', selection);
   const raid = data?.raids.find(entry => entry.id === raidId) ?? firstRaid;
+  const preview = ranking ? undefined : forecasts.find(entry => entry.id === raidId);
   // The Original page shows only Challenge (the paired `_D_II` row); Heroic stays out of the UI by request.
   const challenge = challengeRaidVariant;
   const variant = challenge(raid);
@@ -534,14 +538,25 @@ function OriginalRaidsContent({ data, selection, header, ready, critIcon, hpIcon
     .sort((left, right) => left.index - right.index).findIndex(entry => entry.id === raid.id);
   const rankingSeason = rankingData?.seasons.find(season => season.raidId === raid.id);
   const rankingTitles = data.rankingTitles?.find(entry => entry.seasonId === rankingSeason?.id)?.titles ?? [];
+  const selectedId = preview?.id ?? raid.id;
+  const forecastLabel = t('Forecast', 'Прогноз');
+  const choices = [
+    ...data.raids.map(entry => {
+      const art = challenge(entry)?.artwork;
+      return {id: entry.id, display: withoutRaidDifficulty(name(entry.variants[0]?.name, entry.id)),
+        image: art?.thumbnail ?? art?.title ?? null, forecast: false};
+    }),
+    ...forecasts.map(entry => ({id: entry.id, display: forecastLabel + ' · ' + name(entry.title), image: entry.thumbnail, forecast: true})),
+  ];
   return <div className={`${styles.page} ${raidStyles.page} info-ui`} data-encounter-ready={ready && selectionReady}>
     {header()}
     {!ranking && <section className={raidStyles.catalog}>
-      <EncounterChoices label={t('Original raid selection', 'Выбор рейда оригинального сервера')} selectedKey={raid.id} layout="columns" className={raidStyles.list}>
-        {data.raids.map(entry => {
-          const display = withoutRaidDifficulty(name(entry.variants[0]?.name, entry.id));
-          const preview = challenge(entry)?.artwork;
-          return <EncounterChoice key={entry.id} label={display} image={preview?.thumbnail ?? preview?.title ?? null} active={entry.id === raid.id}
+      <EncounterChoices label={t('Original raid selection', 'Выбор рейда оригинального сервера')} selectedKey={selectedId} layout="columns" className={raidStyles.list}>
+        {choices.map(entry => {
+          const {display} = entry;
+          return <EncounterChoice key={entry.id} label={display} image={entry.image} active={entry.id === selectedId}
+            data-forecast={entry.forecast || undefined}
+            className={entry.forecast ? raidStyles.forecastChoice : undefined}
             aria-label={`${entry.id} · ${display}`} title={display} disabled={!selectionReady}
             onClick={() => {
               const url = new URL(window.location.href);
@@ -553,7 +568,12 @@ function OriginalRaidsContent({ data, selection, header, ready, critIcon, hpIcon
         })}
       </EncounterChoices>
     </section>}
-    {ranking ? <RaidRankingPanel data={rankingData ?? null} error={rankingError} raidId={raid.id} title={title} initial={selection} /> : <>
+    {preview ? <RaidCard key={preview.id}
+      eyebrow={`${forecastLabel} · CN · ${t('Challenge', 'Испытание')} · ${t('Raid', 'Рейд')} ${stat(preview.index)}${preview.translated && text.locale !== 'zh-CN' ? ' · ' + t('English translation by DeepL', 'Перевод на английский от DeepL') : ''}`}
+      title={name(preview.title)} bosses={preview.bosses.map(boss => name(boss))} mechanics={preview.mechanics}
+      art={preview.art} artTitle={name(preview.title)} background={data.presentation?.cardBackground?.url}
+      fileName={preview.id} nameColor={DEFAULT_RAID_NAME_COLOR} windows={[]} />
+    : ranking ? <RaidRankingPanel data={rankingData ?? null} error={rankingError} raidId={raid.id} title={title} initial={selection} /> : <>
     <RaidCard eyebrow={`${t('Challenge', 'Испытание')} · ${t('Raid', 'Рейд')} ${stat(raid.index)}${seasonIndex < 0 ? '' : ` · ${t('Season', 'Сезон')} ${stat(seasonIndex)}`}`}
       title={title} bosses={variantBosses} mechanics={variant.mechanics} tactics={variant.tactics} art={variant.artwork?.title} artTitle={title} background={data.presentation?.cardBackground?.url} fileName={variant.id}
       nameColor={RAID_NAME_COLORS[raid.id] ?? DEFAULT_RAID_NAME_COLOR} windows={availability}

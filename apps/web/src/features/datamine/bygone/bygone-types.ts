@@ -21,6 +21,7 @@ export interface BygonePrimaryEnemyItem {
 }
 
 export interface BygoneFloorItem {
+  forecast?: boolean;
   floor: number;
   is_boss_floor: boolean;
   is_duplicate: boolean;

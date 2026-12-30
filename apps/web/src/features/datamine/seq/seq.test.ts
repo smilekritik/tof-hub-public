@@ -15,11 +15,22 @@ import {
   SEQ_RESIST_IGNORE_RANGE,
   seqDamageBonusMultiplier,
   seqRequiredCactusDamage,
+  sequentialChartRows,
   seqResistanceHpMultiplier,
 } from './seq-domain';
 import { SEQ_COPY } from './seq-copy';
+import { buildSeqCsv } from './seq-export';
 
 describe('Sequential Phantasm Feature Module', () => {
+  it('keeps external names in one quoted text cell across all CSV charts', () => {
+    const row = { ...BASELINE_SEQ_STAGES[0], enemyNameEn: ' =Boss, "One"\nTwo' };
+    for (const key of ['effective', 'pure', 'powercreep'] as const) {
+      const csv = buildSeqCsv([row], key);
+      expect(csv.split('\n')).toHaveLength(2);
+      expect(csv).toContain(`,"' =Boss, ""One"" Two",`);
+    }
+  });
+
   describe('Baseline Catalog Integrity', () => {
     it('contains exactly 35 stages terminating at stage 35 cutoff', () => {
       expect(BASELINE_SEQ_STAGES.length).toBe(35);
@@ -92,14 +103,12 @@ describe('Sequential Phantasm Feature Module', () => {
       expect(formatCritResist(null)).toBe('0%');
     });
 
-    it('filters rows by stage view (16plus vs all)', () => {
-      const allRows = getVisibleSequentialRows(BASELINE_SEQ_STAGES, 'all');
-      expect(allRows.length).toBe(35);
-
-      const sixteenPlus = getVisibleSequentialRows(BASELINE_SEQ_STAGES, '16plus');
-      expect(sixteenPlus.length).toBe(20); // stages 16 to 35
-      expect(sixteenPlus[0].stage).toBe(16);
-      expect(sixteenPlus[sixteenPlus.length - 1].stage).toBe(35);
+    it('selects the last 20 available stages and inclusive custom bounds', () => {
+      const rows = [...BASELINE_SEQ_STAGES, {stage: 38}];
+      expect(getVisibleSequentialRows(rows, 'all')).toEqual(rows);
+      expect(getVisibleSequentialRows(rows)).toEqual(rows.slice(-20));
+      expect(getVisibleSequentialRows(rows, {from: 34, to: 38}).map(r => r.stage)).toEqual([34, 35, 38]);
+      expect(getVisibleSequentialRows([{stage: 1}])).toEqual([{stage: 1}]);
     });
 
     it('resolves mechanics notes correctly', () => {
@@ -114,10 +123,8 @@ describe('Sequential Phantasm Feature Module', () => {
 
   describe('Bilingual Copy Tables', () => {
     it('verifies all string keys in EN and RU are present', () => {
-      expect(SEQ_COPY.en.title).toContain('Sequential boss scaling');
-      expect(SEQ_COPY.ru.title).toContain('Рост характеристик боссов');
-      expect(SEQ_COPY.en.stageView16Plus).toBe('16+');
-      expect(SEQ_COPY.ru.stageView16Plus).toBe('16+');
+      expect(SEQ_COPY.en.title).toContain('Boss stats by stage');
+      expect(SEQ_COPY.ru.title).toContain('Характеристики боссов');
       expect(SEQ_COPY.en.downloadPng).toBe('Download PNG');
       expect(SEQ_COPY.ru.downloadPng).toBe('Скачать PNG');
     });
@@ -173,6 +180,35 @@ describe('Sequential Phantasm Feature Module', () => {
   describe('Required cactus damage (first chart)', () => {
     const K = 14106;
 
+    it('scales the stage 38 target and growth for 110 seconds of combat while preserving raw HP', () => {
+      const [previous, current] = mergeSeqData({
+        stages: [37, 38].map(stage => ({stage, codename: String(stage), maxHealth: 110, effectiveHp: 220})),
+      });
+      expect(previous.effectiveHp).toBe(220);
+      expect(current.maxHealth).toBe(110);
+      expect(current.effectiveHp).toBe(300);
+      expect(current.powercreep).toBeCloseTo(36.36);
+      expect(getMechanicsNote(current, true, '', SEQ_COPY.ru.combatTimeLost)).toBe('−40 секунд боя');
+      expect(getMechanicsNote(current, false, '', SEQ_COPY.en.combatTimeLost)).toBe('−40 seconds of combat');
+      const input = {maxHealth: 110, resistance: 7500, resistanceConstant: K, resistIgnore: 0.3, damageBonus: 0.05};
+      const normal = seqRequiredCactusDamage({...input, stage: 37})!;
+      expect(seqRequiredCactusDamage({...input, stage: 38})).toBeCloseTo(normal * 150 / 110);
+    });
+
+    it('uses the adjusted F38 baseline only once, including when the visible range starts at F39', () => {
+      const confirmed = {...BASELINE_SEQ_STAGES[0], stage: 38, maxHealth: 110, effectiveHp: 300};
+      const forecast = {forecast: true as const, codename: 'Boss', enemyCode: 'test', portrait: null,
+        enemyNameEn: null, enemyNameRu: null, cnMaxHealth: 1000};
+      const rows = sequentialChartRows([confirmed], [
+        {...forecast, stage: 39, maxHealth: 135},
+        {...forecast, stage: 40, maxHealth: 162},
+      ], 2);
+      const [first, second] = getVisibleSequentialRows(rows, {from: 39, to: 40});
+      expect(first).toMatchObject({forecast: true, assumedDef: 7500, effectiveHp: 270});
+      expect(first.powercreep).toBeCloseTo(-10);
+      expect(second.powercreep).toBeCloseTo(20);
+    });
+
     it('keeps the slider ranges and defaults agreed for the page', () => {
       expect(SEQ_RESIST_IGNORE_RANGE).toMatchObject({ min: 0, max: 0.5, step: 0.05, initial: 0.3 });
       expect(SEQ_SUPPORT_LEVEL_INITIAL).toBe(5);
@@ -219,4 +255,9 @@ describe('Sequential Phantasm Feature Module', () => {
       expect(seqRequiredCactusDamage({ ...base, resistance: null, resistanceConstant: K })).toBeNull();
     });
   });
+});
+
+it('promotes a trillion raw HP to T', () => {
+  expect(formatCompact(999e9)).toBe('999.0G');
+  expect(formatCompact(1e12)).toBe('1.00T');
 });

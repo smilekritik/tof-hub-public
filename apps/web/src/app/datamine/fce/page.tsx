@@ -1,3 +1,4 @@
+import {FceForecastSchema} from '@tof-hub/contracts';
 import {generatePageMetadata, type SeoPageProps} from '@/lib/seo/server';
 import { loadServerGameData } from '@/lib/game-data-server';
 import type { FceViewProps } from '@/features/datamine/fce/fce-types';
@@ -21,8 +22,16 @@ export default async function FcePage({
   const modeRaw = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const initialData = await loadServerFceIndex(locale, { throwOnNotFound: false });
 
-  const initialCards = await loadServerGameData<FceViewProps['initialCards']>('', 'fce-cards', {throwOnNotFound: false});
-  const oowPresentation = await loadServerOowSummary(locale, { throwOnNotFound: false });
+  const [cards, oowPresentation, preview] = await Promise.all([
+    loadServerGameData<FceViewProps['initialCards']>('', 'fce-cards', {throwOnNotFound: false}),
+    loadServerOowSummary(locale, { throwOnNotFound: false }),
+    loadServerGameData('', 'fce-forecast', {throwOnNotFound: false}),
+  ]);
+  const parsed = FceForecastSchema.safeParse(preview);
+  const last = cards?.standard.at(-1);
+  const forecast = parsed.success && last && parsed.data.baseOrder === last.order &&
+    parsed.data.baseBoss === last.boss_id ? parsed.data : null;
+  const initialCards = cards && forecast ? {...cards, standard: [...cards.standard, ...forecast.bosses]} : cards;
   return (
     <FceView
       initialData={initialData}

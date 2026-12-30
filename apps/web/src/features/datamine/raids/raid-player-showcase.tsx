@@ -159,7 +159,7 @@ export function RaidPlayerShowcase({data, player, current, initialSeason, titleF
       </div>
       <details className={css.details}>
         <summary>{t('Season details', 'Подробно по сезонам')}<span>{t('Leaderboard appearances', 'Появления в списке рейтинга')}</span></summary>
-        <HandbookTable stickyHeader={false} compact caption={t('Nickname statistics', 'Статистика по нику')} columns={[
+        <HandbookTable compact caption={t('Nickname statistics', 'Статистика по нику')} columns={[
           {label: t('Season', 'Сезон'), width: 70, align: 'start'}, {label: t('Raid', 'Рейд'), width: 210, align: 'start'},
           ...(regions.length > 1 ? [{label: t('Region', 'Регион'), width: 65}] : []),
           {label: t('Appearances', 'Появления'), width: 85},

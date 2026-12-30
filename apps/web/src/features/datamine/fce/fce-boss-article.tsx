@@ -58,6 +58,9 @@ export function FceBossArticle({ activeBoss, currentLocale, mode, displayName, m
                 <div className={styles.cardFog} />
                 <div className={styles.cardWash} />
                 <div className={styles.cardSignature}>@kritik</div>
+                {activeBoss.forecast && <div className={styles.forecastBadge}>
+                  {translateUiText('Forecast', currentLocale)} · {activeBoss.forecast === 'translated' ? localeText(currentLocale)('English translation by DeepL', 'Перевод на английский от DeepL') : 'CN'}
+                </div>}
                 {statsVisible && activeBoss.last_phase && mode !== 'mmo' && <BossDefenses
                   className={styles.cardDefenses}
                   style={{'--fce-copy-width': `${activeBoss.copy_width ?? 1300}px`} as React.CSSProperties}

@@ -1,3 +1,4 @@
+import {highHp} from '../components/hp-format';
 import type { BygoneFloorItem, BygonePowercreep } from './bygone-types';
 import { gameAsset } from '@tof-hub/game-assets';
 
@@ -8,8 +9,12 @@ import { gameAsset } from '@tof-hub/game-assets';
  */
 export function formatHpG(value: number, source: 'stacks' | 'hp' = 'stacks', digits = 1): string {
   const number = Number(value || 0);
+  const hp = source === 'stacks' ? number * 1000 : number;
+  if (Math.abs(hp) >= 1e12 || (source === 'hp' && Math.abs(hp) >= 1e9)) {
+    const {value, unitLabel} = highHp(hp, digits);
+    return value + unitLabel;
+  }
   if (source === 'hp') {
-    if (Math.abs(number) >= 1e9) return `${(number / 1e9).toFixed(digits)}G`;
     if (Math.abs(number) >= 1e6) return `${(number / 1e6).toFixed(digits)}M`;
   }
   if (source === 'stacks' && Math.abs(number) >= 1e6) {

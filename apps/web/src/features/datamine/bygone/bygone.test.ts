@@ -13,8 +13,21 @@ import {
 import { BYGONE_COPY } from './bygone-copy';
 
 describe('Bygone Phantasm Feature Module', () => {
+  it('only overlays repeated slots and keeps the original rows for Show repeats', () => {
+    const raw = {floor: 590, hp_buff_stacks: 100, is_duplicate: true, is_boss_floor: true, monster_level: 99};
+    const snapshot = {totalFloors: 1, floors: [raw], forecast: [
+      {floor: 590, hp_buff_stacks: 108, weakness: [{element:'A'}, {element:'B'}]},
+    ]};
+    expect(mergeBygoneData(snapshot)[0]).toMatchObject({forecast:true, hp_buff_stacks:108,
+      monster_level:null, atk_buff_stacks:null, primary_enemy:null, is_duplicate:false});
+    expect(mergeBygoneData(snapshot, true)[0]).toMatchObject(raw);
+    raw.is_duplicate = false;
+    expect(mergeBygoneData(snapshot)[0]).toMatchObject(raw);
+  });
   describe('Domain & Mathematical Calculations', () => {
     it('formats HP in G, K, and raw counts', () => {
+      expect(formatHpG(1e9)).toBe('1.00T');
+      expect(formatHpG(1.64e12, 'hp')).toBe('1.64T');
       expect(formatHpG(100974450)).toBe('100.9G');
       expect(formatHpG(1500000)).toBe('1.5G');
       expect(formatHpG(50000)).toBe('50.0K');

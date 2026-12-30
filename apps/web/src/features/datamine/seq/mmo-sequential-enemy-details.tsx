@@ -1,5 +1,6 @@
 'use client';
 
+import {compactHp} from '../components/hp-format';
 import {useCallback, useState} from 'react';
 import {GameRichText, Lightbox, Modal} from '@tof-hub/ui';
 import {gameAsset} from '@tof-hub/game-assets';
@@ -29,7 +30,7 @@ export function MmoSequentialEnemyDetails({pod, enemy, media, icons, onClose}: {
   const criticalResistance = knownEnemyValue(stats?.critDefense) ? pct(stats.critDefense) : t('Unknown', 'Неизвестно');
   const value = (input: number | null | undefined) => knownEnemyValue(input) ? num(input) : t('Unknown', 'Неизвестно');
   const compact = (input: number | null | undefined) => knownEnemyValue(input)
-    ? new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 2}).format(input) : t('Unknown', 'Неизвестно');
+    ? compactHp(input, new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 2})) : t('Unknown', 'Неизвестно');
   return <>
     <Modal isOpen={!zoom} onClose={onClose} ariaLabel={title} viewportTopInset={headerInset} size="lg"
       className={`${oow.modalCard} ${oow[kind === 'boss' ? 'modalCardBoss' : kind === 'elite' ? 'modalCardElite' : 'modalCardNormal']} ${styles.enemyDialog}`}>
@@ -76,7 +77,7 @@ export function MmoSequentialEnemyDetails({pod, enemy, media, icons, onClose}: {
         </section>}
       </div>
     </Modal>
-    {portrait && <Lightbox isOpen={zoom} onClose={closeZoom} src={gameAsset(portrait)} webpSrc={gameAsset(portrait)} alt={title} title={title}
-      locale={locale} showPngDownload={false} downloadName={entry?.source?.actorKey ?? enemy.attributeId ?? pod.id} downloadWebpLabel={t('Download WebP', 'Скачать WebP')} />}
+    {portrait && <Lightbox isOpen={zoom} onClose={closeZoom} src={gameAsset(portrait, 'png')} webpSrc={gameAsset(portrait)} alt={title} title={title}
+      locale={locale} downloadPngLabel={t('Download PNG', 'Скачать PNG')} downloadName={entry?.source?.actorKey ?? enemy.attributeId ?? pod.id} downloadWebpLabel={t('Download WebP', 'Скачать WebP')} />}
   </>;
 }

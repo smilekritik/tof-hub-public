@@ -5,9 +5,10 @@ import {
   fetchSeasonFloors,
 } from './oow-data';
 import {
+  finalBossGrowth,
   resolveFceBoss,
   getEnemyPresentation,
-  formatHpValue,
+  formatHpValue, formatOowHp,
   formatPercentDelta,
   formatResistancePercent,
   formatMobsCount,
@@ -21,6 +22,19 @@ import { OOW_COPY } from './oow-copy';
 import { getBaselineBosses } from '../fce/fce-data';
 
 describe('OOW Datamine Feature', () => {
+  it('compares consecutive final bosses even when the final floor or internal season number changes', () => {
+    const seasons = [
+      {season: 1, floorCount: 25, maxFloor: 25, finalBossHp: 100, finalBossEffectiveHp: 200},
+      {season: 3, floorCount: 30, maxFloor: 30, finalBossHp: 100, finalBossEffectiveHp: 300},
+      {season: 4, floorCount: 28, maxFloor: 28, finalBossHp: 75, finalBossEffectiveHp: 150},
+    ];
+    const growth = finalBossGrowth(seasons, 'ehp');
+    expect(growth.map(p => [p.previous.floor, p.current.floor, p.growth])).toEqual([[25, 30, 50], [30, 28, -50]]);
+    expect(finalBossGrowth(seasons, 'raw').map(p => p.growth)).toEqual([0, -25]);
+    seasons[1].finalBossHp = 0;
+    expect(finalBossGrowth(seasons, 'raw')).toEqual([]);
+  });
+
   it('stores an opened enemy in the URL hash and reads legacy query links', () => {
     expect(createOowMobHash('boss/hum 061')).toBe('#mob=boss%2Fhum+061');
     expect(getOowMobLinkId('?s=23&mob=legacy-id', '#mob=boss%2Fhum+061')).toBe('boss/hum 061');
@@ -290,3 +304,11 @@ describe('OOW Datamine Feature', () => {
   });
 });
 
+
+it('keeps the unit on large chart values and respects explicit M', () => {
+  expect(formatOowHp(999.94e9)).toBe('999.9G');
+  expect(formatOowHp(999.99e9)).toBe('1.00T');
+  expect(formatOowHp(1000e9)).toBe('1.00T');
+  expect(formatOowHp(13.3e12)).toBe('13.30T');
+  expect(formatHpValue(1e12, 'M')).toEqual({value:'1000000.0', unitLabel:'M'});
+});

@@ -1,9 +1,10 @@
 'use client';
 
+import { chartPalette } from '../components/chart-palette';
 import { localized, translateUiText} from '@tof-hub/i18n';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useI18n } from '@/lib/i18n';
-import {revealHorizontalFocus} from '@tof-hub/ui';
+import { SegmentedGroup, revealHorizontalFocus} from '@tof-hub/ui';
 import type {
   BygoneViewProps,
   BygoneFloorItem,
@@ -28,8 +29,11 @@ import {
 } from './bygone-domain';
 import { exportBygoneCsv, exportCanvasAsPng } from './bygone-export';
 import styles from './bygone.module.css';
+import forecastStyles from '../components/forecast.module.css';
 import { CHART_TITLE_CANVAS_FONT, drawChartWatermark } from '../components/chart-branding';
+import { useChartZoom } from '../components/use-chart-zoom';
 import { ChartHoverCard } from '../components/chart-hover-card';
+import { ChartRangeFields } from '../components/chart-range-fields';
 import { BygoneHeader } from './bygone-header';
 import { bygoneFloorSelection, bygoneFloorHref, followBygoneFloorLink } from './bygone-navigation';
 
@@ -61,11 +65,14 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
   const copy = localized(BYGONE_COPY, currentLocale);
 
   // Base Data
-  const allFloors: BygoneFloorItem[] = useMemo(() => mergeBygoneData(initialData), [initialData]);
+  const forecastLabel = translateUiText('Forecast', activeLocale);
+  const projected = useMemo(() => mergeBygoneData(initialData), [initialData]);
   // Shared links render the requested floor window on the server and the first paint.
-  const firstSelection = useMemo(() => bygoneFloorSelection(allFloors, initialFloor), [allFloors, initialFloor]);
+  const firstSelection = useMemo(() => bygoneFloorSelection(projected, initialFloor), [projected, initialFloor]);
   const [chartTheme, setChartTheme] = useState<BygoneChartTheme>(initialChartTheme ?? 'light');
   const [showRepeats, setShowRepeats] = useState(firstSelection.showRepeats);
+  const allFloors = useMemo(() => showRepeats ? mergeBygoneData(initialData, true) : projected,
+    [initialData, projected, showRepeats]);
   const [rangeState, setRangeState] = useState<BygoneRangeState>(firstSelection.range);
   const [selectedFloor, setSelectedFloor] = useState(firstSelection.selectedFloor);
   const [directoryFilter, setDirectoryFilter] = useState<BygoneFilterTab>('all');
@@ -89,18 +96,12 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
     scale: number;
     translateX: number;
     translateY: number;
-    isDragging: boolean;
-    dragStartX: number;
-    dragStartY: number;
   }>({
     isOpen: false,
     chartKind: 'hp',
     scale: 1,
     translateX: 0,
     translateY: 0,
-    isDragging: false,
-    dragStartX: 0,
-    dragStartY: 0,
   });
 
   // Canvas Refs
@@ -148,7 +149,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
         if (themeParam === 'light' || themeParam === 'dark') setChartTheme(themeParam);
       } catch {}
       const requested = params.get('floor') || window.location.hash.replace(/^#/, '');
-      const selection = bygoneFloorSelection(allFloors, requested);
+      const selection = bygoneFloorSelection(projected, requested);
       setSelectedFloor(selection.selectedFloor);
       setShowRepeats(selection.showRepeats);
       setRangeState(selection.range);
@@ -162,7 +163,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
       window.removeEventListener('hashchange', applyUrlState);
       window.removeEventListener('popstate', applyUrlState);
     };
-  }, [allFloors, initialFloor]);
+  }, [projected, initialFloor]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -241,19 +242,11 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
   const isDark = chartTheme === 'dark';
   const colors = useMemo(
     () => ({
-      plotBg: isDark ? '#0f0b15' : '#ffffff',
-      grid: isDark ? 'rgba(255,255,255,0.06)' : '#e6e6e6',
-      axis: isDark ? '#9a91ad' : '#555555',
-      text: isDark ? '#f4f0f6' : '#1f2937',
+      ...chartPalette(isDark),
       rose: '#fb7185',
       purple: '#c084fc',
       gold: '#f5d97a',
-      gridMajor: isDark ? 'rgba(255,255,255,0.12)' : '#cccccc',
-      baseline: isDark ? 'rgba(255,255,255,0.18)' : '#bdbdbd',
-      pointStroke: isDark ? '#0f0b15' : '#ffffff',
-      halo: isDark ? '#0f0b15' : '#ffffff',
       crosshair: isDark ? 'rgba(255,255,255,0.32)' : 'rgba(0,0,0,0.28)',
-      title: isDark ? '#f4f0f6' : '#1f2937',
     }),
     [isDark]
   );
@@ -340,28 +333,33 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
       const getY = (val: number) => margin.top + plotH - ((val - minVal) / (maxVal - minVal)) * plotH;
 
       // Legacy uses a clean line chart: no area fill, with large outlined points.
-      ctx.beginPath();
-      values.forEach((value, idx) => {
-        const x = getX(idx);
-        const y = getY(value);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
       ctx.strokeStyle = accent;
       ctx.lineWidth = 3;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(getX(0), getY(values[0]));
+      for (let i = 1; i < count; i++) {
+        if (chartVisibleFloors[i].forecast && (i === 1 || !chartVisibleFloors[i - 1].forecast)) {
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.setLineDash([8, 7]);
+          ctx.moveTo(getX(i - 1), getY(values[i - 1]));
+        }
+        ctx.lineTo(getX(i), getY(values[i]));
+      }
       ctx.stroke();
+      ctx.setLineDash([]);
 
       chartVisibleFloors.forEach((f, idx) => {
         const x = getX(idx);
         const y = getY(values[idx]);
 
-        ctx.fillStyle = accent;
+        ctx.fillStyle = f.forecast ? colors.plotBg : accent;
         ctx.beginPath();
         ctx.arc(x, y, 8.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = colors.pointStroke;
+        ctx.strokeStyle = f.forecast ? accent : colors.pointStroke;
         ctx.lineWidth = 2.6;
         ctx.stroke();
 
@@ -372,7 +370,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
           ctx.font = '16px Manrope, Arial, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(`F${f.floor}`, x, margin.top + plotH + 24);
-          ctx.fillStyle = accent;
+          ctx.fillStyle = colors.label(accent);
           ctx.font = '700 15.5px Manrope, Arial, sans-serif';
           ctx.lineWidth = 3;
           ctx.strokeStyle = colors.halo;
@@ -418,7 +416,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
       const w = canvas.width;
       const h = canvas.height;
 
-      ctx.fillStyle = isDark ? '#0f0b15' : '#f1f5f9';
+      ctx.fillStyle = colors.plotBg;
       ctx.fillRect(0, 0, w, h);
 
       const maxLimit = maxAvailableFloor;
@@ -451,7 +449,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
       ctx.lineWidth = 2;
       ctx.strokeRect(xStart, 0, rectW, h);
     },
-    [allFloors, isDark, maxAvailableFloor, rangeState]
+    [allFloors, colors.plotBg, maxAvailableFloor, rangeState]
   );
 
   // Re-draw canvases when dependencies update
@@ -491,25 +489,17 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
     };
   }, [chartVisibleFloors, drawHpChart, drawPowercreepChart, zoomModal.isOpen, zoomModal.chartKind]);
 
-  // Overview canvas click/drag navigation
-  const handleOverviewClick = useCallback(
-    (e: React.MouseEvent<HTMLCanvasElement>) => {
-      const canvas = overviewCanvasRef.current;
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      const clickX = e.clientX - rect.left;
-      const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-      const targetFloor = Math.round(ratio * maxAvailableFloor);
-
-      const span = rangeState.maxFloor - rangeState.minFloor;
-      let newMin = Math.max(1, targetFloor - Math.floor(span / 2));
-      const newMax = Math.min(maxAvailableFloor, newMin + span);
-      if (newMax - newMin < span) newMin = Math.max(1, newMax - span);
-
-      setRange(newMin, newMax, 'custom');
-    },
-    [maxAvailableFloor, rangeState, setRange]
-  );
+  // Keep the grabbed floor under the pointer, including after hitting either edge.
+  const drag = useRef<{id: number; offset: number} | null>(null);
+  const span = rangeState.maxFloor - rangeState.minFloor;
+  const moveWindow = (start: number) => {
+    const first = Math.max(1, Math.min(start, maxAvailableFloor - span));
+    if (first !== rangeState.minFloor) setRange(first, first + span);
+  };
+  const overviewFloor = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return 1 + Math.floor((event.clientX - rect.left) * maxAvailableFloor / rect.width);
+  };
 
   // Zoom Modal Canvas Redraw
   useEffect(() => {
@@ -521,39 +511,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
     }
   }, [zoomModal.isOpen, zoomModal.chartKind, drawHpChart, drawPowercreepChart]);
 
-  // Zoom Modal Scale & Pan
-  const handleZoomWheel = useCallback((e: React.WheelEvent) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.15 : 0.85;
-    setZoomModal((prev) => ({
-      ...prev,
-      scale: Math.max(0.5, Math.min(4, prev.scale * factor)),
-    }));
-  }, []);
-
-  const handleZoomMouseDown = useCallback((e: React.MouseEvent) => {
-    setZoomModal((prev) => ({
-      ...prev,
-      isDragging: true,
-      dragStartX: e.clientX - prev.translateX,
-      dragStartY: e.clientY - prev.translateY,
-    }));
-  }, []);
-
-  const handleZoomMouseMove = useCallback((e: React.MouseEvent) => {
-    setZoomModal((prev) => {
-      if (!prev.isDragging) return prev;
-      return {
-        ...prev,
-        translateX: e.clientX - prev.dragStartX,
-        translateY: e.clientY - prev.dragStartY,
-      };
-    });
-  }, []);
-
-  const handleZoomMouseUp = useCallback(() => {
-    setZoomModal((prev) => ({ ...prev, isDragging: false }));
-  }, []);
+  const { viewportProps, changeZoom, handleZoomKey } = useChartZoom(zoomModal.isOpen, setZoomModal);
 
   const handleChartMouseMove = useCallback(
     (e: React.MouseEvent<HTMLDivElement>, chartKind: BygoneChartKind) => {
@@ -606,7 +564,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
         <ChartHoverCard
           x={activeTooltip.x}
           y={activeTooltip.y}
-          eyebrow={`${copy.floor} ${f.floor}`}
+          eyebrow={`${copy.floor} ${f.floor}${f.forecast ? ' · ' + forecastLabel : ''}`}
           portrait={showEnemy ? f.primary_enemy?.imageThumb || f.primary_enemy?.image || null : null}
           name={showEnemy ? (f.enemySource === 'historical' ? `${enemyName} · ${copy.historicalEnemy}` : enemyName) : undefined}
           value={chartKind === 'hp' ? formatHpG(f.hp_buff_stacks) : formatPowercreep(powercreep?.percent)}
@@ -643,140 +601,100 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
   return (
     <div className={styles.container}>
       <main className={styles.layout}>
-        {/* Hero Section */}
-        <BygoneHeader mode="gacha" />
-
-        {/* Charts Section */}
-        <section className={styles.section} id="charts">
-          <div className={styles.sectionInner}>
-            <div className={styles.sectionHeader}>
-              <h2 className={styles.sectionTitle}>{copy.chartsTitle}</h2>
-
-              <div className={styles.chartsControls}>
-                {/* Range Presets */}
-                <div className={styles.controlItem}>
-                  <span className={styles.controlLabel}>{copy.ctrlRange}</span>
-                  <div className={styles.segmentedSwitch} role="group" onFocusCapture={revealHorizontalFocus} aria-label={translateUiText("Range Presets", activeLocale)}>
-                    <button
-                      type="button"
-                      className={`${styles.switchBtn} ${rangeState.preset === 'latest20' ? styles.isActive : ''}`}
-                      onClick={() => {
-                        const count = 20;
-                        const min = Math.max(1, maxAvailableFloor - count + 1);
-                        setRange(min, maxAvailableFloor, 'latest20');
-                      }}
-                      aria-pressed={rangeState.preset === 'latest20'}
-                    >
-                      {copy.rangeLatest20}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.switchBtn} ${rangeState.preset === 'all' ? styles.isActive : ''}`}
-                      onClick={() => setRange(1, maxAvailableFloor, 'all')}
-                      aria-pressed={rangeState.preset === 'all'}
-                    >
-                      {copy.rangeAll}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.switchBtn} ${rangeState.preset === '1-500' ? styles.isActive : ''}`}
-                      onClick={() => setRange(1, Math.min(500, maxAvailableFloor), '1-500')}
-                      aria-pressed={rangeState.preset === '1-500'}
-                    >
-                      {copy.rangeEarly}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.switchBtn} ${rangeState.preset === '501-600' ? styles.isActive : ''}`}
-                      onClick={() => setRange(501, maxAvailableFloor, '501-600')}
-                      aria-pressed={rangeState.preset === '501-600'}
-                    >
-                      {copy.rangeLate}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Range Status */}
-                <span className={styles.rangeStatus} aria-live="polite">
-                  {formatRangeStatus(
-                    copy.rangeStatus,
-                    rangeState.minFloor,
-                    rangeState.maxFloor,
-                    Math.max(0, rangeState.maxFloor - rangeState.minFloor + 1)
-                  )}
-                </span>
-
-                {/* Chart Palette Toggle */}
-                <div className={styles.controlItem}>
-                  <span className={styles.controlLabel}>{copy.chartPalette}</span>
-                  <div className={styles.segmentedSwitch} role="group" onFocusCapture={revealHorizontalFocus} aria-label={translateUiText("Chart palette", activeLocale)}>
-                    <button
-                      type="button"
-                      className={`${styles.switchBtn} ${chartTheme === 'light' ? styles.isActive : ''}`}
-                      onClick={() => handleSetTheme('light')}
-                      aria-pressed={chartTheme === 'light'}
-                    >
-                      <svg className={styles.paletteIcon} viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="12" cy="12" r="4" />
-                        <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" />
-                      </svg>
-                      <span>{copy.paletteLight}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.switchBtn} ${chartTheme === 'dark' ? styles.isActive : ''}`}
-                      onClick={() => handleSetTheme('dark')}
-                      aria-pressed={chartTheme === 'dark'}
-                    >
-                      <svg className={styles.paletteIcon} viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" />
-                      </svg>
-                      <span>{copy.paletteDark}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+        <BygoneHeader mode="gacha">
+          <div className={styles.chartsControls}>
+            <ChartRangeFields min={1} max={maxAvailableFloor} from={rangeState.minFloor}
+              to={rangeState.maxFloor} onChange={setRange} />
+            <div className={styles.controlItem}>
+              <SegmentedGroup className={styles.segmentedSwitch} role="group" onFocusCapture={revealHorizontalFocus} aria-label={translateUiText("Range Presets", activeLocale)}>
+                <button
+                  type="button"
+                  className={`${styles.switchBtn} ${rangeState.preset === 'latest20' ? styles.isActive : ''}`}
+                  onClick={() => {
+                    const count = 20;
+                    const min = Math.max(1, maxAvailableFloor - count + 1);
+                    setRange(min, maxAvailableFloor, 'latest20');
+                  }}
+                  aria-pressed={rangeState.preset === 'latest20'}
+                >
+                  {copy.rangeLatest20}
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.switchBtn} ${rangeState.preset === 'all' ? styles.isActive : ''}`}
+                  onClick={() => setRange(1, maxAvailableFloor, 'all')}
+                  aria-pressed={rangeState.preset === 'all'}
+                >
+                  {copy.rangeAll}
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.switchBtn} ${rangeState.preset === '1-500' ? styles.isActive : ''}`}
+                  onClick={() => setRange(1, Math.min(500, maxAvailableFloor), '1-500')}
+                  aria-pressed={rangeState.preset === '1-500'}
+                >
+                  {copy.rangeEarly}
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.switchBtn} ${rangeState.preset === '501-600' ? styles.isActive : ''}`}
+                  onClick={() => setRange(501, maxAvailableFloor, '501-600')}
+                  aria-pressed={rangeState.preset === '501-600'}
+                >
+                  {copy.rangeLate}
+                </button>
+              </SegmentedGroup>
             </div>
 
+            {/* Range Status */}
+            <span className={styles.rangeStatus} aria-live="polite">
+              {formatRangeStatus(
+                copy.rangeStatus,
+                rangeState.minFloor,
+                rangeState.maxFloor,
+                Math.max(0, rangeState.maxFloor - rangeState.minFloor + 1)
+              )}
+            </span>
+
+            {/* Chart Palette Toggle */}
+            <div className={styles.controlItem}>
+              <SegmentedGroup className={styles.segmentedSwitch} role="group" onFocusCapture={revealHorizontalFocus} aria-label={translateUiText("Chart palette", activeLocale)}>
+                <button
+                  type="button"
+                  className={`${styles.switchBtn} ${chartTheme === 'light' ? styles.isActive : ''}`}
+                  onClick={() => handleSetTheme('light')}
+                  aria-pressed={chartTheme === 'light'}
+                >
+                  <svg className={styles.paletteIcon} viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" />
+                  </svg>
+                  <span>{copy.paletteLight}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.switchBtn} ${chartTheme === 'dark' ? styles.isActive : ''}`}
+                  onClick={() => handleSetTheme('dark')}
+                  aria-pressed={chartTheme === 'dark'}
+                >
+                  <svg className={styles.paletteIcon} viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" />
+                  </svg>
+                  <span>{copy.paletteDark}</span>
+                </button>
+              </SegmentedGroup>
+            </div>
+          </div>
+        </BygoneHeader>
+
+        <section className={styles.section} id="charts">
+          <h2 className="sr-only">{copy.chartsTitle}</h2>
+          <div className={styles.sectionInner}>
             <div className={styles.chartStack}>
               {/* HP Scaling Chart Card */}
               <article className={styles.chartCard} id="hp">
                 <div className={styles.chartCardHeader}>
                   <h3 className={styles.chartCardTitle}>{copy.chartHpTitle}</h3>
-                  <div className={styles.actionGroup}>
-                    <button
-                      type="button"
-                      className={styles.button}
-                      onClick={() => {
-                        if (hpCanvasRef.current) {
-                          exportCanvasAsPng(
-                            hpCanvasRef.current,
-                            `bygone-hp-floors-${rangeState.minFloor}-to-${rangeState.maxFloor}.png`
-                          );
-                        }
-                      }}
-                    >
-                      {copy.downloadPng}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.button} ${styles.buttonSubtle}`}
-                      onClick={() =>
-                        exportBygoneCsv(
-                          allFloors,
-                          'hp',
-                          rangeState.minFloor,
-                          rangeState.maxFloor,
-                          showRepeats
-                        )
-                      }
-                    >
-                      {copy.downloadCsv}
-                    </button>
-                  </div>
-                </div>
-
-                <div className={styles.chartSubbar}>
                   <span className={styles.chartUnit}>{copy.chartHpUnit}</span>
                   <div className={styles.chartOptions}>
                     <button
@@ -823,12 +741,44 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                       {copy.zoomReset}
                     </button>
                   </div>
+                  <div className={styles.actionGroup}>
+                    <button
+                      type="button"
+                      className={styles.button}
+                      onClick={() => {
+                        if (hpCanvasRef.current) {
+                          exportCanvasAsPng(
+                            hpCanvasRef.current,
+                            `bygone-hp-floors-${rangeState.minFloor}-to-${rangeState.maxFloor}.png`
+                          );
+                        }
+                      }}
+                    >
+                      {copy.downloadPng}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.button} ${styles.buttonSubtle}`}
+                      onClick={() =>
+                        exportBygoneCsv(
+                          allFloors,
+                          'hp',
+                          rangeState.minFloor,
+                          rangeState.maxFloor,
+                          showRepeats
+                        )
+                      }
+                    >
+                      {copy.downloadCsv}
+                    </button>
+                  </div>
                 </div>
 
                 <div
                   className={styles.chartFrame}
                   tabIndex={0}
                   role="button"
+                  aria-haspopup="dialog"
                   aria-label={translateUiText("Click to open zoom modal", activeLocale)}
                   onMouseMove={(e) => handleChartMouseMove(e, 'hp')}
                   onMouseLeave={() => setActiveTooltip(null)}
@@ -839,9 +789,6 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                       scale: 1,
                       translateX: 0,
                       translateY: 0,
-                      isDragging: false,
-                      dragStartX: 0,
-                      dragStartY: 0,
                     })
                   }
                   onKeyDown={(e) => {
@@ -853,9 +800,6 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                         scale: 1,
                         translateX: 0,
                         translateY: 0,
-                        isDragging: false,
-                        dragStartX: 0,
-                        dragStartY: 0,
                       });
                     }
                   }}
@@ -911,6 +855,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                   className={styles.chartFrame}
                   tabIndex={0}
                   role="button"
+                  aria-haspopup="dialog"
                   aria-label={translateUiText("Click to open zoom modal", activeLocale)}
                   onMouseMove={(e) => handleChartMouseMove(e, 'powercreep')}
                   onMouseLeave={() => setActiveTooltip(null)}
@@ -921,9 +866,6 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                       scale: 1,
                       translateX: 0,
                       translateY: 0,
-                      isDragging: false,
-                      dragStartX: 0,
-                      dragStartY: 0,
                     })
                   }
                   onKeyDown={(e) => {
@@ -935,9 +877,6 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                         scale: 1,
                         translateX: 0,
                         translateY: 0,
-                        isDragging: false,
-                        dragStartX: 0,
-                        dragStartY: 0,
                       });
                     }
                   }}
@@ -962,7 +901,38 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                   width={1800}
                   height={42}
                   className={styles.overviewCanvas}
-                  onClick={handleOverviewClick}
+                  role="slider"
+                  tabIndex={0}
+                  aria-label={copy.overviewLabel}
+                  aria-valuemin={1}
+                  aria-valuemax={maxAvailableFloor - span}
+                  aria-valuenow={rangeState.minFloor}
+                  aria-valuetext={`${rangeState.minFloor}–${rangeState.maxFloor}`}
+                  onPointerDown={event => {
+                    if (!event.isPrimary || event.button !== 0) return;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    const floor = overviewFloor(event);
+                    const offset = floor >= rangeState.minFloor && floor <= rangeState.maxFloor
+                      ? floor - rangeState.minFloor : Math.floor(span / 2);
+                    drag.current = {id: event.pointerId, offset};
+                    moveWindow(floor - offset);
+                  }}
+                  onPointerMove={event => {
+                    if (drag.current?.id === event.pointerId) moveWindow(overviewFloor(event) - drag.current.offset);
+                  }}
+                  onLostPointerCapture={() => { drag.current = null; }}
+                  onKeyDown={event => {
+                    const step = event.shiftKey ? span + 1 : 1;
+                    const start = rangeState.minFloor;
+                    switch (event.key) {
+                      case 'ArrowLeft': case 'ArrowDown': moveWindow(start - step); break;
+                      case 'ArrowRight': case 'ArrowUp': moveWindow(start + step); break;
+                      case 'Home': moveWindow(1); break;
+                      case 'End': moveWindow(maxAvailableFloor - span); break;
+                      default: return;
+                    }
+                    event.preventDefault();
+                  }}
                 />
               </div>
               <p className={styles.chartHint}>{copy.chartHint}</p>
@@ -1002,7 +972,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
 
             {/* Filter Bar */}
             <div className={styles.filterBar}>
-              <div className={styles.segmentedSwitch} role="group" onFocusCapture={revealHorizontalFocus} aria-label={translateUiText("Floor Filters", activeLocale)}>
+              <SegmentedGroup className={styles.segmentedSwitch} role="group" onFocusCapture={revealHorizontalFocus} aria-label={translateUiText("Floor Filters", activeLocale)}>
                 <button
                   type="button"
                   className={`${styles.switchBtn} ${directoryFilter === 'all' ? styles.isActive : ''}`}
@@ -1035,14 +1005,21 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                 >
                   {copy.filterLate}
                 </button>
-              </div>
+              </SegmentedGroup>
 
               {/* Show Repeats Checkbox */}
               <label className={styles.checkboxWrap}>
                 <input
                   type="checkbox"
                   checked={showRepeats}
-                  onChange={(e) => setShowRepeats(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setShowRepeats(checked);
+                    if (!checked && projected.some(f => f.is_duplicate && f.floor === rangeState.maxFloor)) {
+                      setRangeState(bygoneFloorSelection(projected).range);
+                      setSelectedFloor(null);
+                    }
+                  }}
                 />
                 <span>{copy.showRepeats}</span>
               </label>
@@ -1061,7 +1038,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                     <div
                       key={`floor-${f.floor}`}
                       id={`floor-${f.floor}`}
-                      className={`${styles.row} ${f.is_boss_floor ? styles.rowBoss : ''}`}
+                      className={`${styles.row} ${f.is_boss_floor ? styles.rowBoss : ''} ${f.forecast ? forecastStyles.row : ''}`}
                     >
                       <div className={styles.rowLeft}>
                         <div className={styles.floorBadge}>
@@ -1073,6 +1050,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                           {f.is_boss_floor && (
                             <span className={`${styles.badge} ${styles.badgeBoss}`}>★ {translateUiText('BOSS', activeLocale)}</span>
                           )}
+                          {f.forecast && <span className={forecastStyles.badge}>{forecastLabel}</span>}
                           {f.is_duplicate && (
                             <span
                               className={`${styles.badge} ${styles.badgeDuplicate}`}
@@ -1189,13 +1167,14 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
           />
           <div
             className={styles.zoomDialog}
+            onKeyDown={handleZoomKey}
             role="dialog"
             aria-modal="true"
             aria-label={copy.zoomEyebrow}
           >
             <div className={styles.zoomHeader}>
               <div>
-                <p className={styles.zoomEyebrow}>{copy.zoomEyebrow}</p>
+                <p className={styles.zoomEyebrow}>{copy.zoomEyebrow} · {Math.round(zoomModal.scale * 100)}%</p>
                 <h3 className={styles.zoomTitle}>
                   {zoomModal.chartKind === 'hp' ? copy.chartHpTitle : copy.chartPowercreepTitle}
                 </h3>
@@ -1204,12 +1183,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                 <button
                   type="button"
                   className={`${styles.button} ${styles.buttonSubtle}`}
-                  onClick={() =>
-                    setZoomModal((prev) => ({
-                      ...prev,
-                      scale: Math.max(0.5, prev.scale * 0.8),
-                    }))
-                  }
+                  onClick={() => changeZoom(0.8)}
                 >
                   −
                 </button>
@@ -1230,12 +1204,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
                 <button
                   type="button"
                   className={`${styles.button} ${styles.buttonSubtle}`}
-                  onClick={() =>
-                    setZoomModal((prev) => ({
-                      ...prev,
-                      scale: Math.min(4, prev.scale * 1.25),
-                    }))
-                  }
+                  onClick={() => changeZoom(1.25)}
                 >
                   +
                 </button>
@@ -1253,10 +1222,7 @@ export function BygoneView({ initialData, initialLocale, initialChartTheme, init
 
             <div
               className={styles.zoomViewport}
-              onWheel={handleZoomWheel}
-              onMouseDown={handleZoomMouseDown}
-              onMouseMove={handleZoomMouseMove}
-              onMouseUp={handleZoomMouseUp}
+              {...viewportProps}
             >
               <div
                 className={styles.zoomCanvasWrap}

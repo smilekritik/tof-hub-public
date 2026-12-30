@@ -1,0 +1,5 @@
+.header {
+  position: relative;
+  z-index: 3;
+  transform: translateY(var(--table-header-offset, 0px));
+}

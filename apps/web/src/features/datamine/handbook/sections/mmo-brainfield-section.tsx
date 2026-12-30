@@ -9,6 +9,7 @@ import { brainfieldCosts, brainfieldLayout, brainfieldStats, type BrainfieldNode
 import { HandbookStatLabel, useHandbookStatPresentation } from '../handbook-stat-presentation';
 import { HandbookTable, IconLabel, ItemCost, Note, RangeField, SubTabs, useHandbookText } from './handbook-ui';
 import board from './brainfield.module.css';
+import { usePinchSurface } from '../../components/use-pinch-surface';
 
 export function MmoBrainfieldSection({ data }: { data: HandbookBrainfieldData }) {
   const { t, name } = useHandbookText();
@@ -31,6 +32,8 @@ function BrainfieldChain({ group, allNodes, levels, setLevels }: {
   const statTotals = brainfieldStats(allNodes, levels);
   const [selectedId, setSelected] = useState(group.nodes[0]?.id ?? '');
   const graph = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const pinchRef = usePinchSurface(scale, setScale);
   const node = group.nodes.find(entry => entry.id === selectedId) ?? group.nodes[0];
   useEffect(() => {
     const panel = graph.current;
@@ -73,7 +76,7 @@ function BrainfieldChain({ group, allNodes, levels, setLevels }: {
     <div className={board.layout}>
       <div className={board.canvasPanel}>
         <div ref={graph} className={board.scroller} tabIndex={0} role="region" aria-label={t('Neuron graph, scroll horizontally to explore', 'Граф нейронов, доступна горизонтальная прокрутка')}>
-          <div className={board.canvas} style={{ width, height }}>
+          <div ref={pinchRef} className={board.canvas} style={{ width, height, zoom: scale }}>
             <svg width={width} height={height} className={board.connections} aria-hidden="true">{group.connections.map((edge, index) => {
               const from = positions.get(edge.from ?? ''); const to = positions.get(edge.to ?? '');
               if (!from || !to) return null;

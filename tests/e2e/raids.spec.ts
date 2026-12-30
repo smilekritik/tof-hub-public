@@ -41,7 +41,7 @@ for (const [locale, width] of [['en', 1440], ['ru', 390]] as const) {
     const catalog = page.getByRole('navigation', {name: ru ? 'Выбор рейда оригинального сервера' : 'Original raid selection'});
     const data = await (await page.request.get('/game-data/handbook/team-raids.json')).json();
     const available = data.raids.filter((raid: any) => (raid.variants[1] ?? raid.variants[0]).artwork?.thumbnail || (raid.variants[1] ?? raid.variants[0]).artwork?.title);
-    await expect(catalog.locator('img')).toHaveCount(available.length);
+    await expect(catalog.locator('button:not([data-forecast]) img')).toHaveCount(available.length);
     const selected = catalog.locator('[aria-pressed="true"]');
     await selected.scrollIntoViewIfNeeded();
     await expect.poll(() => selected.locator('img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -51,16 +51,19 @@ for (const [locale, width] of [['en', 1440], ['ru', 390]] as const) {
     await expect.poll(() => artwork.locator('img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     const src = await artwork.locator('img').getAttribute('src');
     await artwork.focus();
+    const scrollY = await page.evaluate(() => window.scrollY);
     await artwork.press('Enter');
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('img')).toHaveAttribute('src', src!);
     await expect(dialog.getByRole('button', {name: ru ? 'Скачать WebP' : 'Download WebP', exact: true})).toBeVisible();
-    await expect(dialog.getByRole('button', {name: /PNG/})).toHaveCount(0);
+    await expect(dialog.getByRole('button', {name: ru ? 'Скачать PNG' : 'Download PNG', exact: true})).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
     await page.screenshot({path: `ignore/documentation-media/generated/raids-art-viewer-${locale}.png`, animations: 'disabled'});
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(artwork).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const missing = data.raids.find((raid: any) => !(raid.variants[1] ?? raid.variants[0]).artwork?.thumbnail && !(raid.variants[1] ?? raid.variants[0]).artwork?.title);
     if (missing) {
@@ -78,7 +81,8 @@ test('Original raid catalog shows Challenge only, mechanics and the matched in-g
   const ready = page.locator('[data-encounter-ready="true"]');
   await expect(ready).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole('button', { name: 'Original', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('navigation', {name: 'Original raid selection'}).getByRole('button')).toHaveCount(22);
+  const data = await (await page.request.get('/game-data/handbook/team-raids.json')).json();
+  await expect(page.getByRole('navigation', {name: 'Original raid selection'}).locator('button:not([data-forecast])')).toHaveCount(data.raids.length);
   await expect(page.getByText('Confirmed raid IDs', {exact: true})).toHaveCount(0);
   await expect(page.getByText('Difficulty variants', {exact: true})).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Weekly pool names without raid config' })).toHaveCount(0);
@@ -92,7 +96,8 @@ test('Original raid catalog shows Challenge only, mechanics and the matched in-g
   await expect(page.getByText('Favored Ironclad', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download raid card as PNG' })).toBeVisible();
   await page.getByText('In-game raid description', { exact: true }).click();
-  await expect(page.getByText(/Only those agile enough to dodge it will survive/)).toBeVisible();
+  await expect(page.getByText(/Stay away from it to survive/)).toBeVisible();
+  await expect(page.getByText(/Fatal Flare! Stay away from the marked target!/)).toBeVisible();
   await expect(page.getByText(/The Favored Ironclad turns you into stars/).first()).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/<LblRed14>|<biaoti>/);
 
@@ -229,7 +234,8 @@ test('Raid catalog keeps the selection and fits the mobile catalog', async ({ pa
   await expect(page.locator('[data-encounter-ready="true"]')).toBeVisible();
   const catalog = page.getByRole('navigation', { name: 'Original raid selection' });
   await expect(page.getByRole('textbox')).toHaveCount(0);
-  await expect(catalog.getByRole('button')).toHaveCount(22);
+  const data = await (await page.request.get('/game-data/handbook/team-raids.json')).json();
+  await expect(catalog.locator('button:not([data-forecast])')).toHaveCount(data.raids.length);
   await expect.poll(() => catalog.locator('[aria-pressed="true"]').evaluate(element => {
     const item = element.getBoundingClientRect(), panel = element.parentElement!.getBoundingClientRect();
     return item.left >= panel.left && item.right <= panel.right;

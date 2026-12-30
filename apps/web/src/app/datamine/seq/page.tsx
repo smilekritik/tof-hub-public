@@ -1,3 +1,4 @@
+import {SeqForecastSchema} from '@tof-hub/contracts';
 import type { Metadata } from 'next';
 import { resolveServerLocale } from '@/lib/i18n/server';
 import { loadServerSeqCache, loadServerOowSummary } from '@/features/datamine/data';
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { locale } = await resolveServerLocale();
   return buildMetadata({
     title: 'Sequential',
-    description: SEQ_COPY[locale].subtitle,
+    description: SEQ_COPY[locale].title,
     path: '/datamine/seq/',
   });
 }
@@ -37,7 +38,7 @@ export default async function SeqPage({
   }
   const stageViewRaw = first(params.stageView);
   const chartThemeRaw = first(params.chartTheme);
-  const [initialData, buildReference, buildPage] = await Promise.all([
+  const [initialData, buildReference, buildPage, rawForecast] = await Promise.all([
     loadServerSeqCache(locale, { throwOnNotFound: false }),
     loadServerGameData<{ resistanceFormula?: { constants?: Record<string, number> } } | null>(
       '',
@@ -47,15 +48,22 @@ export default async function SeqPage({
     loadServerGameData<{
       support?: { modules?: { name_en: string; levels: { level: number; value: number }[] }[] };
     } | null>('', 'build-page', { throwOnNotFound: false }),
+    loadServerGameData('', 'seq-forecast', {throwOnNotFound: false}),
   ]);
   // Sequential bosses are treated as L100 targets: K = 14106 turns DEF 7500 into 34.71%.
   const resistanceConstant = buildReference?.resistanceFormula?.constants?.['100'] ?? null;
 
+  const parsed = SeqForecastSchema.safeParse(rawForecast);
+  const base = initialData?.stages.at(-1);
+  const forecast = parsed.success && base && parsed.data.baseStage === base.stage &&
+    parsed.data.baseMaxHealth === base.maxHealth &&
+    parsed.data.stages.every((s, i) => s.stage === base.stage + i + 1) ? parsed.data : null;
   return (
     <SeqView
+      forecast={forecast}
       initialData={initialData}
       initialLocale={locale}
-      initialStageView={stageViewRaw === 'all' || stageViewRaw === '16plus' ? stageViewRaw : null}
+      initialStageView={stageViewRaw === 'all' ? 'all' : stageViewRaw === 'latest20' || stageViewRaw === '16plus' ? 'latest20' : null}
       initialChartTheme={chartThemeRaw === 'light' || chartThemeRaw === 'dark' ? chartThemeRaw : null}
       resistanceConstant={resistanceConstant}
       supportDamageByLevel={seqSupportDamageByLevel(buildPage?.support?.modules)}

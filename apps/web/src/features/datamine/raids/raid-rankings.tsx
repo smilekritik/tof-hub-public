@@ -254,7 +254,7 @@ export function RaidRankingPanel({data, error, raidId, initial = {}}: {data: Rai
     </CatalogControls>
     {details.isLoading ? <LoadingState message={t('Loading rankings…', 'Загрузка рейтинга…')} /> : details.error ? <Unavailable text={text} error /> : !count ? <Unavailable text={text} error={error} filtered={!!boards.length} /> : preferences.value.layout === 'teams'
       ? <div className={css.teams}>{visibleEntries.map(({board, entry}) => <EntryCard key={`${board.id}:${entry.id}`} entry={entry} board={board} place={placeOf(entry)} overall={overall} text={text} onInspect={inspectPlayer} />)}</div>
-      : <HandbookTable stickyHeader={false} caption={t('Raid rankings', 'Рейтинг рейдов')} columns={[
+      : <HandbookTable caption={t('Raid rankings', 'Рейтинг рейдов')} columns={[
         {label: overall ? t('Overall #', 'Общее №') : '#', width: 75}, {label: t('Region', 'Регион'), width: 85, align: 'start'},
         {label: t('Player', 'Игрок'), width: 285, align: 'start'}, {label: t('Time', 'Время'), width: 120}, {label: t('Log date', 'Дата результата'), width: 220},
       ]} rows={visibleEntries.flatMap(({board, entry}, teamIndex) => listMembers(entry, roleOrder).map((member, index) => ({

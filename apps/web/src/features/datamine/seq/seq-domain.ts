@@ -1,6 +1,44 @@
-import type { SeqStageItem, SeqStageView } from './seq-types';
+import {highHp} from '../components/hp-format';
+import type { SeqChartRow, SeqProjection, SeqStageItem, SeqStageView } from './seq-types';
+import overrides from '../../../../../../scripts/game-processors/curated/datamine/seq/data/seq-mechanics-overrides.json';
+
+// Editorial time estimates are separate from the client's HP and DEF.
+const {combatTime} = overrides;
+const lostSeconds: Record<number, number> = combatTime.lostSecondsByStage;
+export function seqLostSeconds(stage: number): number {
+  const seconds = lostSeconds[stage];
+  return seconds > 0 && seconds < combatTime.referenceSeconds ? seconds : 0;
+}
+
+export function seqTimeMultiplier(stage: number): number {
+  return combatTime.referenceSeconds / (combatTime.referenceSeconds - seqLostSeconds(stage));
+}
 
 export const BASE_RESIST_RATE = 0.3471;
+
+/** Calculate before applying the range filter so the first visible floor keeps its baseline. */
+export function sequentialChartRows(
+  stages: SeqStageItem[],
+  projections: SeqProjection[] = [],
+  effectiveHpMultiplier?: unknown,
+): SeqChartRow[] {
+  const rows: SeqChartRow[] = [...stages];
+  const last = stages.at(-1);
+  if (!last || !projections.length) return rows;
+  // Match the dataset's EHP calculation without carrying over the last fight's mechanics.
+  const scale = typeof effectiveHpMultiplier === 'number' && Number.isFinite(effectiveHpMultiplier) && effectiveHpMultiplier > 0
+    ? effectiveHpMultiplier : 1 + BASE_RESIST_RATE;
+  for (const stage of projections) {
+    const previous = rows.at(-1)!;
+    if (stage.stage !== previous.stage + 1 || previous.effectiveHp <= 0) break;
+    const effectiveHp = Math.round(stage.maxHealth * scale * seqTimeMultiplier(stage.stage));
+    rows.push({
+      ...stage, assumedDef: overrides.forecastDefense, effectiveHp,
+      powercreep: (effectiveHp / previous.effectiveHp - 1) * 100,
+    });
+  }
+  return rows;
+}
 
 /** Resistance ignore slider: 0–50% in 5% steps (fractions). */
 export const SEQ_RESIST_IGNORE_RANGE = { min: 0, max: 0.5, step: 0.05, initial: 0.3 } as const;
@@ -31,6 +69,7 @@ export function seqSupportDamageByLevel(modules: SeqSupportModuleSource[] | null
 export const SEQ_REFERENCE_DAMAGE_PERCENT = 0.5;
 
 export interface SeqRequiredDamageInput {
+  stage?: number;
   maxHealth: number;
   /** Boss numeric RES (DEF field in DT_MonsterStaticData). */
   resistance: number | null;
@@ -66,7 +105,7 @@ export function seqDamageBonusMultiplier(
 
 /**
  * Damage a zero-RES cactus must take in the same 150 s to clear the stage:
- * HP × RES multiplier ÷ Sequential DMG% gain. Mechanics are not included.
+ * HP × RES multiplier ÷ Sequential DMG% gain × reference time / available time.
  */
 export function seqRequiredCactusDamage(input: SeqRequiredDamageInput): number | null {
   const { maxHealth, resistance, resistanceConstant, resistIgnore, damageBonus } = input;
@@ -77,18 +116,20 @@ export function seqRequiredCactusDamage(input: SeqRequiredDamageInput): number |
   }
   return (
     (maxHealth * seqResistanceHpMultiplier(resistance, resistanceConstant, resistIgnore)) /
-    seqDamageBonusMultiplier(damageBonus, input.baseDamagePercent)
+    seqDamageBonusMultiplier(damageBonus, input.baseDamagePercent) *
+    (input.stage === undefined ? 1 : seqTimeMultiplier(input.stage))
   );
 }
 
 /**
- * Formats large values into compact representations (G, M, K).
+ * Formats large values into compact representations (T, G, M, K).
  */
 export function formatCompact(value: number): string {
   const num = Number(value || 0);
   const abs = Math.abs(num);
   if (abs >= 1e9) {
-    return `${(num / 1e9).toFixed(1)}G`;
+    const {value, unitLabel} = highHp(num, 1);
+    return value + unitLabel;
   }
   if (abs >= 1e6) {
     return `${(num / 1e6).toFixed(1)}M`;
@@ -130,17 +171,16 @@ export function formatCritResist(value: number | null | undefined): string {
 }
 
 /**
- * Filters sequential rows according to stage view selection (All vs 16+).
+ * Use the last available stages, even when stage numbers have gaps.
  */
 export function getVisibleSequentialRows<T extends Pick<SeqStageItem,'stage'>>(
   rows: T[],
-  stageView: SeqStageView = '16plus'
+  stageView: SeqStageView = 'latest20'
 ): T[] {
   if (!Array.isArray(rows)) return [];
-  if (stageView === '16plus') {
-    return rows.filter((entry) => entry.stage >= 16);
-  }
-  return rows;
+  if (stageView === 'latest20') return rows.slice(-20);
+  if (stageView === 'all') return rows;
+  return rows.filter(({stage}) => stage >= stageView.from && stage <= stageView.to);
 }
 
 /**
@@ -149,9 +189,13 @@ export function getVisibleSequentialRows<T extends Pick<SeqStageItem,'stage'>>(
 export function getMechanicsNote(
   entry: SeqStageItem,
   isRu: boolean,
-  defaultNote: string
+  defaultNote: string,
+  timeNote?: string
 ): string {
   if (!entry?.isMechanicsAdjusted) return '';
+  const lost = seqLostSeconds(entry.stage);
+  if (lost && timeNote) return timeNote.replace('{seconds}', String(lost));
+  if (lost) return entry.mechanicsNote;
   if (isRu) return defaultNote;
   return entry.mechanicsNote || defaultNote;
 }
