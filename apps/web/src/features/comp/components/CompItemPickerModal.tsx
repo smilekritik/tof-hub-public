@@ -38,7 +38,7 @@ import styles from '../comp.module.css';
 interface CompItemPickerModalProps {
   isOpen: boolean;
   type: PickerSlotType;
-  playerIndex: number;
+  playerName: string;
   slotIndex: number;
   chipIndex?: 0 | 1;
   catalog: CompCatalogView;
@@ -55,18 +55,15 @@ function matrixOwners(matrix:CompMatrixView,catalog:CompCatalogView,locale:Local
   const ownerName=matrix.simName?getLocalizedText(matrix.simName,locale).toLowerCase():'';
   return catalog.simulacra.filter(sim=>{
     if (server === 'mmo' ? sim.serverMode !== 'mmo' : sim.serverMode === 'mmo') return false;
+    if (server === 'standard' && matrix.carriers?.length) return matrix.carriers.some(c=>c.id === sim.id) || matrix.simulacrumId===sim.id;
     const key=String(sim.matrixSuitId||'').toLowerCase().replace(/^suit_/,'');
     return !!((key&&key===suitKey)||sim.id===matrix.simulacrumId||(ownerName&&getLocalizedText(sim.name,locale).toLowerCase()===ownerName));
   });
 }
-function matrixElements(matrix:CompMatrixView,owners:CompSimulacrumView[]) {
-  const carriers=(matrix.carriers??[]).map(carrier=>carrier.element).filter(Boolean);
-  return [...new Set(carriers.length?carriers:owners.map(owner=>owner.element).filter(Boolean))];
-}
-function matrixLoadouts(matrix:CompMatrixView,owners:CompSimulacrumView[]) {
-  const carriers=(matrix.carriers??[]).filter(carrier=>carrier.element);
+function matrixLoadouts(matrix:CompMatrixView,owners:CompSimulacrumView[],server: 'standard' | 'mmo') {
+  const carriers=(server === 'mmo' && owners.length ? [] : matrix.carriers??[]).filter(carrier=>carrier.element);
   const loadouts=carriers.length?carriers.map(carrier=>{
-    const owner=owners.find(owner=>owner.id===carrier.id)??owners.find(owner=>owner.element===carrier.element);
+    const owner=owners.find(owner=>owner.id===carrier.id) ?? owners.find(owner=>owner.id===matrix.simulacrumId && owner.element===carrier.element);
     return {
       elements:[carrier.element,owner?.elementSecondary].filter((element):element is NonNullable<typeof element>=>!!element),
       role:matrixResonance(owner?.role??carrier.role),
@@ -86,7 +83,7 @@ function matrixResonance(role?:string|null) {
 export const CompItemPickerModal: React.FC<CompItemPickerModalProps> = ({
   isOpen,
   type,
-  playerIndex,
+  playerName,
   slotIndex,
   chipIndex = 0,
   catalog,
@@ -178,24 +175,12 @@ export const CompItemPickerModal: React.FC<CompItemPickerModalProps> = ({
           if ((m.quality || '').toUpperCase() !== selectedQuality) return false;
         }
         const associatedSimulacra=matrixOwners(m,catalog,locale,server);
-        if (selectedElements.length > 0) {
-          const hasElement=matrixElements(m,associatedSimulacra).some(element=>matchesPrimaryElement(element,selectedElements));
-          if (!hasElement) return false;
-        }
-        if (selectedRoles.length > 0) {
-          const selectedRoleKeys = selectedRoles.map((role) =>
-            role === 'healer' ? 'benediction' : role.toLowerCase()
+        if (selectedElements.length || selectedRoles.length) {
+          const matches = matrixLoadouts(m,associatedSimulacra,server).some(({elements,role}) =>
+            (!selectedElements.length || matchesPrimaryElement(elements[0],selectedElements)) &&
+            (!selectedRoles.length || selectedRoles.some(selected=>matrixResonance(selected)===role))
           );
-          const matchesRole = (role?: string | null) => {
-            const normalizedRole = (role || '').toLowerCase();
-            const key = normalizedRole === 'support' || normalizedRole === 'healer'
-              ? 'benediction'
-              : normalizedRole;
-            return selectedRoleKeys.includes(key);
-          };
-          const carrierHasRole = (m.carriers || []).some((carrier) => matchesRole(carrier.role));
-          const simulacrumHasRole = associatedSimulacra.some((sim) => matchesRole(sim.role));
-          if (!carrierHasRole && !simulacrumHasRole) return false;
+          if (!matches) return false;
         }
         if (rawQuery) {
           return scoreAndMatchEntity(m, rawQuery, compactQuery).match;
@@ -270,7 +255,7 @@ export const CompItemPickerModal: React.FC<CompItemPickerModalProps> = ({
       <Modal.Header actions={<Button variant="outline" className="tool-panel-remove" onClick={() => { onClearSlot(); onClose(); }}>{strings.removeItem}</Button>}>
         <Modal.Title>{modalTitle}</Modal.Title>
         <p className={styles.pickerSubtitle}>
-          {strings.pickerSubtitle.replace('{player}', String(playerIndex + 1)).replace('{slot}', String(slotIndex + 1))}
+          {playerName}{type !== 'trait' && strings.pickerSubtitle.split('{player}')[1]?.replace('{slot}', slotSuffix)}
         </p>
       </Modal.Header>
 
@@ -364,7 +349,7 @@ export const CompItemPickerModal: React.FC<CompItemPickerModalProps> = ({
               if (type === 'matrix') {
                 const m=item as CompMatrixView;
                 return <EntityCard key={m.id} presentation="picker" title={getLocalizedText(m.name,locale)} subtitle={getLocalizedText(m.simName,locale)||m.quality}
-                  image={resolveCompMatrixIcon(m)} artZoom={1} artPosition="center" raritySlot={raritySlot} badges={matrixLoadouts(m,matrixOwners(m,catalog,locale,server)).map(({elements,role})=><LoadoutBadges key={`${elements.join('-')}:${role}`} elements={elements} role={role} locale={locale}/>)} onClick={select} dataId={m.id}/>;
+                  image={resolveCompMatrixIcon(m)} artZoom={1} artPosition="center" raritySlot={raritySlot} badges={matrixLoadouts(m,matrixOwners(m,catalog,locale,server),server).map(({elements,role})=><LoadoutBadges key={`${elements.join('-')}:${role}`} elements={elements} role={role} locale={locale}/>)} onClick={select} dataId={m.id}/>;
               }
               if (type === 'relic') {
                 const r=item as CompRelicView;

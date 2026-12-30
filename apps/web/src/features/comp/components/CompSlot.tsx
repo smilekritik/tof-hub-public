@@ -3,8 +3,8 @@
 import { type Locale, translateUiText} from '@tof-hub/i18n';
 import { fillText, localeText } from '@/lib/i18n/text';
 import React from 'react';
-import {Tooltip} from '@tof-hub/ui';
-import {RelicEffects} from '../../info-sections/common/relic-effects';
+import { relicTooltip } from './CompTooltip';
+
 import {COMP_TRAIT_IMAGE_SCALE} from '../image-layout';
 import type {
   SquadWeaponSlot,
@@ -35,8 +35,7 @@ interface CompSlotProps {
   chipIndex?: 0 | 1;
   traitId?: string | null;
   weaponSlot?: SquadWeaponSlot;
-  /** Chosen element form of each weapon chip (gacha `selectableElements`); overrides the catalog badge. */
-  weaponElementForms?: [string[] | undefined, string[] | undefined];
+  editableForms?: boolean[];
   matrixSlot?: SquadMatrixSlot | null;
   relicSlot?: SquadRelicSlot;
   catalog: CompCatalogView;
@@ -59,7 +58,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
   slotIndex = 0,
   traitId,
   weaponSlot,
-  weaponElementForms,
+  editableForms,
   matrixSlot,
   relicSlot,
   catalog,
@@ -177,8 +176,8 @@ export const CompSlot: React.FC<CompSlotProps> = ({
       </div>
     ) : null;
   // Weapon element badge (legacy parity): combo icon, dual pair, or single icon.
-  const renderWeaponElementBadge = (w: CompWeaponView | null | undefined, chip = false, form?: string[]) => {
-    const badge = resolveCompWeaponElementBadge(w && form?.length ? { element: form[0] as CompWeaponView['element'], elementSecondary: form[1] as CompWeaponView['elementSecondary'], elementComboIcon: undefined } : w);
+  const renderWeaponElementBadge = (w: CompWeaponView | null | undefined, chip = false) => {
+    const badge = resolveCompWeaponElementBadge(w);
     if (badge.kind === 'none') return null;
     const base = chip ? styles.chipElemBadge : styles.elementBadge;
     const dual = badge.kind === 'dual' ? ` ${chip ? styles.chipElemBadgeDual : styles.elemBadgeDual}` : '';
@@ -307,7 +306,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
                 <span className="truncate">{w.customText}</span>
               </span>
             ) : null}
-            {renderWeaponElementBadge(w1, true, weaponElementForms?.[0])}
+            {!editableForms?.[0] && renderWeaponElementBadge(w1, true)}
             <span
               className={styles.chipStar}
               onClick={(e) => {
@@ -340,7 +339,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
                 <span className="truncate">{w.customText2}</span>
               </span>
             ) : null}
-            {renderWeaponElementBadge(w2, true, weaponElementForms?.[1])}
+            {!editableForms?.[1] && renderWeaponElementBadge(w2, true)}
             <span
               className={styles.chipStar}
               onClick={(e) => {
@@ -422,7 +421,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
           })}
 
           {/* Element Badge (combo / dual / single, legacy parity) */}
-          {renderWeaponElementBadge(weapon, false, weaponElementForms?.[0])}
+          {!editableForms?.[0] && renderWeaponElementBadge(weapon, false)}
 
           {/* Stars Badge */}
           <span
@@ -703,14 +702,9 @@ export const CompSlot: React.FC<CompSlotProps> = ({
       const numRank = typeof relicRank === 'number'
         ? relicRank
         : parseInt(String(relicRank).replace(/\D/g, ''), 10);
-      const relicDetails = relic ? <>
-        <strong className={styles.slotTipTitle}>{name}</strong>
-        <div className={styles.tipSubtitle}>★{Number.isFinite(numRank)?numRank:5} · {relic.quality || 'SSR'}</div>
-        <RelicEffects locale={locale} stars={Number.isFinite(numRank)?numRank:5} item={{
-          description:{en:getLocalizedText(relic.desc,'en'),ru:getLocalizedText(relic.desc,'ru')},
-          effects:relic.stars.map(effect=>({level:effect.star,description:{en:getLocalizedText(effect.desc,'en'),ru:getLocalizedText(effect.desc,'ru')}})),
-        }}/>
-      </> : null;
+      const rank = Number.isFinite(numRank) ? numRank : 5;
+      const relicTip = relic ? relicTooltip(name,rank,relic.quality,getLocalizedText(relic.desc,locale),
+        relic.stars.map(effect=>({level:effect.star,desc:getLocalizedText(effect.desc,locale)}))) : undefined;
       const relicQualityCls = relic
         ? (relic.quality || 'SSR').toUpperCase() === 'SSR'
           ? ` ${styles.relicSsr}`
@@ -732,7 +726,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
                     : styles.relicRankR5;
 
       return (
-        <Tooltip portal dismissOnAction disabled={!relic} className={styles.slotTooltip} content={relicDetails}><div
+        <div data-comp-tip={relicTip}
           className={`${styles.slot}${dndClass}${relicQualityCls}`}
           {...dndProps}
           onClick={() => onOpenPicker('relic', playerIndex, slotIndex)}
@@ -777,7 +771,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
           >
             {formatRelicRank(r.rank, 5)}
           </span>
-        </div></Tooltip>
+        </div>
       );
     }
 

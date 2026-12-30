@@ -5,14 +5,14 @@ import {WeaponConfiguration} from './weapon-configuration';
 import {weaponUpgradeBounds,reconcileWeaponUpgrade} from './weapon-upgrades';
 import {compareFoodBuffMagnitudes} from '../info-sections/food/sort-food';
 import {useSiteHeaderInset} from '../../components/site-shell/use-site-header-inset';
-import {createContext,useCallback,useContext,useEffect,useMemo,useState,type ReactNode,type HTMLAttributes} from 'react';
+import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode,type HTMLAttributes} from 'react';
 import {Button,CatalogSearch,CatalogSort,EntityCard,EntityGrid,FilterChip,GameBadge,GameRichText,Modal,PickerActionCard} from '@tof-hub/ui';
 import {ArtworkLinkInput} from './artwork-link-input';
 import {ConsumableExpiryField} from './consumable-expiry';
 import {DateTimeField,Field,NumberField} from './build-fields';
 import type {BuildChange} from './build-editor';
 import {GearEditor,GearPickerEditor} from './gear-editor';
-import {centredArt,petModuleBudget,petModuleOptions,petModuleRanks,supportSystem,selectBuildWeapon,selectBuildMatrix,selectBuildPet,selectBuildPetModule,setBuildPetStars} from './model';
+import {centredArt,MATRIX_DISPLAY_ORDER,petModuleBudget,petModuleOptions,petModuleRanks,supportSystem,selectBuildWeapon,selectBuildMatrix,selectBuildPet,selectBuildPetModule,setBuildPetStars} from './model';
 import {matchesPrimaryElement} from '@tof-hub/game-domain';
 import {LoadoutBadges,LoadoutFilters} from '../info-sections/common/loadout-filters';
 import {elementLabel,statLabel,formatValue} from './presentation';
@@ -22,7 +22,7 @@ import styles from './build.module.css';
 type ProfileKey='name'|'server'|'uid'|'title'|'signature'|'crew'|'characterTitle'|'level'|'cs'|'apexCs'|'avatarId'|'avatarFrameId'|'suppressorId';
 type CombatKey='hp'|'endurance'|'crit'|'additionalCritRate'|'critDamage';
 type ElementKey='attack'|'attackPercent'|'damage'|'resistance';
-export type BuildEditTarget=`profile:${ProfileKey}`|`combat:${CombatKey}`|`element:${number}:${ElementKey}`|
+export type BuildEditTarget=`profile:${ProfileKey}`|`combat:${CombatKey}`|`element:${number}:${ElementKey}`|`matrix-pair:${number}:${number}`|
   `weapon:${number}`|`weapon-config:${number}`|`weapon-stars:${number}`|`weapon-level:${number}`|`weapon-upgrade:${number}`|`matrix:${number}:${number}`|`matrix-stars:${number}:${number}`|
   `matrix-level:${number}:${number}`|`matrix-set:${number}:${number}`|`matrix-level-all:${number}`|`relic:${number}`|`relic-stars:${number}`|`relic-damage:${string}`|`relic-resistance:${string}`|`synthesis:${number}`|`computing:${number}`|`support:${number}`|
   `consumable:${number}`|`module:${number}`|`module-level:${number}`|`gear:${number}`|`gear-level:${number}`|`gear-stars:${number}`|`gear-stat:${number}:random:${number}`|`gear-stat:${number}:augment:${number}`|`gear-stat:${number}:rare:0`|'equipment'|'rv'|'pet'|'pet-name'|'pet-stars'|'pet-level'|'trait'|'trait-points'|'mark'|'enemy'|'art'|'support-all';
@@ -38,6 +38,59 @@ export function useBuildEditable<Target extends string=BuildEditTarget>(){
   });
 }
 type EditView={title:string;content?:ReactNode;choices?:CatalogItem[];value?:string;select?:(id:string)=>void;rank?:{value:number;values:number[];prefix:string;set:(value:number)=>void}};
+
+type LoadoutSlot = {id:string;capturedId?:string};
+const emptySlot = (slot:LoadoutSlot) => !slot.id && !slot.capturedId;
+
+export function nextEmptyWeapon(weapons:LoadoutSlot[],index:number):`weapon:${number}`|null {
+  const next=weapons.findIndex((weapon,i)=>i>index && emptySlot(weapon));
+  return next<0 ? null : `weapon:${next}`;
+}
+
+function emptyMatrixPair(matrices:LoadoutSlot[],start:number){
+  return MATRIX_DISPLAY_ORDER.slice(start,start+2).filter(i=>emptySlot(matrices[i]));
+}
+
+function nextLoadoutStep(draft:BuildDraft,index:number,from:number):BuildEditTarget|null {
+  const matrices=draft.weapons[index].matrices;
+  for(let start=from;start<matrices.length;start+=2){
+    if(emptyMatrixPair(matrices,start).length)return `matrix-pair:${index}:${start}`;
+  }
+  return nextEmptyWeapon(draft.weapons,index);
+}
+
+/** Keep the same dialog open, but start each step at the top with keyboard focus inside it. */
+export function LoadoutTitle({title}:{title:string}) {
+  const ref=useRef<HTMLSpanElement>(null);
+  const previousTitle=useRef(title);
+  useLayoutEffect(()=>{
+    // Modal records the opener on mount. Only refocus when advancing inside an open picker.
+    if(previousTitle.current===title)return;
+    previousTitle.current=title;
+    const panel=ref.current?.closest<HTMLElement>('[data-tof-modal-surface]');
+    if(!panel)return;
+    panel.scrollTop=0;
+    panel.focus({preventScroll:true});
+  },[title]);
+  return <span ref={ref} aria-live="polite">{title}</span>;
+}
+
+export function PickerFilters({locale,children}:{locale:BuildLocale;children:ReactNode}) {
+  const ref=useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(()=>{
+    const details=ref.current;
+    if(!details||!window.matchMedia)return;
+    const compact=window.matchMedia('(max-height: 40rem)');
+    const update=()=>{details.open=!compact.matches;};
+    update();
+    compact.addEventListener('change',update);
+    return ()=>compact.removeEventListener('change',update);
+  },[]);
+  return <details ref={ref} className={styles.pickerFilters}>
+    <summary>{localeText(locale)('Filters','Фильтры')}</summary><div>{children}</div>
+  </details>;
+}
+
 function editView(target:BuildEditTarget,draft:BuildDraft,catalog:BuildCatalog,locale:BuildLocale,change:BuildChange,viewportTopInset=0):EditView {
   const t=localeText(locale);
   const [kind,key,sub]=target.split(':');
@@ -61,6 +114,13 @@ function editView(target:BuildEditTarget,draft:BuildDraft,catalog:BuildCatalog,l
     return bounds?numeric(title,weapon.upgradeLevel??null,(d,n)=>{if(n===null)delete d.weapons[index].upgradeLevel;else d.weapons[index].upgradeLevel=n;},{...bounds,nullable:true}):{title,content:<p>{t('Upgrade stages are unavailable for this weapon level.')}</p>};
   }
   if(kind==='matrix')return choice(`${t('Matrix')} ${slot+1}`,catalog.matrices,matrix.id,(d,id)=>{selectBuildMatrix(d,index,slot,id,catalog);});
+  if(kind==='matrix-pair'){
+    const slots=emptyMatrixPair(weapon.matrices,slot);
+    const title=`${t('Weapon')} ${index+1} · ${t('Matrix set')} ${slot/2+1} ×${slots.length}`;
+    return choice(title,catalog.matrices,'',(d,id)=>{
+      for(const i of slots)if(emptySlot(d.weapons[index].matrices[i]))selectBuildMatrix(d,index,i,id,catalog);
+    });
+  }
   if(kind==='matrix-set')return choice(t('Matrix set'),catalog.matrices,matrix.id,(d,id)=>{d.weapons[index].matrices.forEach((item,slot)=>{if(item.id===matrix.id)selectBuildMatrix(d,index,slot,id,catalog);});});
   if(kind==='matrix-level-all')return numeric(t('All matrix levels'),Math.max(...weapon.matrices.map(m=>m.level)),(d,n)=>{d.weapons[index].matrices.forEach(m=>{m.level=n!;});});
   if(kind==='matrix-stars')return rank(t('Matrix stars'),matrix.stars,3,(d,n)=>{d.weapons[index].matrices[slot].stars=n;});
@@ -138,7 +198,8 @@ export function BuildEditing({locked,draft,catalog,locale,change,children,onArtw
   const [quality,setQuality]=useState('all');
   const [properties,setProperties]=useState<string[]>([]);
   const t=localeText(locale);
-  const close=useCallback(()=>{setTarget(null);setQuery('');setElements([]);setRoles([]);setQuality('all');setProperties([]);},[]);
+  const show=useCallback((next:BuildEditTarget|null)=>{setTarget(next);setQuery('');setElements([]);setRoles([]);setQuality('all');setProperties([]);},[]);
+  const close=useCallback(()=>show(null),[show]);
   // The background picker is available with the lock on; every other target needs unlocking.
   const visible=!!target&&(!locked||target==='art');
   useEffect(()=>{if(artPickerRequest){setQuery('');setTarget('art');}},[artPickerRequest]);
@@ -151,9 +212,16 @@ export function BuildEditing({locked,draft,catalog,locale,change,children,onArtw
     if(!editable)return false;
     if(draft.demo){onDemoEditRequest?.();return true;}
     const source=node.closest<HTMLElement>('button,[tabindex="0"]')??editable.querySelector<HTMLElement>('button,[tabindex="0"]')??editable;
-    source.focus({preventScroll:true});setQuery('');setElements([]);setRoles([]);setQuality('all');setProperties([]);setTarget(editable.dataset.buildEdit as BuildEditTarget);return true;
+    source.focus({preventScroll:true});show(editable.dataset.buildEdit as BuildEditTarget);return true;
   };
-  const filterKind=target?.split(':')[0];
+  const [kind,key,sub]=target?.split(':')??[];
+  const index=Number(key);
+  const pair=kind==='matrix-pair';
+  const filterKind=pair?'matrix':kind;
+  const startingWeapon=kind==='weapon' && draft.captureSource?.kind!=='file' && emptySlot(draft.weapons[index]);
+  const next=startingWeapon||pair ? nextLoadoutStep(draft,index,pair?Number(sub)+2:0) : null;
+  const skip=startingWeapon ? nextEmptyWeapon(draft.weapons,index) : next;
+  const currentWeapon=pair?catalog.weapons.find(w=>w.id===draft.weapons[index].id):undefined;
   const foodPicker=filterKind==='consumable'&&catalog.consumables[Number(target?.split(':')[1])]?.id==='food';
   const petPicker=filterKind==='pet';
   const elementalPicker=foodPicker||petPicker||['weapon','trait','matrix','matrix-set'].includes(filterKind??'');
@@ -174,7 +242,12 @@ export function BuildEditing({locked,draft,catalog,locale,change,children,onArtw
   });
   if(foodPicker)choices?.sort((a,b)=>foodSort==='nameAsc'?localized(a.name, locale).localeCompare(localized(b.name, locale)):compareFoodBuffMagnitudes(a.foodBuff??{percentage:0,flat:0},b.foodBuff??{percentage:0,flat:0},foodSort==='buffAsc'?'asc':'desc')||a.id.localeCompare(b.id,undefined,{numeric:true}));
   if(suppressorPicker)choices?.sort((a,b)=>b.id.localeCompare(a.id,undefined,{numeric:true}));
-  const select=(id:string,options?:{keepOpen?:boolean})=>{if(target==='art')onArtworkSelect?.();view?.select?.(id);if(!options?.keepOpen)close();};
+  const select=(id:string,options?:{keepOpen?:boolean})=>{
+    if(target==='art')onArtworkSelect?.();
+    view?.select?.(id);
+    if(!options?.keepOpen)show(id?next:null);
+  };
+  const filters=view?.choices&&<LoadoutFilters locale={locale} elements={elementalPicker?{selected:elements,onChange:setElements}:undefined} roles={elementalPicker&&!petPicker?{selected:roles,onChange:setRoles}:undefined} quality={rarityPicker?{selected:quality,onChange:setQuality}:undefined} properties={filterKind==='relic'?{selected:properties,onChange:setProperties}:undefined}/>;
   const openEdit=visible;
   const context=useMemo(()=>({locked,open:openEdit,change,label:(target:string)=>`${localeText(locale)('Edit')} · ${editView(target as BuildEditTarget,draft,catalog,locale,change).title}`}),[locked,openEdit,draft,catalog,locale,change]);
   return <EditingContext.Provider value={context}><div onClickCapture={event=>{
@@ -183,20 +256,22 @@ export function BuildEditing({locked,draft,catalog,locale,change,children,onArtw
     if(!locked&&!target&&(event.key==='Enter'||event.key===' ')&&event.target instanceof Element&&open(event.target)){event.preventDefault();event.stopPropagation();}
   }}>{children}</div>
   <Modal appearance="tool" viewportTopInset={viewportTopInset} isOpen={visible} onClose={close} size={target==='mark'&&view?.choices?'lg':view?.choices?'picker':target?.startsWith('gear:')||target==='equipment'?'xl':target?.startsWith('gear')?'lg':'sm'} ariaLabel={view?.title}>
-    <Modal.Header actions={view?.choices?<Button variant="outline" className="tool-panel-remove" onClick={()=>select('')}>{target==='art'?t('No background'):t('Remove','Убрать')}</Button>:undefined}><Modal.Title>{view?.title}</Modal.Title></Modal.Header>
-    {view?.choices&&<Modal.Controls className="info-ui">
+    <Modal.Header className={startingWeapon||pair?styles.stepHeader:undefined} actions={skip?<Button variant="outline" onClick={()=>show(skip)}>{t('Skip','Пропустить')}</Button>:view?.choices&&!pair&&!startingWeapon?<Button variant="outline" className="tool-panel-remove" onClick={()=>select('')}>{target==='art'?t('No background'):t('Remove','Убрать')}</Button>:undefined}>
+      <Modal.Title>{view&&(pair||startingWeapon)?<LoadoutTitle title={view.title}/>:view?.title}</Modal.Title>
+    </Modal.Header>
+    {view?.choices&&<Modal.Controls key={`controls-${target}`} className="info-ui">
       {target!=='mark'&&<CatalogSearch value={query} onChange={setQuery} placeholder={t('Search…')} debounceMs={100}/>}
       {foodPicker?<div className={styles.foodPickerControls}>
         <LoadoutFilters locale={locale} elements={{selected:elements,onChange:setElements}}/>
         <CatalogSort label={t('Sort')} value={foodSort} onChange={setFoodSort} options={[{value:'buffDesc',label:t('Buff: strongest first')},{value:'buffAsc',label:t('Buff: weakest first')},{value:'nameAsc',label:t('Name: A–Z')}]} />
-      </div>:<>
-        <LoadoutFilters locale={locale} elements={elementalPicker?{selected:elements,onChange:setElements}:undefined} roles={elementalPicker&&!petPicker?{selected:roles,onChange:setRoles}:undefined} quality={rarityPicker?{selected:quality,onChange:setQuality}:undefined} properties={filterKind==='relic'?{selected:properties,onChange:setProperties}:undefined}/>
-      </>}
+      </div>:startingWeapon||pair?<PickerFilters locale={locale}>{filters}</PickerFilters>:filters}
       {target==='art'&&<ArtworkLinkInput catalog={catalog} locale={locale} onSelect={select} onAutoClose={close}/>}
       {cosmeticPicker&&<ArtworkLinkInput catalog={catalog} locale={locale} items={target==='profile:avatarId'?catalog.avatars:catalog.avatarFrames} label={view?.title??''} onSelect={select} onAutoClose={close}/>}
-      <div className={styles.pickerStatus}><span>{choices?.length} {t('items','предм.')}</span></div>
+      <div className={styles.pickerStatus}><span>{choices?.length} {t('items','предм.')}</span>
+        {currentWeapon&&<strong>{localized(currentWeapon.weapon,locale)}</strong>}
+      </div>
     </Modal.Controls>}
-    <Modal.Body><div className={`info-ui ${styles.cardEditPanel}`}>
+    <Modal.Body key={target}><div className={`info-ui ${styles.cardEditPanel}`}>
       {target==='profile:avatarId'&&<Button variant="outline" onClick={()=>{setTarget('profile:avatarFrameId');setQuery('');}}>{t('Choose avatar frame')}</Button>}
       {target==='profile:avatarFrameId'&&<Button variant="outline" onClick={()=>{setTarget('profile:avatarId');setQuery('');}}>{t('Choose avatar')}</Button>}
       {target?.startsWith('module:')&&!draft.pet.id&&<Button onClick={()=>setTarget('pet')}>{t('Choose Smart Servant first')}</Button>}

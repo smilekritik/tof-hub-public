@@ -5,18 +5,22 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useDismiss } from '@tof-hub/ui';
 import type { CompServer, SquadMode } from '../types';
 import { PRESET_LIST } from '../presets';
+import { resolveCompElementIcon, resolveCompRoleIcon } from '../data';
 import { getCompStrings, type CompStrings } from '../copy';
 import styles from '../comp.module.css';
 
 interface PresetItem {
   id: string;
   label: string;
+  icon?: string;
   isDivider?: boolean;
+  size?: SquadMode;
 }
 
 export interface CompPresetSelectProps {
   id?: string;
-  mode: SquadMode;
+  mode?: SquadMode;
+  importMenu?: { label: string; linkLabel: string; disabled: boolean };
   server?: CompServer;
   locale: Locale;
   activePreset: string;
@@ -32,6 +36,7 @@ function getPresetLabel(presetId: string, strings: CompStrings, locale: Locale):
 export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
   id = 'comp-preset-select',
   mode,
+  importMenu,
   server = 'standard',
   locale,
   activePreset,
@@ -48,14 +53,17 @@ export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
   // Options follow the preset registry, filtered by server roster and squad
   // size. The label lookup falls back to the registry names (covers MMO).
   const serverPresets = PRESET_LIST.filter(
-    (p) => (p.server ?? 'standard') === server && p.mode === mode
+    (p) => (p.server ?? 'standard') === server && (mode === undefined || p.mode === mode)
   );
+  if (mode === undefined) serverPresets.sort((a, b) => Number(a.mode) - Number(b.mode));
   const options: PresetItem[] = [
-    { id: '', label: strings.presetPlaceholder },
+    importMenu ? { id: 'import', label: importMenu.linkLabel } : { id: '', label: strings.presetPlaceholder },
     ...serverPresets.map((p, idx) => ({
       id: p.id,
       label: getPresetLabel(p.id, strings, locale),
-      isDivider: idx === 0,
+      icon: p.name_en === 'Balance' ? resolveCompRoleIcon('balance') : resolveCompElementIcon(p.name_en),
+      size: mode === undefined ? p.mode : undefined,
+      isDivider: idx === 0 || p.mode !== serverPresets[idx - 1].mode,
     })),
   ];
 
@@ -107,13 +115,17 @@ export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
     }
   };
 
-  const currentLabel = getPresetLabel(activePreset, strings, locale);
+  const currentLabel = importMenu?.label ?? getPresetLabel(activePreset, strings, locale);
+  const currentIcon = options.find(opt => opt.id === activePreset)?.icon;
 
   return (
-    <div ref={containerRef} className={styles.presetWrap}>
+    <div ref={containerRef} className={styles.presetWrap} data-import-menu={importMenu ? '' : undefined}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+      }}>
       <div
         className={`${styles.presetControl} ${isOpen ? styles.presetControlOpen : ''}`}
-        data-mode={String(mode)}
+        data-mode={mode}
       >
         <button
           ref={triggerRef}
@@ -121,8 +133,9 @@ export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
           className={styles.presetTrigger}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
-          aria-controls="comp-preset-menu"
-          aria-label={strings.presetAria}
+          aria-controls={isOpen ? id + '-menu' : undefined}
+          aria-label={importMenu?.label ?? strings.presetAria}
+          disabled={importMenu?.disabled}
           onClick={() => {
             const next = !isOpen;
             setIsOpen(next);
@@ -133,7 +146,10 @@ export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
           }}
           onKeyDown={handleTriggerKeyDown}
         >
-          <span className={styles.presetValue}>{currentLabel}</span>
+          <span className={styles.presetValue}>
+            {currentIcon && <img src={currentIcon} alt="" />}
+            {currentLabel}
+          </span>
           <svg
             className={`${styles.presetChevron} ${isOpen ? styles.presetChevronOpen : ''}`}
             viewBox="0 0 20 20"
@@ -152,10 +168,10 @@ export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
 
         {isOpen && (
           <div
-            id="comp-preset-menu"
+            id={id + '-menu'}
             className={styles.presetMenu}
             role="listbox"
-            aria-label={strings.presetAria}
+            aria-label={importMenu?.label ?? strings.presetAria}
             onKeyDown={handleMenuKeyDown}
           >
             {options.map((opt, idx) => {
@@ -175,7 +191,8 @@ export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
                   }`}
                   onClick={() => handleSelect(opt.id)}
                 >
-                  <span>{opt.label}</span>
+                  <span>{opt.icon && <img src={opt.icon} alt="" />}{opt.label}</span>
+                  {opt.size ? <span className={styles.presetSize}>{opt.size} 👤</span> :
                   <svg viewBox="0 0 20 20" aria-hidden="true">
                     <path
                       d="m4.5 10 3.25 3.25L15.5 5.5"
@@ -185,7 +202,7 @@ export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
-                  </svg>
+                  </svg>}
                 </button>
               );
             })}
@@ -193,7 +210,7 @@ export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
         )}
 
         {/* Synchronized native select for test & automation compatibility */}
-        <select
+        {!importMenu && <select
           id={id}
           className={styles.presetNative}
           value={activePreset}
@@ -206,7 +223,7 @@ export const CompPresetSelect: React.FC<CompPresetSelectProps> = ({
               {opt.label}
             </option>
           ))}
-        </select>
+        </select>}
       </div>
     </div>
   );

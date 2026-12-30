@@ -31,6 +31,14 @@ function makeSquad(): SquadState {
 }
 
 describe('comp legacy port: state, codec, photos', () => {
+  it('keeps the link on the same teammate when sharing a reordered squad', () => {
+    const state = makeSquad();
+    const [owner, target] = state.players;
+    owner.linkedId = target.id;
+    [state.players[0], state.players[1]] = [target, owner];
+    const restored = deserializeSquadState(`?c=${serializeSquadState(state)}`, detectStub);
+    expect(restored?.players.find(player => player.id === owner.id)?.linkedId).toBe(target.id);
+  });
   it('preserves ordered weapon techniques through sharing, including split weapons',()=>{
     const state=makeSquad();
     state.players[0].weapons[0].skills=['technique-a','technique-b'];
@@ -223,6 +231,15 @@ describe('comp legacy port: chip icons and element badges', () => {
     expect(badge.kind).toBe('combo');
     expect(badge.icons).toHaveLength(1);
     expect(badge.icons[0]).toContain('combo.webp');
+  });
+
+  it('uses the selected form instead of a fixed catalog badge, including single-element forms', () => {
+    const weapon = makeWeapon({ elementComboIcon: '/datamine/shared/media/combo.webp' });
+    const dual = resolveCompWeaponElementBadge(weapon, ['Volt', 'Frost']);
+    expect(dual.kind).toBe('combo');
+    expect(dual.title).toBe('Volt / Frost');
+    expect(dual.icons).not.toEqual(resolveCompWeaponElementBadge(weapon).icons);
+    expect(resolveCompWeaponElementBadge(weapon, ['Altered']).kind).toBe('single');
   });
 
   it('resolves the canonical combined icon for a dual primary/secondary pair', () => {

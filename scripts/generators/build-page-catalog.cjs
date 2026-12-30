@@ -4,6 +4,41 @@ const sitePaths=require('../lib/site-paths.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const attackPercentBonuses=require('./build-attack-percent.cjs');
+const {createMatrixTraitIconResolver}=require('../lib/matrix-trait-icon.cjs');
+
+// Older Tools catalogs carry recommended sets. Use the signature carriers
+// from the matrix processor for both the owner and the filter metadata.
+function applySignatureSuits(pub, weapons, matrices) {
+  const file=path.join(pub,'game-data/en/matrices.json');
+  if (!fs.existsSync(file)) return;
+  const sets=JSON.parse(fs.readFileSync(file,'utf8')).items;
+  const byId=new Map(weapons.filter(w=>!w.id.endsWith('-mmo')).map(w=>[w.id,w]));
+  for (const set of sets) {
+    const owners=(set.carriers??[]).map(c=>byId.get(c.char_id)).filter(Boolean);
+    const matrix=matrices.find(m=>m.id===set.id);
+    if (!matrix || !owners.length) continue;
+    for (const owner of owners) owner.matrixSuitId=set.id;
+    matrix.elementLoadouts=[...new Map(owners.map(w=>[w.elements.join('-'),w.elements])).values()];
+    matrix.elements=[...new Set(owners.map(w=>w.elements[0]).filter(Boolean))];
+    matrix.roles=[...new Set(owners.map(w=>w.role).filter(Boolean))];
+  }
+}
+
+// The legacy build reference predates newer simulacra. Use Comp's portrait
+// resolver for missing Gacha entries instead of falling back to character art.
+function fillTraitIcons(pub, simulacra, weapons) {
+  const manifest=path.join(pub,'game-assets/media-manifest.json');
+  const assets=fs.existsSync(manifest)?JSON.parse(fs.readFileSync(manifest,'utf8')).assets:[];
+  const resolve=createMatrixTraitIconResolver(assets,sitePaths.rawDir);
+  const characters=new Map(simulacra.map(s=>[s.id,s]));
+  for(const weapon of weapons) {
+    if(weapon.traitIcon || weapon.id.endsWith('-mmo')) continue;
+    const relative=resolve(characters.get(weapon.id));
+    if(relative && fs.existsSync(path.join(pub,'game-assets/webp',relative))) {
+      weapon.traitIcon='/game-assets/webp/'+relative;
+    }
+  }
+}
 module.exports = async function generate({pub,catalog,reference,runtime,gearIcons,petsData,computing,supportData,statMedia,markMedia,fixtures}) {
   // Locale projections can put translated labels in English fallback fields.
   // Resolve authored sample identities against the canonical EN output by ID.
@@ -45,6 +80,7 @@ module.exports = async function generate({pub,catalog,reference,runtime,gearIcon
     return {id:art.id,name:{en:title(art.title,art.id,'en'),ru:title(translated?.title,art.id,'ru')},icon:media(art.thumbUrl)||url,url,loading:!!art.subCategory?.includes('loading')};
   }).filter(art=>art.url);
   const weapons=catalog.simulacra.filter(s=>s.weapon_id && s.weapon_icon).map(s=>({id:s.id,...weaponOptions.weapons[s.id],quality:s.rarity||s.quality,matrixSuitId:s.matrix_suit_id,weaponId:s.weapon_id,role:String(s.role||'').toLowerCase().replace(/^(support|healer)$/,'benediction'),elements:[s.element,s.element_secondary].filter(Boolean),name:{en:s.name_en,ru:s.name_ru||s.name_en},weapon:{en:s.weapon_name_en,ru:s.weapon_name_ru||s.weapon_name_en},icon:media(s.weapon_icon),avatar:media(s.avatar),art:media(s.card),traitIcon:media(reference.traitIcons[s.id]),trait:{en:s.trait_desc_en||'',ru:s.trait_desc_ru||''}}));
+  fillTraitIcons(pub,catalog.simulacra,weapons);
   const weaponUpgrades=require('./build-weapon-upgrades.cjs')({raw:sitePaths.rawDir});
   for(const weapon of weapons)weapon.upgradeStages=weaponUpgrades[String(weapon.weaponId).toLowerCase()]||[];
   // Use the same cosmetic catalogs as Info, retaining only original game textures.
@@ -60,6 +96,7 @@ module.exports = async function generate({pub,catalog,reference,runtime,gearIcon
     return avatar?[[weapon.id,avatar.id]]:[];
   }));
   const matrices=catalog.matrices.map(m=>({id:m.id,quality:m.quality,elementLoadouts:[...new Map(catalog.simulacra.filter(s=>String(s.matrix_suit_id).toLowerCase()===m.id.toLowerCase()).map(s=>{const elements=[s.element,s.element_secondary].filter(Boolean);return [elements.join("-"),elements];})).values()],elements:[...new Set(catalog.simulacra.filter(s=>String(s.matrix_suit_id).toLowerCase()===m.id.toLowerCase()).map(s=>s.element).filter(Boolean))],roles:[...new Set(catalog.simulacra.filter(s=>String(s.matrix_suit_id).toLowerCase()===m.id.toLowerCase()).map(s=>String(s.role||'').toLowerCase().replace(/^(support|healer)$/,'benediction')).filter(Boolean))],name:{en:m.name_en,ru:m.name_ru||m.name_en},icon:media(m.icon),effects:[2,3,4].filter(n=>m[`desc_${n}p_en`]).map(n=>({level:n,attackPercentBonuses:attackPercentBonuses(m[`desc_${n}p_en`]),description:{en:m[`desc_${n}p_en`],ru:m[`desc_${n}p_ru`]||m[`desc_${n}p_en`]}}))}));
+  applySignatureSuits(pub,weapons,matrices);
   const relics=catalog.relics.map(r=>({id:r.id,quality:r.quality,property:r.property,name:{en:r.name_en,ru:r.name_ru||r.name_en},icon:media(r.icon),description:{en:r.desc_en||'',ru:r.desc_ru||r.desc_en||''},effects:(r.stars||[]).map(s=>({level:Number(s.star),description:{en:s.desc_en||s.desc||'',ru:s.desc_ru||s.desc_en||s.desc||''}}))}));
   const pets=petsData.items.filter(p=>p.category==='combat' && p.icon).map(p=>({id:p.id,name:{en:p.name_en||p.name,ru:p.name_ru||p.name},icon:media(p.icon),stats:petStats.get(p.id),maxStars:Math.max(0,...p.stars.map(s=>Number(s.star))),moduleCapacity:(p.stars||[]).filter(s=>Number.isFinite(s.module_load)&&Number.isFinite(s.module_slots)).map(s=>({stars:Number(s.star),load:s.module_load,slots:s.module_slots})),modules:petsData.module_families.filter(m=>{
     if(p.source_edition==='mmo')return false;
@@ -199,3 +236,5 @@ module.exports = async function generate({pub,catalog,reference,runtime,gearIcon
   }
   console.log('Generated build-page.json');
 };
+module.exports.fillTraitIcons=fillTraitIcons;
+module.exports.applySignatureSuits=applySignatureSuits;

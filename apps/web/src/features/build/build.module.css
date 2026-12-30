@@ -366,11 +366,18 @@
   margin-top: 7px
 }
 .preview :global(.main) {
+  --build-card-inset: #08131cf5;
+  --slot-height: 176px;
+  --slot-gap: 8px;
   height: 594px;
   display: grid;
   grid-template-columns: 300px 325px 1fr;
   gap: 20px;
   padding-top: 16px
+}
+.preview :global(.main > section > .section-title) {
+  min-height: 20px;
+  line-height: 1.25
 }
 /* Card section heading (Build card, Optimizer board): uppercase label with a small right-hand meta. */
 .sectionTitle {
@@ -493,9 +500,9 @@
 .preview :global(.weapon) {
   display: flex;
   flex-direction: column;
-  height: 176px;
-  margin-bottom: 9px;
-  background: #080f18f5;
+  height: var(--slot-height);
+  margin-bottom: var(--slot-gap);
+  background: var(--build-card-inset);
   border: 1px solid #ffffff15;
   padding: 10px 12px;
   border-radius: 7px
@@ -619,8 +626,8 @@
   z-index: 1
 }
 .preview :global(.combat .stats) {
-  min-height: 546px;
-  background: #0a1520f5;
+  min-height: calc(3 * var(--slot-height) + 2 * var(--slot-gap));
+  background: var(--build-card-inset);
   border: 1px solid #ffffff1c;
   border-radius: 6px;
   padding: 17px 15px
@@ -651,19 +658,13 @@
   gap: 9px;
   margin-top: 15px
 }
-.preview :global(.weapon) {
-  background: #08131cf5
-}
-.preview :global(.gear) {
-  background: #08131cf5
-}
 .preview :global(.gear-grid) {
   display: grid;
   grid-template-columns: repeat(4,1fr);
-  gap: 8px 10px
+  gap: var(--slot-gap) 10px
 }
 .preview :global(.gear) {
-  height: 176px;
+  height: var(--slot-height);
   background: var(--build-card-inset);
   border: 1px solid var(--build-card-inset-border);
   border-radius: 6px;
@@ -1530,7 +1531,24 @@
 .preview :global(.profile-signature[hidden]) {
   display: none
 }
-.preview :global(.card .profile-signature.tof-demo-label) {font-size:15px;font-weight:700;letter-spacing:.04em;color:transparent;animation:none}
+.preview :global(.card .tof-demo-label) {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  background: linear-gradient(100deg,#7dd3fc 0%,#f5d97a 25%,#f0abfc 50%,#7dd3fc 75%,#f5d97a 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent
+}
+@keyframes demoShimmer {to {background-position:-200% 0}}
+@media (prefers-reduced-motion:no-preference) {
+  .preview :global(.card .demo-cta .tof-demo-label) {animation:demoShimmer 4s linear infinite}
+}
+@media (forced-colors:active) {
+  .preview :global(.card .tof-demo-label) {background:none;color:CanvasText}
+}
 .preview :global(.settings input[type=text]) {
   width: 260px;
   padding: 6px 8px;
@@ -1989,6 +2007,15 @@
 .cardEditPanel .fields {grid-template-columns:repeat(auto-fit,minmax(min(calc(220 * var(--ui-unit)),100%),1fr))}
 .rankChoices {display:flex;flex-wrap:wrap;gap:calc(8 * var(--ui-unit))}
 .pickerStatus {display:flex;justify-content:space-between;align-items:center;font-size:calc(12 * var(--ui-unit));color:#b3c0cd}
+.pickerFilters {font-size:calc(12 * var(--ui-unit));color:var(--color-text-secondary)}
+.pickerFilters>summary {cursor:pointer;padding:calc(4 * var(--ui-unit)) 0}
+.pickerFilters>div {padding-top:calc(8 * var(--ui-unit))}
+@media (max-height:40rem) {
+  .stepHeader:global(.tool-panel-header) {position:sticky;top:0;z-index:5;padding:0.375rem 0.875rem}
+  .stepHeader h2 {font-size:1rem}
+  :global(.tool-panel-controls):has(> .pickerFilters) {grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0.375rem 0.75rem;padding:0.5rem 0.875rem}
+  .pickerFilters[open], .pickerStatus {grid-column:1/-1}
+}
 .foodPickerControls {display:flex;align-items:center;gap:calc(12 * var(--ui-unit));min-width:0}
 .foodPickerControls> :global(.tool-panel-filters) {flex:1;min-width:0}
 .foodPickerControls> :global(.sim-sort-box) {margin-left:0}
@@ -2343,7 +2370,7 @@
 .saveProfile {display:inline-flex}
 
 
-/* Demo call to action (DemoCallToAction): a shimmering label and an import button. The Build card puts it in the
+/* Demo call to action (DemoCallToAction): a label and an import button. The Build card puts it in the
    signature slot (not in the PNG); the Optimizer board in its header. */
 .demoCta {flex:1 1 0;min-width:0;margin:0 calc(8 * var(--ui-unit));align-self:center;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:calc(8 * var(--ui-unit)) calc(14 * var(--ui-unit))}
 

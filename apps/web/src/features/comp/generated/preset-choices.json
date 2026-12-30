@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "fiona": [
+      "GA_FPlayerQueenSkill_Skill5",
+      "GA_FPlayerQueenSkill_Skill3"
+    ]
+  },
+  "modes": {
+    "lana": "GA_FPlayerLanaSkill_Skill1",
+    "nemesis-voidpiercer": "ga_BlackStar_RealSkill2"
+  },
+  "forms": {
+    "nemesisbs": [
+      "Flame",
+      "Frost",
+      "Physical",
+      "Volt",
+      "Altered"
+    ],
+    "lana": [
+      "Flame",
+      "Frost",
+      "Physical",
+      "Volt",
+      "Altered"
+    ],
+    "nora": [
+      "Flame",
+      "Frost",
+      "Physical",
+      "Volt",
+      "Altered"
+    ]
+  },
+  "links": [
+    {
+      "weapon": "fiona",
+      "roles": [
+        "healer"
+      ],
+      "targets": [
+        "dps",
+        "balance"
+      ]
+    }
+  ]
+}

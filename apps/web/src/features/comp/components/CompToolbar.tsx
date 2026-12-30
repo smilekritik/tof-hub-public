@@ -1,5 +1,6 @@
 'use client';
 
+import { SegmentedGroup } from '@tof-hub/ui';
 import { type Locale } from '@tof-hub/i18n';
 import React from 'react';
 import type { CompServer, SquadMode, SquadState } from '../types';
@@ -52,7 +53,7 @@ export const CompToolbar: React.FC<CompToolbarProps> = ({
       {/* Mode switch + presets (legacy .comp-sidebar__section) */}
       <div className={styles.toolbarGroup}>
         {/* 4p / 8p Mode Toggle */}
-        <div className={styles.modeSwitch} role="group" aria-label={strings.modeAria}>
+        <SegmentedGroup className={styles.modeSwitch} role="group" aria-label={strings.modeAria}>
           <button
             type="button"
             className={`${styles.modeBtn} ${state.mode === 4 ? styles.modeBtnActive : ''}`}
@@ -69,7 +70,7 @@ export const CompToolbar: React.FC<CompToolbarProps> = ({
           >
             {strings.mode8}
           </button>
-        </div>
+        </SegmentedGroup>
 
         {/* Preset Selector (legacy .comp-preset-control) */}
         <CompPresetSelect

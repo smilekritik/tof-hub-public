@@ -1,15 +1,18 @@
 'use client';
 
-import { type Locale, translateUiText} from '@tof-hub/i18n';
-import { getPlayerRoleLabel, PLAYER_ROLE_LABELS } from '@tof-hub/game-domain';
+import { type Locale} from '@tof-hub/i18n';
+import { getPlayerRoleLabel } from '@tof-hub/game-domain';
+import {WeaponLink,type WeaponLinkOptions,type LinkPlayer} from '../../info-sections/common/weapon-link';
+import {WeaponSlotChoices, type WeaponChoicePatch} from '../../info-sections/common/weapon-skill-choices';
 import React from 'react';
 import type {WeaponOptionsCatalog} from '../../info-sections/common/weapon-options';
-import type { SquadPlayer, SquadRole, SlotDnDHandlers, SlotDragDescriptor } from '../types';
+import type { SquadPlayer, SlotDnDHandlers, SlotDragDescriptor } from '../types';
 import type { CompCatalogView } from '../data';
-import { resolveCompRoleIcon } from '../data';
+import { WeaponFormChoice } from '../../info-sections/common/weapon-form-choice';
+import { getLocalizedText, resolveCompElementIcon, resolveCompWeaponElementBadge, resolveCompRoleIcon } from '../data';
 import { getPlayerActiveRole } from '../state';
 import { CompSlot } from './CompSlot';
-import { getCompStrings } from '../copy';
+import { compPlayerName, getCompStrings } from '../copy';
 import styles from '../comp.module.css';
 
 interface CompPlayerRowProps {
@@ -26,6 +29,10 @@ interface CompPlayerRowProps {
   onOpenPicker: (type: 'trait' | 'weapon' | 'matrix' | 'relic', pIdx: number, sIdx?: number, cIdx?: 0 | 1) => void;
   onOpenStarsPopover: (e: React.MouseEvent, type: 'weapon' | 'matrix', pIdx: number, sIdx: number, cIdx?: 0 | 1) => void;
   onOpenRankPopover: (e: React.MouseEvent, pIdx: number, sIdx: number) => void;
+  link?: WeaponLinkOptions;
+  person?: (id:string)=>LinkPlayer;
+  onPlayerLink?:(index:number,id:string)=>void;
+  onWeaponChoice?: (player:number,slot:number,secondary:boolean,patch:WeaponChoicePatch)=>void;
   onToggleWeaponSplit: (pIdx: number, sIdx: number) => void;
   onMoveUp: (pIdx: number) => void;
   onMoveDown: (pIdx: number) => void;
@@ -39,14 +46,6 @@ interface CompPlayerRowProps {
   slotDnD?: SlotDnDHandlers;
   onSlotPhotoAction?: (action: 'change' | 'remove', desc: SlotDragDescriptor) => void;
 }
-
-/** Role chip colours of a squad row; the names are PLAYER_ROLE_LABELS of @tof-hub/game-domain. */
-const ROLE_LABELS: Record<SquadRole, { en: string; ru: string; color: string; bg: string }> = {
-  tank: { ...PLAYER_ROLE_LABELS.tank, color: '#fde047', bg: 'rgba(245, 158, 11, 0.25)' },
-  healer: { ...PLAYER_ROLE_LABELS.healer, color: '#6ee7b7', bg: 'rgba(16, 185, 129, 0.25)' },
-  dps: { ...PLAYER_ROLE_LABELS.dps, color: '#fca5a5', bg: 'rgba(239, 68, 68, 0.25)' },
-  balance: { ...PLAYER_ROLE_LABELS.balance, color: '#e2e8f0', bg: 'rgba(148, 163, 184, 0.25)' },
-};
 
 export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
   player,
@@ -62,6 +61,9 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
   onOpenPicker,
   onOpenStarsPopover,
   onOpenRankPopover,
+  link, person,
+  onPlayerLink,
+  onWeaponChoice,
   onToggleWeaponSplit,
   onMoveUp,
   onMoveDown,
@@ -79,7 +81,6 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
   const activeRole = getPlayerActiveRole(player, catalog);
   const supportsWeaponMode =
     activeRole === 'tank' || activeRole === 'healer' || player.role === 'tank' || player.role === 'healer';
-  const roleMeta = ROLE_LABELS[activeRole] || ROLE_LABELS.dps;
   const roleIcon = resolveCompRoleIcon(activeRole);
 
   const rowRoleClass =
@@ -111,7 +112,6 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
           <button
             type="button"
             className={styles.roleBadge}
-            style={{ backgroundColor: roleMeta.bg, color: roleMeta.color }}
             onClick={(e) => onOpenRolePopover(e, playerIndex)}
             aria-label={strings.changeRoleTitle}
           >
@@ -119,7 +119,6 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
               <img
                 src={roleIcon}
                 alt=""
-                className="w-3.5 h-3.5 object-contain inline-block"
                 aria-hidden="true"
               />
             )}
@@ -128,11 +127,12 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
           <input
             type="text"
             className={styles.playerNameInput}
-            value={/^Player \d+$/.test(player.name) ? (locale === 'ru' ? 'Игрок {0}' : translateUiText('Player {0}', locale)).replace('{0}', player.name.slice(7)) : player.name}
+            value={compPlayerName(player.name, locale)}
             onChange={(e) => onPlayerNameChange(playerIndex, e.target.value)}
             maxLength={28}
             aria-label={strings.playerNameAria.replace('{n}', String(playerIndex + 1))}
           />
+          {link && person && onPlayerLink && <WeaponLink link={link} owner={person(player.id).name} locale={locale} person={person} onChange={id=>onPlayerLink(playerIndex,id)}/>}
         </div>
       </div>
 
@@ -160,15 +160,19 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
 
       {/* Col 3: Weapons (3 Slots) */}
       <div className={styles.colWeapons}>
-        {[0, 1, 2].map((wIdx) => (
-          <div key={wIdx} className={styles.configuredWeapon}><CompSlot
-            key={wIdx}
+        {player.weapons.map((w, wIdx) => {
+          const options = [w.id, w.id2].map(id =>
+            server === 'standard' && id ? weaponOptions?.weapons[id] : undefined
+          );
+          const split = !!(w.id2 || w.customText2);
+          return (
+          <div key={wIdx} className={styles.configuredWeapon}>
+          <CompSlot
             type="weapon"
             playerIndex={playerIndex}
             slotIndex={wIdx}
-            weaponSlot={player.weapons[wIdx]}
-            weaponElementForms={server==='standard'?([[player.weapons[wIdx]?.id,player.weapons[wIdx]?.element],[player.weapons[wIdx]?.id2,player.weapons[wIdx]?.element2]] as const)
-              .map(([id,form])=>id&&form?weaponOptions?.weapons[id]?.selectableElements?.find(option=>option.id===form)?.elements:undefined) as [string[]|undefined,string[]|undefined]:undefined}
+            weaponSlot={w}
+            editableForms={options.map(o => !!onWeaponChoice && !!o?.selectableElements?.length)}
             catalog={catalog}
             locale={locale}
             onOpenPicker={onOpenPicker}
@@ -179,8 +183,42 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
             onSlotPhotoAction={onSlotPhotoAction}
             customTextValue={player.weapons[wIdx]?.customText ?? ''}
             onCustomTextChange={(text) => onCustomTextChange('weapon', playerIndex, wIdx, text)}
-          /></div>
-        ))}
+          />
+          {onWeaponChoice && options.map((option, chip) => {
+            if (!option) return null;
+            const secondary = chip === 1;
+            const value = secondary ? w.element2 : w.element;
+            const weapon = catalog.weapons?.find(item => item.id === (secondary ? w.id2 : w.id));
+            const form = option.selectableElements?.find(item => item.id === value);
+            const badge = resolveCompWeaponElementBadge(weapon, form?.elements);
+            return (
+              <React.Fragment key={chip}>
+                {!!option.selectableElements?.length && (
+                  <span className={styles.weaponForm} data-split={split} data-secondary={secondary}>
+                    {badge.icons.map(src => <img key={src} src={src} alt="" />)}
+                    <WeaponFormChoice
+                      title={weapon ? getLocalizedText(weapon.name, locale) : strings.weaponFallback1}
+                      forms={option.selectableElements}
+                      value={value}
+                      locale={locale}
+                      iconFor={resolveCompElementIcon}
+                      onChange={element => onWeaponChoice(playerIndex, wIdx, secondary, { element })}
+                    />
+                  </span>
+                )}
+                {!!(option.selectableSkills?.length || option.selectableModes?.length) && (
+                  <div className={styles.weaponChoices} data-split={split} data-secondary={secondary}>
+                    <WeaponSlotChoices options={option} skills={secondary ? w.skills2 : w.skills}
+                      mode={secondary ? w.mode2 : w.mode} locale={locale}
+                      onChange={patch => onWeaponChoice(playerIndex, wIdx, secondary, patch)} />
+                  </div>
+                )}
+              </React.Fragment>
+            );
+          })}
+          </div>
+          );
+        })}
       </div>
 
       {/* MMO weapon mode occupies the matrix column so weapon and relic slots keep their own columns. */}
@@ -274,6 +312,7 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
           type="button"
           className={`${styles.actionBtn} ${styles.actionBtnClear}`}
           onClick={() => onClearPlayer(playerIndex)}
+          aria-haspopup="dialog"
           aria-label={strings.clearPlayer}
         >
           <svg

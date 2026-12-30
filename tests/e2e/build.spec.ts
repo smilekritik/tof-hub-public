@@ -2,6 +2,35 @@ import {test,expect,type Locator,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
+test('manual loadout advances through matrix pairs and skips empty weapons',async({page})=>{
+  await page.goto('/tools/build/');
+  await page.getByRole('checkbox',{name:'Lock editing',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Clear and edit',exact:true}).click();
+  const firstWeapon=page.locator('article.card [data-build-edit="weapon:0"]').first();
+  await firstWeapon.click({position:{x:12,y:12}});
+  await expect(dialog).toHaveAccessibleName('Weapon 1');
+  await dialog.getByRole('textbox').fill('Fairy');
+  await dialog.locator('[data-id="gefion"]').click();
+  await expect(dialog).toHaveAccessibleName('Weapon 1 · Matrix set 1 ×2');
+  await expect(dialog.getByRole('textbox')).toHaveValue('');
+  const choices=dialog.locator('[data-id]');
+  const first=await choices.first().getAttribute('data-id');
+  await choices.first().press('Enter');
+  await expect(dialog).toHaveAccessibleName('Weapon 1 · Matrix set 2 ×2');
+  const second=await choices.nth(1).getAttribute('data-id');
+  await choices.nth(1).click();
+  await expect(dialog).toHaveAccessibleName('Weapon 2');
+  await dialog.getByRole('button',{name:'Skip',exact:true}).click();
+  await expect(dialog).toHaveAccessibleName('Weapon 3');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tof-build-draft-v1')||'{}').weapons?.[0].matrices.map((m:{id:string})=>m.id))).toEqual([first,second,second,first]);
+  await firstWeapon.click({position:{x:12,y:12}});
+  await choices.first().click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test('Korean imported account shows original won and approximate USD in EN/RU',async({page,request,context,baseURL})=>{
   test.setTimeout(90_000);
   const catalog=await request.get('/game-data/build-page.json').then(response=>response.json());
@@ -289,6 +318,21 @@ test.describe('Build card editor',()=>{
     await page.mouse.move(0,0);
     const button=page.locator('.demo-cta').getByRole('button',{name:'Import your build',exact:true});
     await expect(button).toBeVisible();
+    const card = page.locator('article.card');
+    await expect(card.locator('.demo-cta .tof-demo-label')).toHaveCSS('background-image', /linear-gradient/);
+    const edges = await card.evaluate(node => {
+      const rect = (selector: string) => node.querySelector(selector)!.getBoundingClientRect();
+      return [
+        [rect('.weapon').top, rect('.loadout .weapon:last-child').bottom],
+        ...['.combat .stats', '.gear-grid'].map(selector => [rect(selector).top, rect(selector).bottom]),
+      ];
+    });
+    expect(edges[0]).toEqual(edges[1]);
+    expect(edges[0]).toEqual(edges[2]);
+    const backgrounds = await card.locator('.main .weapon, .main .combat .stats, .main .gear').evaluateAll(
+      panels => panels.map(panel => getComputedStyle(panel).backgroundColor),
+    );
+    expect(new Set(backgrounds).size).toBe(1);
     const appearance=await button.evaluate(node=>{
       const style=getComputedStyle(node);
       return {color:style.color,background:style.backgroundColor,border:style.borderColor,padding:style.padding};
@@ -1536,6 +1580,7 @@ test.describe('Build card editor',()=>{
   });
   test('unlocks the card and edits empty weapons, individual matrices and synthesis',async({page})=>{
     const lock=page.getByRole('checkbox',{name:'Lock editing',exact:true});
+    await lock.check();
     await expect(lock).toBeChecked();
     const card=page.locator('article.card');
     await expect(card).not.toHaveAttribute('data-editing');
@@ -1547,6 +1592,7 @@ test.describe('Build card editor',()=>{
     await dialog.getByRole('textbox').fill('Fairy');
     await dialog.locator('[data-id="gefion"]').click();
     await expect(card.locator('.weapon-title').first()).toHaveText('Fairy Wreath');
+    await page.keyboard.press('Escape');
     await card.locator('[data-build-edit="weapon-stars:0"]').first().click();
     await page.getByRole('dialog').getByRole('button',{name:'★4',exact:true}).click();
     await expect(card.locator('.weapon-stars').first()).toHaveText('★★★★');

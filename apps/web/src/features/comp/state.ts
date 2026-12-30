@@ -15,11 +15,12 @@ export const MAX_PLAYERS = 8;
 export const DEFAULT_MODE: SquadMode = 8;
 export const WEAPONS_PER_PLAYER = 3;
 export const RELICS_PER_PLAYER = 2;
+export const PICKER_DEFAULTS = { weapon: 6, matrix: 3, relic: 5 } as const;
 
 export function createEmptyWeaponSlot(): SquadWeaponSlot {
   return {
     id: null,
-    stars: 6,
+    stars: PICKER_DEFAULTS.weapon,
     matrix: null,
     customText: '',
   };
@@ -28,7 +29,7 @@ export function createEmptyWeaponSlot(): SquadWeaponSlot {
 export function createEmptyRelicSlot(): SquadRelicSlot {
   return {
     id: null,
-    rank: 5,
+    rank: PICKER_DEFAULTS.relic,
     customText: '',
   };
 }
@@ -401,7 +402,7 @@ export function clearPlayerSlot(
 export function clearPlayer(state: SquadState, playerIdx: number): SquadState {
   ensurePlayerSlots(state);
   const newPlayers = [...state.players];
-  newPlayers[playerIdx] = createEmptyPlayer(playerIdx);
+  newPlayers[playerIdx] = {...createEmptyPlayer(playerIdx),id:newPlayers[playerIdx].id};
   return { ...state, players: newPlayers };
 }
 

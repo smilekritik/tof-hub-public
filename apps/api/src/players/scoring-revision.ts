@@ -35,11 +35,26 @@ export function runtimeScoringSources():Source[] {
   return sources;
 }
 
+// These two standalone damage calculator modules have no player or gear scoring callers.
+// Keep all other build files in scope by default, including newly added scoring helpers.
+const calculatorOnly=new Set(['game-domain/build/multiplier.js','game-domain/build/multype-renames.js']);
+
+// Preserve the revisions already deployed by r20261228-115210-18d29e when the
+// complete remaining input matches exactly. First pair includes the import
+// coordinator, second pair is for projection. See deploy-live/README.md.
+const deployedScoringRevisions=new Map([
+  ['193f9ae7611e10023535750f812db87bff63222287189e7bb966c6d1cfb921c7',
+    '4e0f14510b3a2100964964244b57773214bf0d1d209fa123cbc7612d77fb6823'],
+  ['e4f8f19b7492a23a4a954891d6bac4b7f3103057e816f401e2f93d46068ab39c',
+    'bca677d24daefc3638bbad3fbd05a314afc83b0a0e61146016d933d1d397f22f'],
+]);
+
 /** All scoring inputs plus the domain and persistence code; deployments cannot forget to bump this. */
 export function scoringFingerprint(catalog:ScoringCatalog,sources:readonly Source[]=runtimeScoringSources()):string {
   const hash=createHash('sha256').update(JSON.stringify(catalog)).update('\0');
-  for(const source of [...sources].sort((a,b)=>a.name.localeCompare(b.name)))hash.update(source.name).update('\0').update(source.content).update('\0');
-  return hash.digest('hex');
+  for(const source of sources.filter(source=>!calculatorOnly.has(source.name)).sort((a,b)=>a.name.localeCompare(b.name)))hash.update(source.name).update('\0').update(source.content).update('\0');
+  const revision=hash.digest('hex');
+  return deployedScoringRevisions.get(revision)??revision;
 }
 
 /** Read-only check for API startup. A stale revision never blocks readiness; stored scores stay as they are. */

@@ -1,5 +1,11 @@
-import { localizeUiCopy } from '@tof-hub/i18n';
+import { localizeUiCopy, translateUiText } from '@tof-hub/i18n';
 import { type Locale } from '@tof-hub/i18n';
+export function compPlayerName(name: string, locale: Locale) {
+  return /^Player \d+$/.test(name)
+    ? (locale === 'ru' ? 'Игрок {0}' : translateUiText('Player {0}', locale)).replace('{0}', name.slice(7))
+    : name;
+}
+
 export interface CompStrings {
   metaTitle: string;
   metaDescription: string;

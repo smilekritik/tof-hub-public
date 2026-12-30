@@ -19,6 +19,7 @@ import {
   resolveCompRelicIcon,
   resolveCompRoleIcon,
   resolveCompElementIcon,
+  resolveCompWeaponElementBadge,
 } from './data';
 import { gameAsset } from '@tof-hub/game-assets';
 import { getPlayerActiveRole } from './state';
@@ -501,7 +502,8 @@ function drawWeaponChip(
   chipIdx: number,
   pIdx: number,
   wIdx: number,
-  locale: Locale
+  locale: Locale,
+  formIcon?: string
 ) {
   ctx.save();
   const id = chipId || '';
@@ -528,7 +530,7 @@ function drawWeaponChip(
     }
   } else if (weapon && weaponImg) {
     drawSlotImage(ctx, weaponImg, chipX, chipY, chipW, chipH);
-    const elemIconSrc = resolveCompElementIcon(weapon.element || 'Altered');
+    const elemIconSrc = formIcon || resolveCompElementIcon(weapon.element || 'Altered');
     const elemIconImg = elemIconSrc ? images.get(elemIconSrc) ?? null : null;
     if (elemIconImg) {
       drawElementBadge(ctx, chipX + 8, chipY + 8, elemIconImg);
@@ -740,8 +742,15 @@ export async function exportCompToPng(
     });
   });
   const weaponOptions:WeaponOptionsCatalog|null=state.server==='standard'?await fetch('/game-data/runtime/weapon-options.json').then(response=>response.ok?response.json():null).catch(()=>null):null;
+  const formIcon = (id?: string | null, form?: string) => {
+    if (!id || !form) return;
+    const choice = weaponOptions?.weapons[id]?.selectableElements?.find(item => item.id === form);
+    if (choice) return resolveCompWeaponElementBadge(lookups.weapons.get(id), choice.elements).icons[0];
+  };
   for(const player of activePlayers)for(const weapon of player.weapons)for(const secondary of [false,true]) {
     const id=secondary?weapon.id2:weapon.id,selected=[...(secondary?weapon.skills2:weapon.skills)??[],(secondary?weapon.mode2:weapon.mode)??''];
+    const icon = formIcon(id, secondary ? weapon.element2 : weapon.element);
+    if (icon) queueImage(icon);
     const options=id?weaponOptions?.weapons[id]:undefined;
     for(const skill of [...options?.selectableSkills??[],...options?.selectableModes??[]])if(selected.includes(skill.id))queueImage(skill.icon);
   }
@@ -956,9 +965,9 @@ export async function exportCompToPng(
         const chipW = Math.round(slotSize * 0.62);
         const chipH = Math.round(slotSize * 0.62);
         drawWeaponChip(ctx, images, lookups, sx + 3, slotY + slotSize - chipH - 3, chipW, chipH,
-          wSlot.id, wSlot.stars, wSlot.customText, 0, pIdx, wIdx, locale);
+          wSlot.id, wSlot.stars, wSlot.customText, 0, pIdx, wIdx, locale, formIcon(wSlot.id, wSlot.element));
         drawWeaponChip(ctx, images, lookups, sx + slotSize - chipW - 3, slotY + 3, chipW, chipH,
-          wSlot.id2, wSlot.stars2, wSlot.customText2, 1, pIdx, wIdx, locale);
+          wSlot.id2, wSlot.stars2, wSlot.customText2, 1, pIdx, wIdx, locale, formIcon(wSlot.id2, wSlot.element2));
       } else if (wSlot && isCustomPhoto(wSlot.id)) {
         const customUrl = getCustomPhoto(pIdx, 'weapon', wIdx, 0) || '';
         const customImg = customUrl ? images.get(customUrl) ?? null : null;
@@ -971,7 +980,7 @@ export async function exportCompToPng(
         if (weaponImg) {
           drawSlotImage(ctx, weaponImg, sx, slotY, slotSize, slotSize);
         }
-        const elemIconSrc = resolveCompElementIcon(weaponData.element || 'Altered');
+        const elemIconSrc = formIcon(wSlot.id, wSlot.element) || resolveCompElementIcon(weaponData.element || 'Altered');
         const elemIconImg = elemIconSrc ? images.get(elemIconSrc) ?? null : null;
         drawElementBadge(ctx, sx + 11, slotY + 11, elemIconImg);
         drawStarBadge(ctx, sx + slotSize - 26, slotY + slotSize - 17, wSlot.stars ?? 6);

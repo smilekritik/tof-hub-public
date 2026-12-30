@@ -491,8 +491,10 @@ export interface CompWeaponElementBadge {
  * element icon, then a dual primary/secondary pair, then a single icon.
  */
 export function resolveCompWeaponElementBadge(
-  w: Pick<CompWeaponView, 'element' | 'elementSecondary' | 'elementComboIcon'> | null | undefined
+  weapon: Pick<CompWeaponView, 'element' | 'elementSecondary' | 'elementComboIcon'> | null | undefined,
+  form?: string[],
 ): CompWeaponElementBadge {
+  const w = form?.length ? { element: form[0], elementSecondary: form[1], elementComboIcon: undefined } : weapon;
   if (!w) return { kind: 'none', icons: [], title: '' };
   const comboIcon = w.elementComboIcon || getDualElementIconPath(w.element, w.elementSecondary);
   if (comboIcon) {
@@ -813,9 +815,20 @@ export async function fetchCompCatalog(options: {
   const base = (options.baseUrl || '/game-data').replace(/\/+$/, '');
 
   const url = `${base}/${locale}/runtime/comp.json`;
-  const response = await fetchFn(url);
-  if (!response.ok) throw new Error(`Failed to load comp catalog (HTTP ${response.status})`);
-  const rawJson = await response.json();
+  async function requestCatalog(retry: boolean):Promise<unknown> {
+    try {
+      const response = await fetchFn(url,{ signal:AbortSignal.timeout(8000), cache:retry ? "default" : "reload" });
+      if (!response.ok) {
+        if (retry && response.status>=500) return requestCatalog(false);
+        throw Error(`Failed to load comp catalog (HTTP ${response.status})`);
+      }
+      return await response.json();
+    } catch (error) {
+      if(retry && (error instanceof TypeError || error instanceof SyntaxError || (error instanceof Error && error.name==="TimeoutError"))) return requestCatalog(false);
+      throw error;
+    }
+  }
+  const rawJson = await requestCatalog(true);
 
   const domainCatalog = adaptCompCatalog(rawJson);
 

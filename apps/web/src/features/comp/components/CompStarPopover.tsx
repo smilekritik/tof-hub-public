@@ -169,6 +169,7 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
               <button
                 key={st}
                 type="button"
+                aria-pressed={isActive}
                 className={`${styles.popBtn} ${styles.popBtnStar} ${isActive ? styles.popBtnStarActive : ''}`}
                 onClick={() => onSelectStars(st, chipIdx)}
               >
@@ -224,6 +225,7 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
           <div className={`${styles.popRow} ${isMmoWeapon ? styles.popRowMmo : ''}`}>
             <button
               type="button"
+              aria-pressed={!isSplit && currentCount === 4}
               className={`${styles.popBtn} ${styles.popBtnMatrix} ${!isSplit && currentCount === 4 ? styles.popBtnMatrixActive : ''}`}
               onClick={() => onSelectCount(4)}
             >
@@ -231,6 +233,7 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
             </button>
             <button
               type="button"
+              aria-pressed={!isSplit && currentCount === 2}
               className={`${styles.popBtn} ${styles.popBtnMatrix} ${!isSplit && currentCount === 2 ? styles.popBtnMatrixActive : ''}`}
               onClick={() => onSelectCount(2)}
             >
@@ -238,6 +241,7 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
             </button>
             <button
               type="button"
+              aria-pressed={isSplit}
               className={`${styles.popBtn} ${styles.popBtnMatrix} ${isSplit ? styles.popBtnMatrixActive : ''}`}
               onClick={onSelectSplit}
             >
@@ -314,6 +318,7 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
                 <button
                   key={st}
                   type="button"
+                  aria-pressed={isActive}
                   className={`${styles.popBtn} ${styles.popBtnStar} ${isActive ? styles.popBtnStarActive : ''}`}
                   onClick={() => onSelectStars(st, chipIndex)}
                 >

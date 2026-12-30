@@ -98,7 +98,7 @@ function renderPicker(type: 'weapon' | 'matrix') {
   render(<CompItemPickerModal
     isOpen
     type={type}
-    playerIndex={0}
+    playerName="Player 4"
     slotIndex={0}
     catalog={catalog}
     locale="en"
@@ -117,7 +117,7 @@ function renderTraitPicker(server: 'standard' | 'mmo') {
   render(<CompItemPickerModal
     isOpen
     type="trait"
-    playerIndex={0}
+    playerName="Player 4"
     slotIndex={0}
     catalog={catalog}
     locale="en"
@@ -138,6 +138,19 @@ describe('Comp picker element filters', () => {
     expect(dialog.querySelector('button[data-id="Flame Physical"]')).toBeNull();
   });
 
+  it('uses the named owner after a move and filters only by the actual matrix carrier', () => {
+    const suit = matrix('Trust','Frost');
+    suit.carriers = [{id:'owner',name:localized('Coco'),element:'Frost',role:'Benediction'}];
+    const sims = ['owner','other'].map((id,i)=>({...simulacrum(id,'standard'),matrixSuitId:suit.id,element:i?'Volt' as const:'Frost' as const,role:i?'DPS' as const:'Benediction' as const}));
+    render(<CompItemPickerModal isOpen type="matrix" playerName="Mira" slotIndex={1} catalog={{...catalog,matrices:[suit],simulacra:sims}} locale="en" server="standard" onClose={()=>{}} onSelectItem={()=>{}} onClearSlot={()=>{}} onUploadCustomPhoto={()=>{}}/>);
+    const dialog=screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Mira • Slot 2');
+    const card=()=>dialog.querySelector('[data-id="Trust"]');
+    expect(card()?.textContent).toContain('Frost');
+    expect(card()?.textContent).not.toContain('Volt');
+    fireEvent.click(dialog.querySelector<HTMLButtonElement>('button[data-val="Volt"]')!);
+    expect(card()).toBeNull();
+  });
   it('uses matrix carrier primary elements', () => {
     const dialog = renderPicker('matrix');
     const choice=within(dialog).getByRole('button', { name: /Physical Matrix/i });

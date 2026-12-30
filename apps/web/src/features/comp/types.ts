@@ -46,6 +46,7 @@ export interface SquadPlayer {
   customRole: SquadRole | null; // null = auto-detected resonance
   trait: string | null; // simulacrum ID or custom photo ID
   traitCustomText?: string;
+  linkedId?:string;
   weaponMode?: 'active' | 'passive';
   weapons: SquadWeaponSlot[];
   relics: SquadRelicSlot[];

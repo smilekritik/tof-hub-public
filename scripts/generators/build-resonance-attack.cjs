@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 function resonanceAttackPercent({parameterValue,description}) {
   if(Number.isFinite(parameterValue))return parameterValue/100;
-  const match=/ATK (?:by |\+)(\d+(?:\.\d+)?)%/i.exec(description??'');
+  const match=/\b(?:ATK|Attack) (?:by |\+)(\d+(?:\.\d+)?)%/i.exec(description??'');
   return match?Number(match[1])/100:null;
 }
 function resonanceResistancePercent({parameterValue,description}) {
@@ -24,9 +24,10 @@ if(require.main===module) {
     let missing=0;
     for(const weapon of catalog.weapons)for(const resonance of weapon.resonances??[]) {
       const value=resonanceAttackPercent({description:resonance.description?.en});
-      if(value===null){missing++;delete resonance.attackPercent;}else resonance.attackPercent=value;
+      if(value!==null)resonance.attackPercent??=value;
+      if(resonance.attackPercent==null)missing++;
       const resistance=resonanceResistancePercent({description:resonance.description?.en});
-      if(resistance===null)delete resonance.resistancePercent;else resonance.resistancePercent=resistance;
+      if(resistance!==null)resonance.resistancePercent??=resistance;
     }
     fs.writeFileSync(file,JSON.stringify(catalog,null,file.includes('__fixtures__')?2:0)+'\n');
     console.log('Patched',path.relative(process.cwd(),file),missing?`(${missing} without ATK%)`:'');

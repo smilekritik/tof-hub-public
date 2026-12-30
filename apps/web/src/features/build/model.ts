@@ -11,7 +11,7 @@ import type {BuildCatalog, BuildDraft, GearDraft} from './types';
 import {AccountCountersSchema,BuildCaptureSchema} from '@tof-hub/contracts';
 import {estimatedResistancePercent,gearPercentTotal,standardRVProfile,personalRVProfile,type RVRemovedStats} from './rv-profile';
 
-export const DRAFT_KEY = 'tof-build-draft-v1';
+export { DRAFT_KEY } from './draft-key';
 // In-game layout read left-to-right, top-to-bottom: Emotion, Mind / Belief, Memory (slot indices of matrixStats.slots).
 
 export function enhanceAllGear(draft:BuildDraft,catalog:BuildCatalog,options:{enhancement:number|null;stars:number|null;stage:''|'normal'|'augmented'|'titan'}) {

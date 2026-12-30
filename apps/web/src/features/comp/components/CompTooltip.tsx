@@ -4,6 +4,17 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {GameRichText} from '@tof-hub/ui';
 import styles from '../comp.module.css';
 
+export function relicTooltip(title:string, rank:number, quality:string | undefined, desc:string, effects:{level:number;desc:string}[]) {
+  return JSON.stringify({
+    title, relic:true,
+    subtitle:["R"+rank,quality].filter(Boolean).join(" · "),
+    desc,
+    sections:effects.filter(effect => effect.level <= rank).map(effect => ({
+      subtitle:"R"+effect.level,desc:effect.desc
+    })),
+  });
+}
+
 interface CompTipPayload {
   title?: string;
   subtitle?: string;
@@ -11,6 +22,7 @@ interface CompTipPayload {
   extra?: string;
   rank?: number;
   sections?: CompTipPayload[];
+  relic?: boolean;
 }
 
 function position(box: HTMLDivElement, x: number, y: number) {
@@ -25,7 +37,7 @@ function position(box: HTMLDivElement, x: number, y: number) {
     top = y - rect.height - gap;
   }
   if (left < 10) left = 10;
-  if (top < 10) top = 10;
+  if (top < 10) top = Math.max(10, Math.min(y+gap,window.innerHeight-rect.height-10));
   box.style.left = `${left}px`;
   box.style.top = `${top}px`;
 }
@@ -72,6 +84,7 @@ export const CompTooltip: React.FC<CompTooltipProps> = ({ suppressed }) => {
       }, 500);
     };
     const onPointerDown = (e: PointerEvent) => {
+      hide();
       if (e.pointerType === 'touch') {
         isTouchActive = true;
         hide();
@@ -115,6 +128,19 @@ export const CompTooltip: React.FC<CompTooltipProps> = ({ suppressed }) => {
     document.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
     document.addEventListener('touchend', onTouchEnd, { passive: true, capture: true });
     document.addEventListener('pointerdown', onPointerDown, { passive: true });
+    const focusTip = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.matches('[data-comp-tip]:focus-visible')) return;
+      const { right, top } = target.getBoundingClientRect();
+      show(target,right,top);
+    };
+    const escapeTip = (event: KeyboardEvent) => {
+      if(event.key === 'Escape') hide();
+    };
+    document.addEventListener('focusin',focusTip);
+    document.addEventListener('focusout',hide);
+    document.addEventListener('keydown',escapeTip);
+    document.addEventListener('scroll',hide,true);
     document.addEventListener('mouseover', onMouseOver);
     document.addEventListener('mouseout', onMouseOut);
     document.addEventListener('mousemove', onMouseMove);
@@ -122,6 +148,10 @@ export const CompTooltip: React.FC<CompTooltipProps> = ({ suppressed }) => {
       document.removeEventListener('touchstart', onTouchStart, { capture: true } as EventListenerOptions);
       document.removeEventListener('touchend', onTouchEnd, { capture: true } as EventListenerOptions);
       document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('focusin',focusTip);
+      document.removeEventListener('focusout',hide);
+      document.removeEventListener('keydown',escapeTip);
+      document.removeEventListener('scroll',hide,true);
       document.removeEventListener('mouseover', onMouseOver);
       document.removeEventListener('mouseout', onMouseOut);
       document.removeEventListener('mousemove', onMouseMove);
@@ -139,15 +169,15 @@ export const CompTooltip: React.FC<CompTooltipProps> = ({ suppressed }) => {
   }, [tip]);
 
   return (
-    <div ref={ref} className={`${styles.compTooltip} ${tip ? styles.tipVisible : ''}`.trim()} role={tip ? 'tooltip' : undefined} aria-hidden={!tip}>
+    <div ref={ref} data-relic={tip?.relic} className={`${styles.compTooltip} ${tip ? styles.tipVisible : ''}`.trim()} role={tip ? 'tooltip' : undefined} aria-hidden={!tip}>
       {tip?.title && <div className={styles.tipTitle}>{tip.title}</div>}
       {tip?.subtitle && <div className={styles.tipSubtitle}>{tip.subtitle}</div>}
-      {tip?.desc && <GameRichText className={styles.tipDesc} density="compact" text={tip.desc} rank={tip.rank}/>}
-      {tip?.extra && <GameRichText className={`${styles.tipDesc} ${styles.tipHighlight}`} density="compact" text={tip.extra} rank={tip.rank}/>}
-      {tip?.sections?.map((section,index)=><div key={index}>
-        <div className={styles.tipTitle}>{section.title}</div>
+      {tip?.desc && <GameRichText className={styles.tipDesc} text={tip.desc} rank={tip.rank}/>}
+      {tip?.extra && <GameRichText className={`${styles.tipDesc} ${styles.tipHighlight}`} text={tip.extra} rank={tip.rank}/>}
+      {tip?.sections?.map((section,index)=><div key={index} className={tip.relic ? styles.tipRank : undefined}>
+        {section.title && <div className={styles.tipTitle}>{section.title}</div>}
         <div className={styles.tipSubtitle}>{section.subtitle}</div>
-        <GameRichText className={styles.tipDesc} density="compact" text={section.desc} rank={section.rank}/>
+        <GameRichText className={styles.tipDesc} text={section.desc} rank={section.rank}/>
       </div>)}
     </div>
   );

@@ -23,6 +23,17 @@ describe('persisted ranking scoring revision',()=>{
     expect(scoringFingerprint(catalog,[{name:'b',content:'2'},{name:'a',content:'1'}])).toBe(
       scoringFingerprint(catalog,[{name:'a',content:'1'},{name:'b',content:'2'}]));
   });
+  it('keeps calculator-only changes out of rankings while tracking new build and scoring code',()=>{
+    const gear={name:'game-domain/build/gear-score.js',content:'gear'};
+    const expected=scoringFingerprint(catalog,[gear]);
+    const calculator=['multiplier','multype-renames'].map(file=>({name:'game-domain/build/'+file+'.js',content:'new'}));
+    expect(scoringFingerprint(catalog,[...calculator,gear])).toBe(expected);
+    expect(scoringFingerprint(catalog,[...calculator,{...gear,content:'changed'}])).not.toBe(expected);
+    for(const name of ['game-domain/build/new-rule.js','game-domain/build/gear/multiplier.js','api/multiplier.js']){
+      expect(scoringFingerprint(catalog,[...calculator,gear,{name,content:'added'}])).not.toBe(expected);
+    }
+  });
+
   it('checks the startup revision without rescoring or writing',async()=>{
     const rescore=vi.spyOn(PlayerStoreService.prototype,'rescoreAll');
     const prisma=(fingerprint?:string)=>({scoringRevision:{findUnique:vi.fn(async()=>fingerprint?{fingerprint}:null)}}) as unknown as PrismaClient;

@@ -1,8 +1,5 @@
 /* MMO card parts that differ from the Global card; the shared frame comes from build.module.css (.preview :global(.card) …). */
 .muted {color:#7e919f}
-.pickerFilters {font-size:calc(12 * var(--ui-unit));color:var(--color-text-secondary)}
-.pickerFilters>summary {cursor:pointer;padding:calc(4 * var(--ui-unit)) 0}
-.pickerFilters>div {padding-top:calc(8 * var(--ui-unit))}
 
 
 /* Weapons: +N instead of stars, the role icon and the current advancement in place of matrices. */

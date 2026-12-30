@@ -5,7 +5,7 @@ import {Button,CatalogSearch,EntityCard,EntityGrid,FilterChip,GameRichText,Modal
 import {fillMmoText,mmoCardParams,normalizeElement} from '@tof-hub/game-domain';
 import {localeText} from '@/lib/i18n/text';
 import {useSiteHeaderInset} from '@/components/site-shell/use-site-header-inset';
-import {BuildEditingProvider,useBuildEditable} from '../build-editing';
+import {BuildEditingProvider,LoadoutTitle,nextEmptyWeapon,PickerFilters,useBuildEditable} from '../build-editing';
 import {Field,NumberField} from '../build-fields';
 import {characterTitleLabel} from '../character-title';
 import {ArtworkLinkInput} from '../artwork-link-input';
@@ -16,7 +16,6 @@ import {MmoGearEditor} from './mmo-gear-editor';
 import {emptyMmoGear,mmoAttribute,mmoCardSets,mmoWeaponMaxStars,selectMmoGear,mmoPetModuleChoices} from './model';
 import type {MmoBuildCatalog,MmoBuildDraft} from './types';
 import styles from '../build.module.css';
-import mmo from './mmo-build.module.css';
 
 export type MmoEditTarget=`profile:${keyof MmoBuildDraft['profile']}`|`stat:${string}`|`weapon:${number}`|`weapon-stars:${number}`|
   `gear:${string}`|`gear-item:${string}`|`card:${string}`|`brainfield:${number}`|`pet-module:${number}`|`consumable:${'food'|'potion'}`|'pet'|'pet-details'|'weapon-mode'|'art'|'art-position'|'stats'|'equipment';
@@ -45,10 +44,9 @@ export function MmoBuildEditing({draft,catalog,locale,change,locked,children,req
   const [target,setTarget]=useState<MmoEditTarget|null>(null),[query,setQuery]=useState('');
   const [elements,setElements]=useState<string[]>([]),[roles,setRoles]=useState<string[]>([]);
   const [season,setSeason]=useState(''),[grade,setGrade]=useState('');
-  const [filtersOpen,setFiltersOpen]=useState(false);
   const returnFocus=useRef<{target:MmoEditTarget;node:HTMLElement}|null>(null);
   const open=useCallback((next:MmoEditTarget)=>{setQuery('');setElements([]);setRoles([]);setSeason('');setGrade('');setTarget(next);},[]);
-  const close=()=>{
+  const close=useCallback(()=>{
     const previous=returnFocus.current;returnFocus.current=null;setTarget(null);
     // Removing/replacing an item can replace its trigger node. Restore the equivalent
     // field after React commits; the shared Modal handles the normal connected trigger.
@@ -57,10 +55,9 @@ export function MmoBuildEditing({draft,catalog,locale,change,locked,children,req
       const candidates=Array.from(document.querySelectorAll<HTMLElement>(`[data-mmo-card] [data-build-edit="${CSS.escape(previous.target)}"]`));
       (candidates.find(node=>node.matches('button,[tabindex]'))??candidates[0]?.querySelector<HTMLElement>('button,[tabindex]'))?.focus({preventScroll:true});
     });
-  };
+  },[]);
   const presentation=target==='art'||target==='art-position';
   const visible=!!target&&(!locked||presentation);
-  useEffect(()=>{if(visible)setFiltersOpen(window.innerHeight>600);},[visible,target]);
   useEffect(()=>{if(request)open(request.target);},[request,open]);
   useEffect(()=>{if(locked)setTarget(null);},[locked]);
   const inset=useSiteHeaderInset(visible);
@@ -69,9 +66,17 @@ export function MmoBuildEditing({draft,catalog,locale,change,locked,children,req
   const [kind,key]=target?.split(':')??[];
   const cardCounts=new Map(mmoCardSets(draft,catalog).map(set=>[set.card.id,set.count]));
   const index=Number(key);
+  const startingWeapon=kind==='weapon'&&!draft.source&&!draft.weapons[index]?.id;
+  const nextWeapon=startingWeapon?nextEmptyWeapon(draft.weapons,index):null;
   let items:CatalogItem[]|undefined,value='',select:((id:string)=>void)|undefined,content:ReactNode;
   const choose=(choices:CatalogItem[],current:string,mutate:(next:MmoBuildDraft,id:string)=>void)=>{
-    items=choices;value=current;select=id=>{change(next=>mutate(next,id));if(kind==='gear-item'||kind==='card')open(`gear:${key}`);else if(kind==='pet-module')open('pet-details');else close();};
+    items=choices;value=current;select=id=>{
+      change(next=>mutate(next,id));
+      if(nextWeapon&&id)open(nextWeapon);
+      else if(kind==='gear-item'||kind==='card')open(`gear:${key}`);
+      else if(kind==='pet-module')open('pet-details');
+      else close();
+    };
   };
   const catalogItem=(entry:{id:string;name?:CatalogItem['name']|null;icon?:string|null}):CatalogItem=>({id:entry.id,name:entry.name??{en:entry.id,ru:entry.id},icon:entry.icon??''});
   if(kind==='weapon')choose(catalog.weapons.map(weapon=>({...catalogItem(weapon),name:weapon.weapon,elements:weapon.elements,roles:[weapon.role]})),draft.weapons[index]?.id??'',(next,id)=>{next.weapons[index]={id,stars:Math.min(next.weapons[index]!.stars,mmoWeaponMaxStars(catalog,id))};});
@@ -104,13 +109,15 @@ export function MmoBuildEditing({draft,catalog,locale,change,locked,children,req
   };
   return <BuildEditingProvider value={state}><MmoEditContext.Provider value={open}><div onClickCapture={event=>{if(!locked&&event.target instanceof Element&&activate(event.target)){event.preventDefault();event.stopPropagation();}}} onKeyDownCapture={event=>{if(!locked&&!visible&&['Enter',' '].includes(event.key)&&event.target instanceof Element&&activate(event.target)){event.preventDefault();event.stopPropagation();}}}>{children}</div>
     <Modal appearance="tool" isOpen={visible} onClose={close} viewportTopInset={inset} size={items?'picker':['gear','equipment','brainfield','stats','pet-details'].includes(kind??'')?'xl':'sm'} ariaLabel={title}>
-      <Modal.Header actions={items?<Button variant="outline" onClick={()=>select?.('')}>{t('Remove','Убрать')}</Button>:undefined}><Modal.Title>{title}</Modal.Title></Modal.Header>
-      <Modal.Body>{items&&<Modal.Controls className="info-ui" style={{padding:'0 0 12px'}}><CatalogSearch value={query} onChange={setQuery} placeholder={t('Search…')} debounceMs={100}/>
-        {['weapon','pet','gear-item','card'].includes(kind??'')&&<details className={mmo.pickerFilters} open={filtersOpen} onToggle={event=>setFiltersOpen(event.currentTarget.open)}><summary>{t('Filters','Фильтры')}</summary><div>
+      <Modal.Header actions={nextWeapon?<Button variant="outline" onClick={()=>open(nextWeapon)}>{t('Skip','Пропустить')}</Button>:items&&!startingWeapon?<Button variant="outline" onClick={()=>select?.('')}>{t('Remove','Убрать')}</Button>:undefined}>
+        <Modal.Title>{startingWeapon?<LoadoutTitle title={title}/>:title}</Modal.Title>
+      </Modal.Header>
+      <Modal.Body key={target}>{items&&<Modal.Controls className="info-ui" style={{padding:'0 0 12px'}}><CatalogSearch value={query} onChange={setQuery} placeholder={t('Search…')} debounceMs={100}/>
+        {['weapon','pet','gear-item','card'].includes(kind??'')&&<PickerFilters locale={locale}>
         <LoadoutFilters locale={locale} elements={kind==='weapon'||kind==='pet'?{selected:elements,onChange:setElements}:undefined} roles={kind==='weapon'||kind==='gear-item'?{selected:roles,onChange:setRoles}:undefined}/>
         {kind==='gear-item'&&<div className={styles.fields}><Field label={t('Season')}><select value={season} onChange={event=>setSeason(event.target.value)}><option value="">{t('All')}</option>{[...new Set(catalog.gear.filter(item=>item.slot===key).map(item=>item.season))].sort((a,b)=>b-a).map(n=><option key={n} value={n}>{localized(catalog.seasons.find(item=>item.index===n)?.name,locale)||`S${n}`}</option>)}</select></Field><Field label={t('Tier','Тир')}><select value={grade} onChange={event=>setGrade(event.target.value)}><option value="">{t('All')}</option>{[...new Set(catalog.gear.filter(item=>item.slot===key).map(item=>item.grade))].sort((a,b)=>b-a).map(n=><option key={n} value={n}>T{n}</option>)}</select></Field></div>}
         {kind==='card'&&<div className={styles.fields}><Field label={t('Rarity')}><select value={grade} onChange={event=>setGrade(event.target.value)}><option value="">{t('All')}</option>{[...new Set(catalog.cards.filter(card=>card.slots.includes(key)).map(card=>card.quality))].map(quality=><option key={quality} value={quality}>{quality}</option>)}</select></Field></div>}
-        </div></details>}
+        </PickerFilters>}
         {kind==='art'&&<ArtworkLinkInput catalog={catalog} locale={locale} onSelect={(id,options)=>{change(next=>{next.art={id,zoom:1,x:50,y:50};});if(!options?.keepOpen)close();}} onAutoClose={close}/>}
         <div className={styles.pickerStatus}>{choices?.length} {t('items','предм.')}</div></Modal.Controls>}
       <div className={`info-ui ${styles.cardEditPanel}`}>

@@ -1,10 +1,24 @@
 import { deserializeSquadState } from './codecs';
+import defaults from './generated/preset-choices.json';
 import type { PresetDefinition } from './types';
 
 // These presets are decoded from the share links supplied for /tools/comp/.
 function preset(id: string, name_en: string, name_ru: string, payload: string): PresetDefinition {
   const state = deserializeSquadState(payload);
   if (!state) throw new Error(`Invalid built-in comp preset: ${id}`);
+  // Editorial choices apply only to built-in presets. Imported links keep empty settings.
+  if (state.server !== 'mmo') {
+    const skills: Record<string,string[]> = defaults.skills;
+    const modes: Record<string,string> = defaults.modes;
+    const forms: Record<string, string[]> = defaults.forms;
+    for (const player of state.players) for (const slot of player.weapons) {
+      if (slot.id2 && !slot.element2 && forms[slot.id2]?.includes(name_en)) slot.element2 = name_en;
+      if (!slot.id) continue;
+      if (!slot.element && forms[slot.id]?.includes(name_en)) slot.element = name_en;
+      if (!slot.skills && skills[slot.id]) slot.skills=[...skills[slot.id]];
+      if (!slot.mode && modes[slot.id]) slot.mode=modes[slot.id];
+    }
+  }
   return {
     id, name_en, name_ru,
     mode: state.mode,

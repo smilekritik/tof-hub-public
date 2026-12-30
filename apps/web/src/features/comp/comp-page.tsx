@@ -1,6 +1,9 @@
 'use client';
 
+import {setLinkPartner} from '@tof-hub/game-domain';
+import { Dialog } from '@tof-hub/ui';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type {WeaponChoicePatch} from '../info-sections/common/weapon-skill-choices';
 import { useLocale } from '@/lib/i18n';
 import { localeText } from '@/lib/i18n/text';
 import {
@@ -33,6 +36,7 @@ import {
   getWeaponCanonicalRole,
   detectResonance,
   PRESET_LIST,
+  PICKER_DEFAULTS,
   PRESET_MMO_8P,
   PRESET_FROST_8P,
   setCustomPhoto,
@@ -47,8 +51,8 @@ import {
   CompRankPopover,
   CompToast,
 } from '@/features/comp/components';
-import { LoadingState } from '@/components/site-shell';
-import { getCompStrings } from '@/features/comp/copy';
+import { RouteLoading } from '@/components/site-shell/route-loading';
+import { compPlayerName, getCompStrings } from '@/features/comp/copy';
 import styles from '@/features/comp/comp.module.css';
 
 function readSquadStateFromUrl(): SquadState | null {
@@ -69,7 +73,7 @@ export default function CompPage() {
   const { locale } = useLocale();
   const currentLocale = locale;
   const strings = getCompStrings(currentLocale);
-  const { catalog, isLoading, error } = useCompCatalog({ locale: currentLocale });
+  const { catalog, isLoading, error, refetch } = useCompCatalog({ locale: currentLocale });
 
   // Decode shared builds before the first client render so an MMO link never
   // briefly displays the default Standard preset while the catalog is loading.
@@ -85,6 +89,7 @@ export default function CompPage() {
     initialLinkedState ? '' : PRESET_FROST_8P.id
   );
   const [activePicker, setActivePicker] = useState<ActivePickerTarget | null>(null);
+  const [clearIndex, setClearIndex] = useState<number | null>(null);
   const [activePopover, setActivePopover] = useState<ActivePopoverTarget | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
   const [showToast, setShowToast] = useState(false);
@@ -204,6 +209,28 @@ export default function CompPage() {
     setActivePreset('');
   }, []);
 
+  const handlePlayerLink=useCallback((index:number,linkedId:string)=>{
+    setSquadState(prev=>{
+      const players=setLinkPartner(prev.players,prev.players[index].id,linkedId);
+      return {...prev,players};
+    });
+    setActivePreset('');
+  },[]);
+  const handleWeaponChoice = useCallback((index:number,slot:number,secondary:boolean,patch:WeaponChoicePatch)=>{
+    setSquadState(prev=>{
+      const players=[...prev.players];
+      const weapons=[...players[index].weapons];
+      const change = !secondary ? patch
+        : 'element' in patch ? { element2: patch.element }
+        : 'skills' in patch ? { skills2: patch.skills }
+        : { mode2: patch.mode };
+      weapons[slot]={...weapons[slot],...change};
+      players[index]={...players[index],weapons};
+      return {...prev,players};
+    });
+    setActivePreset('');
+  },[]);
+
   // Player Reorder handler
   const handleMovePlayer = useCallback((fromIdx: number, toIdx: number) => {
     setSquadState((prev) => movePlayer(prev, fromIdx, toIdx));
@@ -250,11 +277,6 @@ export default function CompPage() {
     swapCustomPhotos(a.pIdx, a.type, a.sIdx, b.pIdx, b.sIdx);
   }, []);
 
-  // Clear single player handler
-  const handleClearPlayer = useCallback((playerIdx: number) => {
-    setSquadState((prev) => clearPlayer(prev, playerIdx));
-  }, []);
-
   // Weapon 2+2 split toggle handler
   const handleToggleWeaponSplit = useCallback((pIdx: number, sIdx: number) => {
     setSquadState((prev) => {
@@ -265,6 +287,7 @@ export default function CompPage() {
       if (w.id2) {
         // Remove secondary
         w.id2 = null;
+        delete w.skills2; delete w.mode2; delete w.element2;
         w.stars2 = 6;
         w.customText2 = '';
       } else {
@@ -306,10 +329,12 @@ export default function CompPage() {
           const w = { ...weapons[slotIndex] };
           if (chipIndex === 1) {
             delete w.skills2; delete w.mode2; delete w.element2;
+            if (w.id2 !== itemId) w.stars2 = PICKER_DEFAULTS.weapon;
             w.id2 = itemId;
             w.customText2 = customText || '';
           } else {
             delete w.skills; delete w.mode; delete w.element;
+            if (w.id !== itemId) w.stars = PICKER_DEFAULTS.weapon;
             w.id = itemId;
             w.customText = customText || '';
           }
@@ -320,13 +345,15 @@ export default function CompPage() {
         } else if (type === 'matrix') {
           const weapons = [...player.weapons];
           const w = { ...weapons[slotIndex] };
-          const m = w.matrix ? { ...w.matrix } : { id: null, count: (4 as 2 | 4), stars: 3 };
+          const m = w.matrix ? { ...w.matrix } : { id: null, count: (4 as 2 | 4), stars: PICKER_DEFAULTS.matrix };
           if (chipIndex === 1) {
+            if (m.id2 !== itemId) m.stars2 = PICKER_DEFAULTS.matrix;
             m.id2 = itemId;
             m.count = 2;
             m.count2 = 2;
             m.customText2 = customText || '';
           } else {
+            if (m.id !== itemId) m.stars = PICKER_DEFAULTS.matrix;
             m.id = itemId;
             m.customText = customText || '';
           }
@@ -337,7 +364,7 @@ export default function CompPage() {
           const relics = [...player.relics];
           relics[slotIndex] = {
             id: itemId,
-            rank: 5,
+            rank: relics[slotIndex]?.id === itemId ? relics[slotIndex].rank : PICKER_DEFAULTS.relic,
             customText: customText || '',
           };
           player.relics = relics;
@@ -517,18 +544,7 @@ export default function CompPage() {
     [activePopover]
   );
 
-  if (isLoading) {
-    return (
-      <main className={styles.compContainer}>
-        <LoadingState
-          message={strings.catalogLoading}
-          submessage=""
-          variant="spinner"
-          fullPage
-        />
-      </main>
-    );
-  }
+  if (isLoading) return <RouteLoading />;
 
   if (error || !catalog) {
     return (
@@ -538,6 +554,7 @@ export default function CompPage() {
             {strings.catalogError}
           </h2>
           <p className="text-slate-400 text-sm">{error?.message || localeText(locale)('Unknown error')}</p>
+          <button type="button" onClick={refetch}>{localeText(locale)('Retry','Повторить')}</button>
         </div>
       </main>
     );
@@ -586,6 +603,8 @@ export default function CompPage() {
         catalog={catalog}
         locale={currentLocale}
         onWeaponModeChange={handleWeaponModeChange}
+        onPlayerLink={handlePlayerLink}
+        onWeaponChoice={handleWeaponChoice}
         onPlayerNameChange={handlePlayerNameChange}
         onOpenRolePopover={handleOpenRolePopover}
         onOpenPicker={handleOpenPicker}
@@ -593,7 +612,7 @@ export default function CompPage() {
         onOpenRankPopover={handleOpenRankPopover}
         onToggleWeaponSplit={handleToggleWeaponSplit}
         onMovePlayer={handleMovePlayer}
-        onClearPlayer={handleClearPlayer}
+        onClearPlayer={setClearIndex}
         onSwapSlots={handleSwapSlots}
         onSlotPhotoAction={handleSlotPhotoAction}
         onCustomTextChange={handleCustomTextChange}
@@ -608,12 +627,29 @@ export default function CompPage() {
         onChange={handleSlotPhotoFile}
       />
 
+      {clearIndex !== null && (
+        <Dialog
+          isOpen
+          compact
+          type="danger"
+          title={localeText(locale)('Reset all slots for {0}?', 'Очистить слоты «{0}»?').replace(
+            '{0}', () => compPlayerName(squadState.players[clearIndex].name || 'Player ' + (clearIndex + 1), locale)
+          )}
+          cancelLabel={localeText(locale)('Cancel', 'Отмена')}
+          confirmLabel={strings.clearLabel}
+          onClose={() => setClearIndex(null)}
+          onConfirm={() => {
+            setSquadState((prev) => clearPlayer(prev, clearIndex));
+            setClearIndex(null);
+          }}
+        />
+      )}
       {/* Item Picker Modal Drawer */}
       {activePicker && (
         <CompItemPickerModal
           isOpen={Boolean(activePicker)}
           type={activePicker.type}
-          playerIndex={activePicker.playerIndex}
+          playerName={compPlayerName(squadState.players[activePicker.playerIndex]?.name || 'Player ' + (activePicker.playerIndex + 1), currentLocale)}
           slotIndex={activePicker.slotIndex}
           chipIndex={activePicker.chipIndex}
           catalog={catalog}

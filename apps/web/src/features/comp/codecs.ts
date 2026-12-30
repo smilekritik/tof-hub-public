@@ -454,6 +454,7 @@ export function serializeSquadState(
     if (p.customRole) item.r = p.customRole;
     if (p.trait) item.tr = p.trait;
     if (p.traitCustomText) item.tct = p.traitCustomText;
+    if (p.linkedId && state.players.slice(0,activeCount).some(other=>other.id===p.linkedId && other!==p)) item.lk=p.linkedId;
     if (p.weaponMode) item.wm = p.weaponMode;
 
     // Weapons
@@ -550,6 +551,10 @@ export function serializeSquadState(
   if (options.asHash) return `#c=${encoded}`;
   if (options.asQuery) return `?c=${encoded}`;
   return encoded;
+}
+
+export function compPresetPath(state: SquadState): string {
+  return '/tools/comp/' + serializeSquadState(state, { asQuery: true });
 }
 
 /**
@@ -793,6 +798,7 @@ export function deserializeSquadState(
         customRole: rawP.r || null,
         trait: rawP.tr || null,
         traitCustomText: typeof rawP.tct === 'string' ? rawP.tct : '',
+        linkedId: readWeaponChoice(rawP.lk),
         weaponMode: rawP.wm === 'passive' ? 'passive' : rawP.wm === 'active' ? 'active' : undefined,
         weapons,
         relics,

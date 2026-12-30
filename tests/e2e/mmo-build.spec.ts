@@ -5,6 +5,23 @@ import {resolve} from 'node:path';
 import {compareSimulacraRelease} from '../../apps/web/src/features/info-sections/common/catalog-release-order';
 test.setTimeout(120000);
 
+test('manual MMO loadout advances to the next weapon on a short screen',async({page})=>{
+  await page.goto('/tools/build/mmo/');
+  await page.getByRole('checkbox',{name:'Lock editing',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Start editing',exact:true}).click();
+  await page.setViewportSize({width:844,height:390});
+  await page.locator('[data-mmo-card] [data-build-edit="weapon:0"]').first().press('Enter');
+  await expect(dialog).toHaveAccessibleName('Weapon 1');
+  const choice=dialog.locator('[data-id]').first();
+  const selected=await choice.getAttribute('data-id');
+  await choice.click();
+  await expect(dialog).toHaveAccessibleName('Weapon 2');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tof-hub:build-mmo-draft')||'{}').weapons?.[0]?.id)).toBe(selected);
+});
+
 async function importedCard(page:Page) {
   await page.addInitScript(data=>{
     if(sessionStorage.getItem('mmo-editor-seeded'))return;
@@ -19,11 +36,11 @@ async function importedCard(page:Page) {
 
 for(const locale of ['en','ru'] as const)test(`MMO weapon picker follows the complete Info roster (${locale})`,async({page,context})=>{
   await context.addCookies([{name:'tof_locale',value:locale,url:new URL(test.info().project.use.baseURL as string).origin}]);
-  if(locale==='ru')await page.setViewportSize({width:844,height:390});
   const reference=JSON.parse(readFileSync(resolve('apps/web/public/game-data/en/runtime/simulacra.json'),'utf8'));
   const expected=[...reference.mmo].sort((a,b)=>compareSimulacraRelease(a,b,true)).map(item=>item.id);
   await importedCard(page);
   await page.getByRole('checkbox',{name:locale==='ru'?'Заблокировать редактирование':'Lock editing',exact:true}).uncheck();
+  if(locale==='ru')await page.setViewportSize({width:844,height:390});
   const trigger=page.locator('[data-mmo-card] [data-build-edit="weapon:0"] button.inspect-trigger').first();
   await trigger.focus();await page.keyboard.press('Enter');
   const dialog=page.getByRole('dialog');

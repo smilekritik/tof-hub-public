@@ -1,12 +1,16 @@
 'use client';
 
+import {assignLinks, getPlayerRoleLabel} from '@tof-hub/game-domain';
+import {getPlayerActiveRole} from '../state';
+import defaults from '../generated/preset-choices.json';
 import { type Locale } from '@tof-hub/i18n';
 import {useWeaponOptions} from '../../info-sections/common/use-weapon-options';
+import type {WeaponChoicePatch} from '../../info-sections/common/weapon-skill-choices';
 import React, { startTransition, useState, useMemo, ViewTransition } from 'react';
 import type { SquadState, SlotDragDescriptor, SlotDnDHandlers } from '../types';
-import type { CompCatalogView } from '../data';
+import { resolveCompRoleIcon, type CompCatalogView } from '../data';
 import { CompPlayerRow } from './CompPlayerRow';
-import { getCompStrings } from '../copy';
+import { compPlayerName, getCompStrings } from '../copy';
 import styles from '../comp.module.css';
 
 interface CompTableProps {
@@ -19,6 +23,8 @@ interface CompTableProps {
   onOpenPicker: (type: 'trait' | 'weapon' | 'matrix' | 'relic', pIdx: number, sIdx?: number, cIdx?: 0 | 1) => void;
   onOpenStarsPopover: (e: React.MouseEvent, type: 'weapon' | 'matrix', pIdx: number, sIdx: number, cIdx?: 0 | 1) => void;
   onOpenRankPopover: (e: React.MouseEvent, pIdx: number, sIdx: number) => void;
+  onPlayerLink?:(index:number,id:string)=>void;
+  onWeaponChoice?: (player:number,slot:number,secondary:boolean,patch:WeaponChoicePatch)=>void;
   onToggleWeaponSplit: (pIdx: number, sIdx: number) => void;
   onMovePlayer: (fromIdx: number, toIdx: number) => void;
   onClearPlayer: (pIdx: number) => void;
@@ -37,6 +43,8 @@ export const CompTable: React.FC<CompTableProps> = ({
   onOpenPicker,
   onOpenStarsPopover,
   onOpenRankPopover,
+  onPlayerLink,
+  onWeaponChoice,
   onToggleWeaponSplit,
   onMovePlayer,
   onClearPlayer,
@@ -46,6 +54,23 @@ export const CompTable: React.FC<CompTableProps> = ({
 }) => {
   const weaponOptions=useWeaponOptions(state.server==='standard');
   const strings = getCompStrings(locale);
+  const roster=state.players.slice(0,state.mode);
+  const links=assignLinks(roster.map(player=>{
+    const role=getPlayerActiveRole(player,catalog);
+    const rule=state.server!=='mmo' && defaults.links.find(r=>r.roles.includes(role) && player.weapons.some(w=>w.id===r.weapon || (!w.id && w.id2===r.weapon)));
+    return {id:player.id,role,linkedId:player.linkedId,recipientRoles:rule?rule.targets:undefined};
+  }));
+  function person(id:string){
+    const i=roster.findIndex(p=>p.id===id);
+    const player = roster[i];
+    const role = getPlayerActiveRole(player, catalog);
+    return {
+      name: compPlayerName(player.name || 'Player ' + (i + 1), locale),
+      number: i + 1,
+      icon: resolveCompRoleIcon(role),
+      role: getPlayerRoleLabel(role, locale),
+    };
+  }
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
   // Slot-to-slot drag & drop (mirrors legacy draggable slots).
@@ -174,6 +199,9 @@ export const CompTable: React.FC<CompTableProps> = ({
                 onPlayerNameChange={onPlayerNameChange}
                 onWeaponModeChange={onWeaponModeChange}
                 weaponOptions={weaponOptions}
+                onPlayerLink={onPlayerLink}
+                link={links.get(player.id)} person={person}
+                onWeaponChoice={onWeaponChoice}
                 onOpenRolePopover={onOpenRolePopover}
                 onOpenPicker={onOpenPicker}
                 onOpenStarsPopover={onOpenStarsPopover}
