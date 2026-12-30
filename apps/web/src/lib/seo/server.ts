@@ -41,7 +41,7 @@ export const getLinkPreview = cache(async (href: string): Promise<LinkPreview> =
     const characters = await loadPreviewEntities('/info/simulacra/');
     const selectedCharacters = ids.map(id => characters.find(entity => new URL(entity.path, url).searchParams.get('char') === id || entity.aliases?.includes(id!)));
     const names = [...new Set(selectedCharacters.map(character => character?.title).filter(Boolean))];
-    return {...base, pageTitle:undefined, path:`${pathname}?${new URLSearchParams({c:code})}`, canonicalPath:pathname, noindex:true,
+    return {...base, path:`${pathname}?${new URLSearchParams({c:code})}`, canonicalPath:pathname, noindex:true,
       image:selectedCharacters.find(character => character?.image)?.image,
       title:squad.title?.trim().slice(0,100) || 'Shared team',
       description:`${squad.server === 'mmo' ? 'MMO' : 'Standard'} · ${squad.players.length} players${names.length ? ` · ${names.slice(0,6).join(', ')}` : ''}. Weapons, matrices, traits and relics.`};

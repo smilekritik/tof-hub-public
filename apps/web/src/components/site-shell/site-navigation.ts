@@ -25,8 +25,9 @@ export const TOOLS_NAV_ITEMS: NavItem[] = [
   { id: 'ranking', href: '/tools/ranking', label: { en: 'Ranking', ru: 'Рейтинг' } },
   { id: 'build', href: '/tools/build', label: { en: 'Build card', ru: 'Карточка билда' } },
   { id: 'optimizer', href: '/tools/optimizer', label: { en: 'Gear optimizer', ru: 'Оптимайзер гира' } },
-  { id: 'wish', href: '/tools/wish', label: { en: 'Wish Tracker', ru: 'Крутки' } },
+  { id: 'multiplier', href: '/tools/multiplier', label: { en: 'Damage multiplier', ru: 'Множитель урона' } },
   { id: 'comp', href: '/tools/comp', label: { en: 'Comp showcase', ru: 'Конструктор' } },
+  { id: 'wish', href: '/tools/wish', label: { en: 'Wish Tracker', ru: 'Крутки' } },
   { id: 'titan', href: '/tools/titan', label: { en: 'Titan Calculator', ru: 'Калькулятор титанки' } },
 ];
 

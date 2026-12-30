@@ -815,6 +815,6 @@ a.leaderRow:hover {
   }
 }
 /* A2's real Titan model scenarios. */
-.titanScenarios{display:flex;gap:4px;flex-wrap:wrap}
-.titanScenarios button{padding:7px 10px;min-height:32px;border:1px solid #ffffff1a;border-radius:7px;color:#a9aebe;font-size:12px;cursor:pointer}
+.titanScenarios{display:flex;gap:0.25rem;flex-wrap:wrap}
+.titanScenarios button{padding:0.4375rem 0.625rem;min-height:2rem;border:1px solid #ffffff1a;border-radius:0.4375rem;color:#a9aebe;font-size:0.75rem;cursor:pointer}
 .titanScenarios button[aria-pressed=true]{color:#f5d97a;border-color:#f5d97a55;background:#f5d97a08}

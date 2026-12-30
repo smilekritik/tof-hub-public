@@ -21,7 +21,7 @@ export function analyticsPath(value: string, origin: string) {
   } catch {return '';}
 }
 
-const tools=new Set(['ranking','build','optimizer','wish','comp','titan','capture','queue','info']);
+const tools=new Set(['ranking','build','optimizer','multiplier','comp','wish','titan','capture','queue','info']);
 const actions=new Set(['button','tab','filter','select','download','search','open','submit','change','success','error','abort','players','gear','role','track','region','slot','verified','sort','page','dataset']);
 let rankingSlots=new Set(['all']);
 export function registerRankingAnalyticsSlots(values:readonly string[]) {rankingSlots=new Set(['all',...values.filter(value=>/^[a-z]{3,16}$/.test(value)).slice(0,64)]);}

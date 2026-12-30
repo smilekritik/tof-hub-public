@@ -124,3 +124,7 @@ for a new installation. The live site's collector is a separate component.
 Maintainers can start with the shared [gear calculations](../packages/game-domain/src/build/),
 [player storage](../apps/api/src/players/player-store.service.ts) and
 [saved-build ranking service](../apps/api/src/build/saved-build-ranking.service.ts).
+
+## Damage multiplier
+
+Open `/tools/multiplier/` to compare a solo loadout with its team. Import a Build card or use a universal character, select the active weapon and element, then set the target's resistances. The effect list distinguishes inactive and replaced sources. Slot removal estimates are conditional and need not sum to the team gain. The stats panel shows a reference hit after defenses. Links to Comp preserve the supported equipment choices. See [buff sources](game-data/multype.md).

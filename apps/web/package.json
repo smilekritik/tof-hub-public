@@ -11,7 +11,7 @@
     "typecheck": "node -e \"require('node:fs').rmSync('.next/types/app', { recursive: true, force: true })\" && next typegen && tsc --noEmit",
     "pretypecheck": "node ../../scripts/generators/prepare-project-story.cjs",
     "test": "vitest run",
-    "predev": "node ../../scripts/generators/prepare-project-story.cjs"
+    "predev": "node ../../scripts/generators/build-runtime-data.cjs --simulacra-buffs && node ../../scripts/generators/prepare-project-story.cjs"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",

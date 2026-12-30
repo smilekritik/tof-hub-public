@@ -105,8 +105,9 @@ export function RankingCard({ elements, copy, locale, formatNumber, initialRanki
     if (q) query.set('q', q);
     return '/tools/ranking/' + (query.size ? '?' + query : '');
   }
-  const note = status === 'loading' ? board ? t('Saved results · updating', 'Сохранённые данные · обновляем') : t('Loading rankings…', 'Загружаем рейтинг…') :
-    status === 'error' ? board ? t('Saved results', 'Сохранённые данные') : t('Ranking unavailable', 'Рейтинг недоступен') :
+  const retry = status === 'error' && <button type="button" className={styles.retry} onClick={preview.retry}>{t('Retry', 'Повторить')}</button>;
+  const note = status === 'loading' ? t('Saved results · updating', 'Сохранённые данные · обновляем') :
+    status === 'error' ? t('Saved results', 'Сохранённые данные') :
     board?.snapshotAt || board?.updating ? t('Saved results', 'Сохранённые данные') :
     board?.total != null ? t('Ranked players: ', 'Всего игроков: ') + formatNumber(board.total) : '';
   return <ToolPanel id="ranking" title={copy.ranking.title}
@@ -120,7 +121,8 @@ export function RankingCard({ elements, copy, locale, formatNumber, initialRanki
       </div>
       <div className={hub.leaderboard + ' ' + styles.board} aria-busy={status === 'loading' && !board}>
         <div className={hub.leaderboardHead + ' ' + styles.head}><b>TOP 5 · DPS · {shownTrack === 'all' ? all : label(shownTrack)}</b>
-          <span className={styles.columnTitle}>{t('Best known gear', 'Лучшая известная экипировка')}</span><small role="status">{note}{status === 'error' && <> · <button type="button" className={styles.retry} onClick={preview.retry}>{t('Retry', 'Повторить')}</button></>}</small>
+          <span className={styles.columnTitle}>{t('Best known gear', 'Лучшая известная экипировка')}</span>
+          {board?.rows.length ? <small role="status">{note}{retry && <> · {retry}</>}</small> : null}
         </div>
         {board?.rows.length ? <ol className={hub.leaderboardRows + ' ' + styles.rows}>{board.rows.map(entry => {
           const server = entry.player.serverId ? getServerById(entry.player.serverId) : null;
@@ -138,7 +140,10 @@ export function RankingCard({ elements, copy, locale, formatNumber, initialRanki
               <b>{formatFixed(entry.score, locale, 1)}%</b>
             </span><span className={hub.leaderMeter} aria-hidden="true"><span style={{ width: Math.min(100, Math.max(0, entry.score)) + '%' }} /></span></span>
           </Link></li>;
-        })}</ol> : <p className={styles.empty} role="status">{status === 'error' ? t('No results loaded. You can still open the full ranking.', 'Результаты не загружены. Можно открыть полный рейтинг.') : status === 'loading' ? t('Loading players…', 'Загружаем игроков…') : t('There are no players on this board yet.', 'В этой группе пока нет игроков.')}</p>}
+        })}</ol> : <p className={styles.empty} role="status">
+          {status === 'error' ? <span>{t('Ranking unavailable', 'Рейтинг недоступен')} · {retry}</span>
+            : status === 'loading' ? t('Loading players…', 'Загружаем игроков…') : t('There are no players on this board yet.', 'В этой группе пока нет игроков.')}
+        </p>}
       </div>
     </div>
   </ToolPanel>;

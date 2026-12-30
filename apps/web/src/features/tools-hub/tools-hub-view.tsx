@@ -42,6 +42,7 @@ function lazyModule<M>(load: () => Promise<M>) {
 
 const buildModule = lazyModule(() => import('./live-build-preview'));
 const optimizerModule = lazyModule(() => import('./live-optimizer-preview'));
+const multiplierModule = lazyModule(() => import('./live-multiplier-preview'));
 const compModule = lazyModule(() => import('./live-comp-preview'));
 
 function PreparedModule<M>({ resource, render, fallback }: {
@@ -113,6 +114,8 @@ export function ToolsHubView({ summary, titanPreview, orders = [], compPreview, 
   }
   const buildFooter = <ToolFooter href="/tools/build/" label={t('Create build card','Создать карточку')}>{t('PNG export','Экспорт в PNG')}</ToolFooter>;
   const optimizerFooter = <ToolFooter href="/tools/optimizer/" label={t('Check my gear','Проверить рюкзак')}/>;
+  const multiplierTitle = t('Damage multiplier', 'Множитель урона');
+  const multiplierHint = t('Compare solo damage with team damage.', 'Сравни урон в одиночку и с отрядом.');
   const compTitle = t('Comp showcase','Конструктор отряда');
   return <HubShowcase title={copy.title} kind="tools" panels={[
     {id:'ranking',title:copy.ranking.title,shortTitle:copy.ranking.title,description:t('Find the top players and gear for your element.','Найди лучших игроков и вещи для своей стихии.'),
@@ -127,13 +130,20 @@ export function ToolsHubView({ summary, titanPreview, orders = [], compPreview, 
       prepare: prepareOptimizer,
       content:<PreparedModule resource={optimizerModule} render={module => <module.LiveOptimizerPreview title={copy.optimizer.title}/>}
         fallback={(failed, retry) => <ToolPanel id="optimizer" title={copy.optimizer.title} footer={optimizerFooter}>{loadingFallback(failed, retry)}</ToolPanel>}/>},
-    {id:'wish',title:copy.wish.title,shortTitle:t('Wishes','Крутки'),description:t('Check pity and plan your special orders.','Проверь гарант и спланируй спецзаказы.'),
-      prepare: () => warmPreviewImages([banner?.background, banner?.image, ...orders.map(order => order.icon ? gameAsset(order.icon) : null)]),
-      content:<WishPreview banner={banner} orders={orders} copy={copy}/>},
+    {id:'multiplier',title:multiplierTitle,shortTitle:t('Multiplier','Множитель'),description:multiplierHint,
+      prepare: () => Promise.all([multiplierModule.load(), prepareBuildData(), fetchGameData('', 'multiplier', preparationOptions())]).then(() => undefined),
+      content:<ToolPanel id="multiplier" title={multiplierTitle}
+        description={t('Choose a sample team to see how allies change the damage dealer’s multiplier in Origin of War.', 'Выбери пример отряда и посмотри, как союзники меняют множитель урона основного бойца в «Истоках войны».')}
+        footer={<ToolFooter href="/tools/multiplier/" label={t('Open calculator','Открыть калькулятор')}/>}>
+        <PreparedModule resource={multiplierModule} render={module => <module.LiveMultiplierPreview fallback={loadingFallback}/>} fallback={loadingFallback}/>
+      </ToolPanel>},
     {id:'comp',title:compTitle,shortTitle:t('Team','Отряд'),description:t('Plan team builds for parties and raids.','Планируй составы для группы и рейда.'),
       prepare: prepareComp,
       content:<PreparedModule resource={compModule} render={module => <module.LiveCompPreview copy={copy} elements={elements} initial={compPreview}/>}
         fallback={(failed, retry) => <ToolPanel id="comp" title={compTitle} footer={<ToolFooter href="/tools/comp/" label={t('Create your own squad','Собрать свой отряд')}/>}>{loadingFallback(failed, retry)}</ToolPanel>}/>},
+    {id:'wish',title:copy.wish.title,shortTitle:t('Wishes','Крутки'),description:t('Check pity and plan your special orders.','Проверь гарант и спланируй спецзаказы.'),
+      prepare: () => warmPreviewImages([banner?.background, banner?.image, ...orders.map(order => order.icon ? gameAsset(order.icon) : null)]),
+      content:<WishPreview banner={banner} orders={orders} copy={copy}/>},
     {id:'titan',title:t('Titan Calculator','Калькулятор титанки'),shortTitle:t('Titan','Титанка'),description:t('Find the best Titan stats for your build.','Подбери редкие статы под свой билд.'),
       prepare: () => warmPreviewImages([...(titanPreview?.weapons.map(w => w.icon) ?? []), ...Object.values(titanPreview?.stats ?? {}).map(s => s.icon)]),
       content:<TitanShowcase data={titanPreview}/>},

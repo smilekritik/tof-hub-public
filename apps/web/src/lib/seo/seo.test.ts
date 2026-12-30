@@ -4,6 +4,8 @@ import {generatePageMetadata, getLinkPreview} from './server';
 import {loadServerGameData} from '@/lib/game-data-server';
 import {routeTitle, type PreviewManifest} from './routes';
 import {setEntitySelection} from '@/features/info-sections/common/entity-url';
+import {serializeSquadState} from '@/features/comp/codecs';
+import {loadSquadPreset} from '@/features/comp/state';
 
 vi.mock('@/lib/game-data-server', () => ({loadServerGameData:vi.fn()}));
 const manifest: PreviewManifest = {schemaVersion:1, images:{'/info/':'/info.webp'}, entities:[
@@ -37,6 +39,12 @@ describe('public metadata', () => {
   it('titles pages as a short name followed by the site name', async () => {
     expect((await generatePageMetadata('/datamine/handbook/')).title).toBe('Handbook | ToF Hub');
     expect((await generatePageMetadata('/datamine/oow/',{searchParams:Promise.resolve({mode:'mmo',s:'4',floor:'3'})})).title).toBe('Floor 3 | ToF Hub');
+  });
+  it.each(['c', 'comp'])('keeps the Comp tab name for shared squads via %s', async (param) => {
+    const code = serializeSquadState(loadSquadPreset('frost-4p'));
+    const metadata = await generatePageMetadata('/tools/comp/', {searchParams:Promise.resolve({[param]:code})});
+    expect(metadata.title).toBe('Comp showcase | ToF Hub');
+    expect(metadata.openGraph).toMatchObject({title:'Frost'});
   });
   it('uses English previews for a Russian UI title', () => {
     const m = buildMetadata({path:'/info/relics/',title:'Реликвии',description:'Описание'});

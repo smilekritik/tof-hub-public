@@ -1,5 +1,22 @@
 import { test, expect } from '@playwright/test';
 
+test('Tools previews the calculator’s default squad without saving a build', async ({page}) => {
+  test.setTimeout(120000);
+  await page.goto('/tools/#multiplier', {waitUntil: 'domcontentloaded'});
+  const preview = page.locator('[data-hub-card="multiplier"]');
+  const totals = preview.locator('dd');
+  await expect(totals).toHaveCount(3, {timeout: 45000});
+  const initial = await totals.allTextContents();
+  await preview.locator('button[aria-pressed]').nth(1).click();
+  await expect(totals.last()).not.toHaveText(initial[2]);
+  expect(await page.evaluate(() => localStorage.getItem('tof-multiplier-v1'))).toBeNull();
+  await preview.locator('a[href="/tools/multiplier/"]').click();
+  const result = page.locator('#result');
+  await expect(result).toBeVisible({timeout: 45000});
+  const values = (await result.innerText()).replace(/\s/g, '');
+  for (const factor of initial) expect(values).toContain(factor);
+});
+
 for (const locale of ['en', 'ru'] as const) for (const width of [1440, 390]) {
   test(`A2 hubs keep every preview, keyboard navigation and deep links: ${locale}, ${width}`, async ({ page, context, baseURL }) => {
     test.setTimeout(240000);
@@ -7,7 +24,7 @@ for (const locale of ['en', 'ru'] as const) for (const width of [1440, 390]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height: 900 });
     let sharedStage: {x: number; width: number} | null = null;
-    for (const [route, count] of [['info', 7], ['tools', 6], ['datamine', 8]] as const) {
+    for (const [route, count] of [['info', 7], ['tools', 7], ['datamine', 8]] as const) {
       await page.goto(`/${route}/`, { waitUntil: 'domcontentloaded' });
       const tabs = page.locator('[data-section-hub] [role=tablist]').first().getByRole('tab');
       await expect(tabs).toHaveCount(count);
@@ -57,10 +74,12 @@ test('A2 autoplay advances after three seconds and holds after interaction', asy
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/info/', { waitUntil: 'domcontentloaded' });
   const tabs = page.locator('[data-section-hub] [role=tablist]').first().getByRole('tab');
-  await expect(page.locator('[data-autoplay]')).toHaveAttribute('data-autoplay', 'running');
+  const playbar = page.locator('[data-autoplay]');
+  await expect(playbar).toHaveAttribute('data-autoplay', 'running');
+  // The server already renders "running". Wait for the first live frame before freezing time.
+  await expect(playbar.locator('i')).toHaveAttribute('style', /scaleX\(/);
   await page.clock.install();
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 5000));
-  const playbar = page.locator('[data-autoplay]');
   // Advance mocked time explicitly. Programmatic clicks avoid Playwright's own
   // actionability animation checks while the page clock is paused; the other
   // cases exercise real pointer and keyboard navigation.

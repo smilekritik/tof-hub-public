@@ -1,0 +1,41 @@
+.preview {
+  container-type: inline-size;
+  display: grid;
+  gap: clamp(0.75rem, 2vh, 1.25rem);
+  font-size: 0.8125rem;
+}
+.elements { max-width: 100%; flex-wrap: wrap; }
+.elements button, .roster :is(strong, span) { display: flex; align-items: center; gap: 0.4375rem; }
+.elements img, .roster strong img { width: 1rem; height: 1rem; object-fit: contain; }
+.roster { margin: 0; padding: 0; list-style: none; }
+.roster li {
+  display: grid;
+  grid-template-columns: minmax(5.25rem, .75fr) repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0.5625rem 0;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.roster strong { color: var(--soft); font-size: 0.75rem; }
+.roster span img { width: 2.125rem; height: 2.125rem; flex: none; object-fit: contain; }
+.totals {
+  margin: 0;
+  padding: 0.875rem 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface-inset);
+  border-radius: 0.5rem;
+  text-align: center;
+  color: var(--soft);
+}
+.totals div + div { border-inline-start: 1px solid var(--edge); }
+.totals dd { margin: 0.25rem 0 0; font-size: clamp(0.9375rem, 4cqw, 1.4375rem); font-weight: 650; color: #f2f3f8; font-variant-numeric: tabular-nums; }
+.totals div:last-child dd { color: var(--gold); }
+@container (max-width: 33.75rem) {
+  .elements { width: 100%; }
+  .elements button { flex: 1; padding-inline: 0.1875rem; font-size: 0.75rem; gap: 0.1875rem; justify-content: center; }
+  .roster li { grid-template-columns: 3.625rem repeat(3, minmax(0, 1fr)); gap: 0.25rem; font-size: 0.6875rem; }
+  .roster :is(strong, span) { flex-direction: column; justify-content: center; gap: 0.1875rem; text-align: center; }
+  .totals { font-size: 0.6875rem; }
+  .totals div { display: flex; flex-direction: column; justify-content: space-between; }
+}

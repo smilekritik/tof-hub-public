@@ -13,7 +13,7 @@ import { CompSlot } from '@/features/comp/components/CompSlot';
 import { resolveCompTraitIcon, resolveCompWeaponIcon, resolveCompMatrixIcon, resolveCompRelicIcon } from '@/features/comp/data';
 import { createInitialSquadState, getPlayerActiveRole, loadSquadPreset } from '@/features/comp/state';
 import { previewCompPresets, type CompPreviewCatalog } from './comp-preview-catalog';
-import { serializeSquadState } from '@/features/comp/codecs';
+import { compPresetPath as route } from '@/features/comp/codecs';
 import type { ToolsHubCopy } from './copy';
 import { ToolPanel } from './panel';
 import styles from './roster.module.css';
@@ -28,7 +28,6 @@ function Slot(props: Omit<ComponentProps<typeof CompSlot>, 'onOpenPicker'>) {
 function Arrow() {
   return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>;
 }
-const route = (state: ReturnType<typeof loadSquadPreset>) => '/tools/comp/?c=' + encodeURIComponent(serializeSquadState(state));
 
 export function prepareCompAssets(catalog: CompCatalogView | null, presetId = 'frost-4p') {
   if (!catalog) return Promise.resolve();

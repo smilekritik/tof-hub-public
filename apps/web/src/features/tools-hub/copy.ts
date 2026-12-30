@@ -38,7 +38,7 @@ export interface ToolsHubCopy {
 export const TOOLS_HUB_COPY: Record<Locale, (Record<'en' | 'ru', ToolsHubCopy>)['en']> = createLocaleCopies(({
   en: {
     title: 'Tower of Fantasy tools',
-    subtitle: 'Gear ranking, build cards, gear optimizer, wish tracker and team compositions.',
+    subtitle: 'Rankings, build cards, gear optimization, damage multipliers, team compositions, wish tracking and Titan stats.',
     sectionsAria: 'Tools',
     openPage: 'Open tool',
     latestBanner: 'Latest banner',
@@ -85,7 +85,7 @@ export const TOOLS_HUB_COPY: Record<Locale, (Record<'en' | 'ru', ToolsHubCopy>)[
   },
   ru: {
     title: 'Инструменты Tower of Fantasy',
-    subtitle: 'Рейтинг гира, карточки билдов, оптимайзер, трекер круток и составы отрядов.',
+    subtitle: 'Рейтинг, карточки билдов, оптимайзер гира, множители урона, составы отрядов, крутки и статы титанки.',
     sectionsAria: 'Инструменты',
     openPage: 'Открыть',
     latestBanner: 'Последний баннер',

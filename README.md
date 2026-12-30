@@ -125,9 +125,13 @@ A full run takes a while and needs the disk space listed above.
 
 ```powershell
 pnpm --filter @tof-hub/tof-exporter apply-update -- "<ABSOLUTE_PATH_TO_TOF_UPDATE_FOLDER>"
+pnpm generate:multiplier
+pnpm generate:runtime-data
 ```
 
-This copies the generated catalogs, localizations and images into
+Use a game export compatible with the [Multype snapshot](docs/game-data/multype.md). The two generators run from the repository root after applying the update and before packaging the web image. They rebuild the team calculator and localized effect hints.
+
+The update copies the generated catalogs, localizations and images into
 `apps/web/public/`, including deletions from earlier releases. After a game
 patch, run the exporter again and apply the new update.
 

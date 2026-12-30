@@ -16,6 +16,12 @@ tools/patch-exporter/runtime
 tools/patch-exporter/vendor
 apps/web/public/**
 !apps/web/public/game-data/build-page.json
+!apps/web/public/game-data/multiplier.json
+!apps/web/public/game-data/runtime/simulacra-buffs.json
+!apps/web/public/game-data/runtime/multype-sources.json
+!apps/web/public/game-data/runtime/ranking-page.json
+!apps/web/public/game-data/handbook/runtime/raid-rankings.json
+!apps/web/public/game-data/oow-stat-media.json
 !apps/web/public/game-data/capture-card-map.json
 !apps/web/public/game-data/temporary-attack-effects.json
 !apps/web/public/game-data/version-tracker.json

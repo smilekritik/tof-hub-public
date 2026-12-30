@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@12.5.1",
   "scripts": {
+    "generate:multiplier": "tsx tools/patch-exporter/scripts/multype-research.ts --web",
     "generate:runtime-data": "node scripts/generators/build-runtime-data.cjs",
     "generate:build-page": "node scripts/generators/build-card.cjs --page && pnpm generate:summaries",
     "generate:build-progression": "node scripts/generators/build-progression-costs.cjs",
