@@ -1,0 +1,60 @@
+{
+  "heading": {
+    "en": "Bygone floor 587 and Wish history fixes",
+    "ru": "587-й этаж Bygone и исправления истории круток"
+  },
+  "changes": [
+    {
+      "section": "Datamine",
+      "tag": "DATA",
+      "href": "/datamine/bygone/?floor=587",
+      "topic": {
+        "en": "Korea Dev 2",
+        "ru": "Korea Dev 2"
+      },
+      "text": {
+        "en": "Version 6.6.2 adds Bygone floor 587 and updates Taotie’s stats and Laurent’s HP.",
+        "ru": "В версии 6.6.2 добавлен 587-й этаж Bygone, обновлены характеристики Таоте и HP Лорана."
+      }
+    },
+    {
+      "section": "Raids",
+      "tag": "FEATURE",
+      "href": "/datamine/raids/",
+      "topic": {
+        "en": "Challenge raids",
+        "ru": "Рейды Challenge"
+      },
+      "text": {
+        "en": "Boss cards and their PNG exports now pair each mechanic with tactics for the fight.",
+        "ru": "В карточках боссов и экспорте PNG рядом с механиками появились советы по прохождению."
+      }
+    },
+    {
+      "section": "Live Capture",
+      "tag": "FIX",
+      "href": "/tools/capture/",
+      "topic": {
+        "en": "Live Capture 2.3.2",
+        "ru": "Live Capture 2.3.2"
+      },
+      "text": {
+        "en": "Fixed exports that placed limited banner pulls in permanent order history.",
+        "ru": "Исправили экспорт круток с временных баннеров, которые попадали в историю постоянного баннера."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "FIX",
+      "href": "/tools/wish/",
+      "topic": {
+        "en": "Wish Tracker",
+        "ru": "История круток"
+      },
+      "text": {
+        "en": "Wish Tracker recognizes Wrenna and Painter weapon and matrix banners in previous imports too.",
+        "ru": "История теперь распознаёт баннеры оружия и матриц Wrenna и Painter даже в старых импортах."
+      }
+    }
+  ]
+}

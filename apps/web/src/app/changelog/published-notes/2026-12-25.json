@@ -1,0 +1,60 @@
+{
+  "heading": {
+    "en": "Artwork gallery and direct floor links",
+    "ru": "Галерея артов и ссылки на этажи"
+  },
+  "changes": [
+    {
+      "section": "Info",
+      "tag": "DATA",
+      "href": "/info/arts/",
+      "topic": {
+        "en": "Artwork",
+        "ru": "Галерея"
+      },
+      "text": {
+        "en": "Browse more event and raid backgrounds and download the original PNG when available.",
+        "ru": "В галерее стало больше фонов событий и рейдов. Если доступен оригинал, его можно скачать в PNG."
+      }
+    },
+    {
+      "section": "Bygone",
+      "tag": "FEATURE",
+      "href": "/datamine/bygone/",
+      "topic": {
+        "en": "Bygone",
+        "ru": "Bygone"
+      },
+      "text": {
+        "en": "Share a link to a specific floor in either mode. Historical enemy lineups are marked as estimates.",
+        "ru": "Ссылка на этаж сохраняет выбранный режим. Предполагаемые составы врагов на старых этажах отмечены отдельно."
+      }
+    },
+    {
+      "section": "Ranking",
+      "tag": "FEATURE",
+      "href": "/tools/",
+      "topic": {
+        "en": "Rankings",
+        "ru": "Рейтинги"
+      },
+      "text": {
+        "en": "Compare the top five players by element directly in Tools.",
+        "ru": "В разделе инструментов можно сравнить пятёрки лучших игроков по стихиям."
+      }
+    },
+    {
+      "section": "Site",
+      "tag": "UI",
+      "href": "/",
+      "topic": {
+        "en": "Game versions",
+        "ru": "Версии игры"
+      },
+      "text": {
+        "en": "The homepage keeps all eight client branches visible even when a version check fails.",
+        "ru": "На главной видны все восемь веток клиента, даже если проверить версию одной из них не удалось."
+      }
+    }
+  ]
+}

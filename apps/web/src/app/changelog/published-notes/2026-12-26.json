@@ -1,0 +1,47 @@
+{
+  "heading": {
+    "en": "Buff sources in Multype and Simulacra",
+    "ru": "Источники баффов в Multype и профилях"
+  },
+  "changes": [
+    {
+      "section": "Multype",
+      "tag": "FEATURE",
+      "href": "/datamine/multype/",
+      "topic": {
+        "en": "Multype",
+        "ru": "Multype"
+      },
+      "text": {
+        "en": "Find buffs by name or ID, compare their categories and export the filtered table.",
+        "ru": "Найдите баффы по названию или ID, сравните их категории и выгрузите отфильтрованную таблицу."
+      }
+    },
+    {
+      "section": "Info",
+      "tag": "FEATURE",
+      "href": "/info/simulacra/",
+      "topic": {
+        "en": "Simulacra",
+        "ru": "Симулякры"
+      },
+      "text": {
+        "en": "Check which multipliers come from a weapon skill, trait or advancement in the character’s technical details.",
+        "ru": "В технических данных персонажа видно, какие множители дают навыки оружия, черта и пробуждения."
+      }
+    },
+    {
+      "section": "Info",
+      "tag": "UI",
+      "href": "/info/cosmetics/",
+      "topic": {
+        "en": "Cosmetics",
+        "ru": "Косметика"
+      },
+      "text": {
+        "en": "New cosmetics are marked in the gallery, with rarity shown in the item details.",
+        "ru": "Новинки отмечены в галерее, а редкость указана в карточке предмета."
+      }
+    }
+  ]
+}

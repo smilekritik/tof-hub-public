@@ -1,11 +1,10 @@
 "use client";
 
-import { localizedUi } from '@tof-hub/i18n';
-import { createLocaleCopies, translateUiText } from '@tof-hub/i18n';
+import { createLocaleCopies, localizedUi, translateUiText } from '@tof-hub/i18n';
 import Link from 'next/link';
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useI18n } from "@/lib/i18n";
-import type {ChangelogChange, ChangelogRelease} from "./changelog-data";
+import type {ChangelogRelease} from "./changelog-data";
 import {SECTION_FILTERS} from "./public-release-notes";
 import styles from "./changelog.module.css";
 
@@ -13,31 +12,16 @@ const UI_COPY = createLocaleCopies({
   en: {
     filterAll: "All Updates",
     filtersAria: "Filter by section",
-    tagUi: "UI",
-    tagFeature: "Feature",
-    tagData: "Data",
-    tagFix: "Fix",
     releasesTitle: "Update history",
     emptyNotice: "No changelog entries match the selected filter.",
   },
   ru: {
     filterAll: "Все обновления",
     filtersAria: "Фильтр по разделам",
-    tagUi: "Интерфейс",
-    tagFeature: "Нововведение",
-    tagData: "Данные",
-    tagFix: "Исправление",
     releasesTitle: "История обновлений",
     emptyNotice: "Нет записей, соответствующих выбранному фильтру.",
   },
 });
-
-const TAG_LABEL_KEYS: Record<ChangelogChange["tag"], "tagUi" | "tagFeature" | "tagData" | "tagFix"> = {
-  UI: "tagUi",
-  FEATURE: "tagFeature",
-  DATA: "tagData",
-  FIX: "tagFix",
-};
 
 export function ChangelogView({releases}: {releases: ChangelogRelease[]}) {
   const { locale: lang } = useI18n();
@@ -45,9 +29,10 @@ export function ChangelogView({releases}: {releases: ChangelogRelease[]}) {
   const [selectedSection, setSelectedSection] = useState<string>("all");
 
   const filteredReleases = useMemo(() => {
-    if (selectedSection === "all") return releases;
+    const filter = SECTION_FILTERS.find(group => group.label === selectedSection);
+    if (!filter) return releases;
     return releases.map((rel) => {
-      const matchingChanges = rel.changes.filter((ch) => SECTION_FILTERS.find(filter => filter.label === selectedSection)?.sections.includes(ch.section));
+      const matchingChanges = rel.changes.filter((ch) => filter.sections.includes(ch.section));
       if (matchingChanges.length === 0) return null;
       return { ...rel, changes: matchingChanges };
     }).filter(Boolean) as typeof releases;
@@ -88,20 +73,6 @@ export function ChangelogView({releases}: {releases: ChangelogRelease[]}) {
         ) : (
           <ol className={styles.timeline}>
             {filteredReleases.map((release, index) => {
-              const changes = release.version.startsWith('site-notes-')
-                ? [...release.changes].sort((a, b) => Number(b.tag === 'DATA') - Number(a.tag === 'DATA'))
-                : release.changes;
-              const entries = changes.map((item, idx) => (
-                <li key={idx} data-changelog-section={item.section} className={styles.change}>
-                  <div className={styles.changeMeta}>
-                    {item.href
-                      ? <Link href={item.href} className={styles.section}>{translateUiText(item.section, lang)}</Link>
-                      : <span className={styles.section}>{translateUiText(item.section, lang)}</span>}
-                    <span className={styles.tag}>{t[TAG_LABEL_KEYS[item.tag]]}</span>
-                  </div>
-                  <p className={styles.changeText}>{localizedUi(item.text, lang) || item.text.en}</p>
-                </li>
-              ));
               return (
                 <li key={release.version} className={styles.release} data-latest={index === 0 || undefined} data-history={release.history}>
                   <div className={styles.releaseMeta}>
@@ -110,14 +81,22 @@ export function ChangelogView({releases}: {releases: ChangelogRelease[]}) {
                     <span className={styles.client}>{localizedUi({en: release.client, ru: release.clientRu}, lang)}</span>
                   </div>
                   <article className={`editorial-panel ${styles.releaseBody}`}>
-                    {release.summary && <p className={styles.summary}>{localizedUi(release.summary, lang) || release.summary.en}</p>}
-                    <ul className={styles.changes}>{entries.slice(0, 5)}</ul>
-                    {entries.length > 5 && (
-                      <details className={styles.moreChanges}>
-                        <summary>{translateUiText('Show more', lang)} (+{entries.length - 5})</summary>
-                        <ul className={styles.changes}>{entries.slice(5)}</ul>
-                      </details>
-                    )}
+                    <h2 className={styles.heading}>{localizedUi(release.heading, lang) || release.heading.en}</h2>
+                    <ul className={styles.changes}>
+                      {release.changes.map((item, idx) => {
+                        const topic = item.topic
+                          ? localizedUi(item.topic, lang) || item.topic.en
+                          : translateUiText(item.section, lang);
+                        return (
+                          <li key={idx} data-changelog-section={item.section} className={styles.change}>
+                            {item.href
+                              ? <Link href={item.href} className={styles.section}>{topic}<span aria-hidden="true"> →</span></Link>
+                              : <span className={styles.section}>{topic}</span>}
+                            <p className={styles.changeText}>{localizedUi(item.text, lang) || item.text.en}</p>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </article>
                 </li>
               );

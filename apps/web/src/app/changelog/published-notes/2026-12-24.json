@@ -1,0 +1,34 @@
+{
+  "heading": {
+    "en": "New section previews on the homepage",
+    "ru": "Новый обзор разделов на главной"
+  },
+  "changes": [
+    {
+      "section": "Site",
+      "tag": "UI",
+      "href": "/",
+      "topic": {
+        "en": "ToF Hub",
+        "ru": "ToF Hub"
+      },
+      "text": {
+        "en": "Explore Info, Tools and Datamine through interactive previews before opening a page.",
+        "ru": "Попробуйте интерактивные превью справочника, инструментов и датамайна перед переходом в раздел."
+      }
+    },
+    {
+      "section": "Info",
+      "tag": "FIX",
+      "href": "/info/simulacra/changelog/",
+      "topic": {
+        "en": "Simulacra",
+        "ru": "Симулякры"
+      },
+      "text": {
+        "en": "Switching between a character’s history and the catalog keeps your Gacha or MMO selection.",
+        "ru": "При переходе между историей изменений персонажа и каталогом сохраняется выбранный режим Gacha или MMO."
+      }
+    }
+  ]
+}

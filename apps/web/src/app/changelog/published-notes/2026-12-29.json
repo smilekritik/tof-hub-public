@@ -1,0 +1,73 @@
+{
+  "heading": {
+    "en": "Team damage and upcoming encounters",
+    "ru": "Урон команды и прогнозы боёв"
+  },
+  "changes": [
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/multiplier/",
+      "topic": {
+        "en": "Damage multiplier",
+        "ru": "Калькулятор урона"
+      },
+      "text": {
+        "en": "Compare solo and team hits against the same boss, see how much each ally adds and share your lineup in Comp.",
+        "ru": "Сравните урон в одиночку и в команде по одному боссу, оцените вклад союзников и поделитесь составом через Comp."
+      }
+    },
+    {
+      "section": "Datamine",
+      "tag": "FEATURE",
+      "href": "/datamine/oow/",
+      "topic": {
+        "en": "HP forecasts",
+        "ru": "Прогноз HP"
+      },
+      "text": {
+        "en": "Origin of War previews next season’s waves and HP. Sequential and Bygone mark future floors in tables and show projected HP growth with dashed lines.",
+        "ru": "В «Истоках войны» можно посмотреть волны и прогноз HP на следующий сезон. В Sequential и Bygone будущие этажи отмечены в таблицах, а прогноз роста HP показан пунктиром."
+      }
+    },
+    {
+      "section": "Multype",
+      "tag": "FEATURE",
+      "href": "/datamine/multype/",
+      "topic": {
+        "en": "Multype",
+        "ru": "Multype"
+      },
+      "text": {
+        "en": "Zoom the table with two fingers on mobile and save all filtered columns in a single high-resolution PNG.",
+        "ru": "На телефоне таблицу можно масштабировать двумя пальцами. В PNG высокого разрешения попадают все столбцы после фильтрации."
+      }
+    },
+    {
+      "section": "FCE",
+      "tag": "FIX",
+      "href": "/datamine/fce/",
+      "topic": {
+        "en": "Bosses",
+        "ru": "Боссы"
+      },
+      "text": {
+        "en": "Fixed a 100× HP overstatement on Gacha boss cards. Upcoming bosses have separate previews. Save boss artwork in PNG or WebP from Raids and Sequential.",
+        "ru": "Исправили завышение HP боссов в 100 раз в режиме Gacha. Будущие боссы показаны отдельно. В рейдах и Sequential иллюстрации боссов можно скачать в PNG и WebP."
+      }
+    },
+    {
+      "section": "Info",
+      "tag": "FEATURE",
+      "href": "/info/matrices/",
+      "topic": {
+        "en": "Buff categories",
+        "ru": "Категории баффов"
+      },
+      "text": {
+        "en": "Underlined bonuses on matrices and relics show their multiplier categories. Lyra, Cocoritter and Zero now list their team’s 5% elemental ATK passive.",
+        "ru": "У бонусов матриц и реликвий видны категории множителей. В пассивных навыках Лиры, Кокориттер и Зеро указан командный бонус 5% к стихийной атаке."
+      }
+    }
+  ]
+}

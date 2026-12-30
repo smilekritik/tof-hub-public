@@ -10,4 +10,4 @@ const fragments = readdirSync(root).filter(name => name.endsWith('.json')).map(n
   }
 });
 collectReleases(fragments, []);
-console.log(`Public changelog: ${fragments.length} valid notes.`);
+console.log(`Public changelog: ${fragments.length} valid releases.`);

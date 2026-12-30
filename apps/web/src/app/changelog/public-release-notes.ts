@@ -15,38 +15,38 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function parseNote({name, data}: Fragment) {
-  const fail = (reason: string): never => { throw new Error(`Public changelog: ${name}: ${reason}`); };
-  const parts = /^(\d{4}-\d{2}-\d{2})\.([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/.exec(name);
-  if (!parts) return fail('expected YYYY-MM-DD.unique-note-id.json');
-  const [, date, id] = parts;
+function bilingual(value: unknown): value is ChangelogChange['text'] {
+  return record(value) && Object.keys(value).length === 2 &&
+    typeof value.en === 'string' && !!value.en.trim() &&
+    typeof value.ru === 'string' && !!value.ru.trim();
+}
+
+function parseRelease({name, data}: Fragment): ChangelogRelease {
+  const fail = (reason: string): never => { throw new Error('Public changelog: ' + name + ': ' + reason); };
+  const date = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(name)?.[1];
+  if (!date) return fail('expected YYYY-MM-DD.json');
   const timestamp = Date.parse(date + 'T00:00:00Z');
   if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) return fail('invalid calendar date');
-  if (!record(data) || Object.keys(data).some(k => !['section', 'tag', 'text', 'href'].includes(k))) return fail('expected only section, tag, text and optional href');
-  const {section, tag, href, text} = data;
-  if (typeof section !== 'string' || !sections.has(section)) return fail('unknown section');
-  if (typeof tag !== 'string' || !tags.has(tag)) return fail('unknown tag');
-  if (!record(text) || Object.keys(text).length !== 2 || typeof text.en !== 'string' || !text.en.trim() || typeof text.ru !== 'string' || !text.ru.trim()) return fail('both en and ru descriptions are required');
-  if (href !== undefined && (typeof href !== 'string' || !/^\/(?!\/)/.test(href) || /[\\\s]/.test(href))) return fail('href must be a site-relative link');
-  const change: ChangelogChange = {section, tag: tag as ChangelogChange['tag'], text: {en: text.en.trim(), ru: text.ru.trim()}, ...(href ? {href} : {})};
-  return {id, date, change};
+  if (!record(data) || Object.keys(data).length !== 2 || !bilingual(data.heading)) return fail('expected an EN/RU heading and changes');
+  if (!Array.isArray(data.changes) || data.changes.length < 1 || data.changes.length > 5) return fail('group the release into one to five highlights');
+  const changes = data.changes.map((item: unknown, index: number): ChangelogChange => {
+    if (!record(item) || Object.keys(item).some(k => !['section', 'tag', 'topic', 'text', 'href'].includes(k))) return fail('unexpected fields in change ' + (index + 1));
+    const {section, tag, href, topic, text} = item;
+    if (typeof section !== 'string' || !sections.has(section)) return fail('unknown section');
+    if (typeof tag !== 'string' || !tags.has(tag)) return fail('unknown tag');
+    if (!bilingual(topic) || !bilingual(text)) return fail('expected an EN/RU topic and description');
+    if (href !== undefined && (typeof href !== 'string' || !/^\/(?!\/)/.test(href) || /[\\\s]/.test(href))) return fail('href must be a site-relative link');
+    return {section, tag: tag as ChangelogChange['tag'], topic, text, ...(href ? {href} : {})};
+  });
+  return {
+    version: 'site-notes-' + date, label: {en: 'Site updates', ru: 'Обновления сайта'},
+    client: 'ToF Hub', clientRu: 'ToF Hub', date: date.split('-').reverse().join('.'),
+    heading: data.heading, changes,
+  };
 }
 
 export function collectReleases(fragments: Fragment[], archive: ChangelogRelease[]): ChangelogRelease[] {
-  const ids = new Set<string>();
-  const days = new Map<string, ChangelogChange[]>();
-  for (const fragment of [...fragments].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
-    const {id, date, change} = parseNote(fragment);
-    if (ids.has(id)) throw new Error(`Duplicate public changelog note ID: ${id}`);
-    ids.add(id);
-    const changes = days.get(date) ?? [];
-    changes.push(change);
-    days.set(date, changes);
-  }
-  const additions: ChangelogRelease[] = Array.from(days, ([date, changes]) => ({
-    version: `site-notes-${date}`, label: {en: 'Site updates', ru: 'Обновления сайта'},
-    client: 'ToF Hub', clientRu: 'ToF Hub', date: date.split('-').reverse().join('.'), changes,
-  }));
+  const additions = fragments.map(parseRelease);
   const dateKey = (r: ChangelogRelease) => r.history ? '' : r.date.split('.').reverse().join('-');
   return [...additions, ...archive].sort((a, b) => dateKey(b).localeCompare(dateKey(a)));
 }

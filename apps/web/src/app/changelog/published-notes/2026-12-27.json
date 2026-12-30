@@ -1,0 +1,60 @@
+{
+  "heading": {
+    "en": "Weapon choices and buff stacking",
+    "ru": "Настройки оружия и сложение баффов"
+  },
+  "changes": [
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/comp/",
+      "topic": {
+        "en": "Comp showcase",
+        "ru": "Состав отряда"
+      },
+      "text": {
+        "en": "Choose weapon forms, techniques and Fiona’s partner. Shared squad codes keep those choices.",
+        "ru": "Выберите формы оружия, техники и союзника для связи с Фионой. Код отряда сохранит эти настройки."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/build/",
+      "topic": {
+        "en": "Build",
+        "ru": "Билд"
+      },
+      "text": {
+        "en": "When filling an empty weapon slot, you can now choose two matrix pairs for it in Gacha.",
+        "ru": "В режиме Gacha при заполнении пустого слота оружия можно сразу подобрать две пары матриц."
+      }
+    },
+    {
+      "section": "Multype",
+      "tag": "FEATURE",
+      "href": "/datamine/multype/guide/",
+      "topic": {
+        "en": "Buff guide",
+        "ru": "Гайд по баффам"
+      },
+      "text": {
+        "en": "Try two bonuses on the same hit to see when they add up, multiply or replace each other.",
+        "ru": "Сравните два бонуса на одном ударе и узнайте, когда они складываются, перемножаются или заменяют друг друга."
+      }
+    },
+    {
+      "section": "Info",
+      "tag": "DATA",
+      "href": "/info/simulacra/",
+      "topic": {
+        "en": "Simulacra",
+        "ru": "Симулякры"
+      },
+      "text": {
+        "en": "Lin and Fiona’s Gacha profiles now show all six Synesthesia stages after A6.",
+        "ru": "В профилях Линь и Фионы в режиме Gacha появились все шесть этапов синестезии после A6."
+      }
+    }
+  ]
+}

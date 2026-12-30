@@ -75,7 +75,8 @@ for (const locale of ["en", "ru"] as const)
         await expect(root).toBeVisible();
         if (item.route.startsWith("/projects/")) {
           const resources = root.locator('a:has(h3)');
-          await expect(resources).toHaveCount(12);
+          await expect(resources).toHaveCount(13);
+          await expect(root.locator('#wikis a[href="https://tof-hub-ocsambf5xq-df.a.run.app/"]')).toHaveAttribute("target", "_blank");
           await expect(resources.first()).toBeVisible();
           // Public source intentionally omits the third-party favicon binaries.
           await expect(root.locator('[data-icon-kind="fallback"]')).toHaveCount(12);
@@ -101,6 +102,12 @@ for (const locale of ["en", "ru"] as const)
           }
         }
         if (item.route === "/changelog/") {
+          const cards = root.locator("article");
+          expect(await cards.count()).toBeGreaterThan(0);
+          expect(await cards.evaluateAll(nodes => nodes.every(card => {
+            const count = card.querySelectorAll("[data-changelog-section]").length;
+            return !!card.querySelector("h2")?.textContent?.trim() && count >= 1 && count <= 5;
+          }))).toBe(true);
           // The project history (legacy → hub) is the last timeline entry.
           await expect(root.locator("[data-history]")).toHaveCount(1);
           const filters = root.locator(".editorial-filters button");

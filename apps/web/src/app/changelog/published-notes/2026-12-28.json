@@ -1,0 +1,60 @@
+{
+  "heading": {
+    "en": "Build imports and buff calculations",
+    "ru": "Импорт билдов и расчёт усилений"
+  },
+  "changes": [
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/multiplier/",
+      "topic": {
+        "en": "Team setup",
+        "ru": "Состав команды"
+      },
+      "text": {
+        "en": "Start with a standard fighter, import a Build or load a Comp squad. Check which effects stack and why some stay inactive.",
+        "ru": "Начните с универсального бойца, импортируйте билд или загрузите отряд из Comp. В разборе видно, какие эффекты складываются и почему другие не сработали."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "FIX",
+      "href": "/tools/build/",
+      "topic": {
+        "en": "Build",
+        "ru": "Билд"
+      },
+      "text": {
+        "en": "Build and Damage multiplier now include Nemesis – Dawnshade’s ATK bonus for Frost and Volt resonance.",
+        "ru": "В билде и калькуляторе урона теперь учитывается бонус к атаке от Nemesis – Dawnshade при ледяном и вольтовом резонансе."
+      }
+    },
+    {
+      "section": "Sequential",
+      "tag": "FIX",
+      "href": "/datamine/seq/#effective",
+      "topic": {
+        "en": "Sequential",
+        "ru": "Sequential"
+      },
+      "text": {
+        "en": "Stage 38 shows the 40-second penalty. Effective HP and required damage use the remaining 110 seconds.",
+        "ru": "В таблице для 38-го этажа указана потеря 40 секунд. Расчёт эффективного HP и требуемого урона учитывает оставшиеся 110 секунд боя."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "UI",
+      "href": "/tools/wish/tally/",
+      "topic": {
+        "en": "Wish Tally",
+        "ru": "Статистика круток"
+      },
+      "text": {
+        "en": "Compare wish counts across banners and select a banner to see its detailed results.",
+        "ru": "Сравните число круток по баннерам и выберите баннер, чтобы увидеть подробную статистику."
+      }
+    }
+  ]
+}
