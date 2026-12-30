@@ -455,7 +455,17 @@ test('player showcase displays renamed identities, disjoint season bands and ove
   await expect(matrix.getByRole('columnheader')).toHaveCount(17);
   const played = matrix.getByRole('row').filter({has: page.getByRole('rowheader', {name: 'Role played', exact: true})});
   await expect(played.getByRole('img')).toHaveCount(16);
-  await expect(stats.locator('details')).not.toHaveAttribute('open', '');
+  await expect(stats.locator('details[open]')).toHaveCount(0);
+  await page.route('**/api/v1/ranking/player-names', route => {
+    if (!route.request().postDataJSON().historyFor) return route.fallback();
+    return route.fulfill({json:{available:true, entries:[{nickname:'Site alias', date:'2026-11-01'}]}});
+  });
+  const names = stats.locator('details').filter({hasText:'Nickname history'});
+  await names.locator('summary').click();
+  await expect(names.getByText('Site alias', {exact:true})).toBeVisible();
+  await expect(names.locator('time[datetime="2026-11-01"]')).toBeVisible();
+  await expect(names.getByText('S1', {exact:true})).toBeVisible();
+  await names.locator('summary').click();
   await matrix.getByRole('link', {name: 'S16 · Overall #1', exact: true}).hover();
   await expect(page.getByRole('tooltip')).toContainText('00:27:496');
   await expect(matrix.getByRole('rowheader', {name: 'Overall', exact: true})).toBeVisible();

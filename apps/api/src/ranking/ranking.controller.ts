@@ -5,7 +5,7 @@ import {InspectImportService} from './inspect-import.service';
 
 import {RankingCacheService} from './cache/ranking-cache.service';
 import {RankingCacheWarmupService} from './cache/ranking-cache-warmup.service';
-import {RaidCurrentNamesRequestSchema} from '@tof-hub/contracts';
+import {RaidCurrentNamesRequestSchema, RaidNameHistoryRequestSchema} from '@tof-hub/contracts';
 import {LocalRankingReadService} from './projection/local-ranking-read.service';
 import {RankingComputeClient} from './compute/ranking-compute-client';
 import {RankingGatewayService} from './compute/ranking-gateway.service';
@@ -93,6 +93,11 @@ export class RankingController {
   /** Read-only batched identity lookup; historical raid observations are never rewritten. */
   @Post('player-names') @Header('Cache-Control','no-store')
   currentPlayerNames(@Body() body: unknown) {
+    if (body && typeof body === 'object' && 'historyFor' in body) {
+      const history = RaidNameHistoryRequestSchema.safeParse(body);
+      if (!history.success) throw new BadRequestException('Invalid player identifier');
+      return this.ranking.playerNameHistory(history.data.historyFor);
+    }
     const parsed = RaidCurrentNamesRequestSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException('Invalid player identifiers');
     return this.ranking.currentPlayerNames(parsed.data.identifiers, parsed.data.uids);

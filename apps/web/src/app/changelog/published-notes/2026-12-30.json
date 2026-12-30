@@ -1,0 +1,21 @@
+{
+  "heading": {
+    "en": "Raid nickname history",
+    "ru": "История никнеймов в рейдах"
+  },
+  "changes": [
+    {
+      "section": "Raids",
+      "tag": "FEATURE",
+      "href": "/datamine/raids/?tab=comparison",
+      "topic": {
+        "en": "Player names",
+        "ru": "Ники игроков"
+      },
+      "text": {
+        "en": "A player’s raid card now groups names from leaderboards and public profiles. When a run has no date, the card shows an estimate based on the season.",
+        "ru": "В карточке игрока собраны ники из рейдовых рейтингов и открытого профиля. Если дата прохождения неизвестна, указана примерная дата по сезону."
+      }
+    }
+  ]
+}

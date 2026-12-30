@@ -153,6 +153,31 @@ export class RankingService {
       return {protocol:COMPUTE_PROTOCOL,board,version,result:{...await scoped.computeGear(query),updating:version.updating}};
     },{timeoutMs:Math.max(100,Math.min(180_000,deadline-Date.now())),allowUpdating:true});
   }
+  /** Read visibility from the primary, bypassing the identity cache and ranking projection. */
+  async playerNameHistory(roleId: string) {
+    if (!this.core) return {available: false, entries: []};
+    const player = await this.core.player.findUnique({
+      where: {roleId, hidden: false},
+      select: {
+        names: {select: {nickname: true, firstSeenAt: true, lastSeenAt: true}},
+        nameObservations: {select: {nickname: true, observedAt: true}},
+      },
+    });
+    if (!player) return {available: true, entries: []};
+    // Older imports have only the endpoints. Keep returns to an earlier name, but never
+    // expose capture times or the complete log of visits between changes.
+    const observations = [...player.nameObservations];
+    for (const {nickname, firstSeenAt, lastSeenAt} of player.names) {
+      observations.push({nickname, observedAt: firstSeenAt}, {nickname, observedAt: lastSeenAt});
+    }
+    observations.sort((a, b) => a.observedAt.getTime() - b.observedAt.getTime());
+    const entries: {nickname: string; date: string}[] = [];
+    for (const {nickname, observedAt} of observations) {
+      if (!nickname || entries.at(-1)?.nickname === nickname) continue;
+      entries.push({nickname, date: observedAt.toISOString().slice(0, 10)});
+    }
+    return {available: true, entries};
+  }
   /** Indexed role_id/UID lookup; hidden profiles and unrelated names never leave the store. */
   async currentPlayerNames(identifiers: string[], uids: string[] = []) {
     if (!this.prisma) return {available: false, entries: []};

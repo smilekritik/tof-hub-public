@@ -35,3 +35,10 @@ export function normalizeRaidSelection(params: URLSearchParams, seasons: Seasons
   for (const [key, value] of Object.entries(defaults)) if (params.get(key) === value) params.delete(key);
   return params;
 }
+
+export function parseRaidTime(raw: string | null | undefined) {
+  const match = raw?.match(/^(\d{4})\.(\d{1,2})\.(\d{1,2})-(\d{1,2})\.(\d{2})\.(\d{2})$/);
+  if (!match) return null;
+  const [, y, mo, d, h, mi, s] = match.map(Number);
+  return Date.UTC(y, mo - 1, d, h, mi, s);
+}

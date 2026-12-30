@@ -16,3 +16,4 @@ export * from './build/mmo-card';
 export * from './encounters/mmo-bygone';
 export * from './encounters/fce-boss-order';
 export * from './encounters/raid-rankings';
+export * from './encounters/raid-name-history';

@@ -1,7 +1,12 @@
 import { z } from 'zod';
 
+const raidRoleId = z.string().regex(/^[1-9]\d{0,19}$/).refine(value => /^[1-9]\d{0,19}$/.test(value) && BigInt(value) <= 0xffffffffffffffffn);
+export const RaidNameHistoryRequestSchema = z.strictObject({historyFor: raidRoleId});
+export const RaidNameHistoryResponseSchema = z.object({
+  available: z.boolean(), entries: z.array(z.object({nickname: z.string(), date: z.iso.date()})),
+});
 export const RaidCurrentNamesRequestSchema = z.object({
-  identifiers: z.array(z.string().regex(/^[1-9]\d{0,19}$/).refine(value => /^[1-9]\d{0,19}$/.test(value) && BigInt(value) <= 0xffffffffffffffffn)).max(500),
+  identifiers: z.array(raidRoleId).max(500),
   uids: z.array(z.string().regex(/^[1-9]\d{0,19}$/)).max(500).optional(),
 }).refine(value => value.identifiers.length + (value.uids?.length ?? 0) <= 500, 'Too many player identities');
 export const RaidCurrentNamesResponseSchema = z.object({

@@ -10,7 +10,7 @@ import { PillSwitcher } from '@/components/pill-switcher/pill-switcher';
 import type { HandbookMmoRaidData, HandbookTeamRaidData, Localized } from '../contracts/handbook';
 import { HandbookTable, useHandbookText } from '../handbook/sections/handbook-ui';
 import { useEncounterSelection } from '../components/encounter-ui';
-import { normalizeRaidSelection, selectedRaidSeason } from './raid-selection';
+import { normalizeRaidSelection, parseRaidTime, selectedRaidSeason } from './raid-selection';
 import styles from '../components/encounter.module.css';
 import { exportCardPng } from '../fce/fce-export';
 import { BossDefenses, BossStatsToggle, useBossStatsVisible, type BossDefensesData } from '../components/boss-defenses';
@@ -35,13 +35,6 @@ function RaidServerSwitcher({ server, onChange, ready, t }: {server: 'original' 
 }
 
 /** Client time strings use `YYYY.M.D-H.MM.SS`; the source does not state a timezone, so wall time is shown as-is. */
-function parseRaidTime(raw: string | null | undefined) {
-  const match = raw?.match(/^(\d{4})\.(\d{1,2})\.(\d{1,2})-(\d{1,2})\.(\d{2})\.(\d{2})$/);
-  if (!match) return null;
-  const [, y, mo, d, h, mi, s] = match.map(Number);
-  return Date.UTC(y, mo - 1, d, h, mi, s);
-}
-
 /**
  * The global raid guide (`Levy_OS`) is one text with `<blue>Heading</>` sections.
  * Returns the section whose heading matches, heading included, or null.

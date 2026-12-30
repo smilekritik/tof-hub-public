@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import {raidNameHistory} from './raid-name-history';
 import { compareRaidDurations, displayRaidDuration, firstRaidResult, globalRaidPlaces, latestRaidBoards, projectRaidRanking, raidNicknameStats, raidSeasonPlaceCounts, type RaidRankingBoard } from './raid-rankings';
 
 const member = (nickname: string, label = '1') => ({nickname, resonance: {label, raw: label, icon: null}});
@@ -7,6 +8,17 @@ const board = (names: string[][]): RaidRankingBoard => ({id: 'board', seasonId: 
   entries: names.map((names, i) => ({id: `row-${i}`, rank: i + 1, duration: {raw: '00:27:49', milliseconds: 27496}, recordedAt: null, members: names.map(name => member(name))}))});
 
 describe('raid ranking observations', () => {
+  it('uses the season midpoint for undated results, merges repeats and preserves a return to a name', () => {
+    const input = board([['A'], ['A'], ['B'], ['Other']]);
+    input.entries.forEach((entry, i) => {entry.members![0].identifier = i === 3 ? '456' : '123';});
+    input.entries[2].recordedAt = '2026-10-25T10:00:00';
+    const seasons = new Map([['S16', {label:'S16', midpoint:'2026-10-20'}]]);
+    expect(raidNameHistory([input], '123', seasons, [{nickname:'A', date:'2026-11-01'}])).toEqual([
+      {nickname:'A', date:'2026-11-01', seasons:[], site:true, estimated:false},
+      {nickname:'B', date:'2026-10-25', seasons:['S16'], site:false, estimated:false},
+      {nickname:'A', date:'2026-10-20', seasons:['S16'], site:false, estimated:true},
+    ]);
+  });
   it('computes overall places across regions per season before presentation filtering', () => {
     const ap = board([['A'], ['B']]);
     ap.entries.forEach((entry, index) => {entry.id = `AP:${index}`; entry.duration.exactTicks = ['215650000', '220000000'][index];});

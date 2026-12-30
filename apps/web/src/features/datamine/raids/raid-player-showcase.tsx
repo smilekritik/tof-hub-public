@@ -11,6 +11,8 @@ import {useEncounterSelection} from '../components/encounter-ui';
 import {latestRaidSeason, normalizeRaidSelection} from './raid-selection';
 import {raidPlayerKey} from './raid-player-identity';
 import {useKnownRaidPlayer} from './use-known-raid-player';
+import {RaidNameHistory} from './raid-name-history';
+import type {HandbookTeamRaidData} from '../contracts/handbook';
 import css from './raid-player-showcase.module.css';
 
 type Season = RaidRankingDataset['seasons'][number];
@@ -20,7 +22,8 @@ export function raidRoleLabels(t: (en: string, ru: string) => string): Record<st
   return {dps: t('DPS', 'ДД'), tank: t('Tank', 'Танк'), healer: t('Healer', 'Хил'), balance: t('Balance', 'Баланс')};
 }
 
-export function RaidPlayerShowcase({data, player, current, initialSeason, titleForSeason}: {
+export function RaidPlayerShowcase({data, raids, player, current, initialSeason, titleForSeason}: {
+  raids: HandbookTeamRaidData['raids'];
   data: RaidRankingDataset; player: string; current: boolean; initialSeason?: string;
   titleForSeason: (season: Season | undefined) => string;
 }) {
@@ -179,6 +182,8 @@ export function RaidPlayerShowcase({data, player, current, initialSeason, titleF
         ]}/>
         {detailRows.hasMore && <div className={css.more} ref={detailRows.sentinelRef}><Button variant="secondary" size="sm" onClick={detailRows.loadMore}>{t('Show more', 'Показать ещё')}</Button></div>}
       </details>
+      {selected?.identifier && <RaidNameHistory key={selected.identifier} identifier={selected.identifier}
+        boards={boards} seasons={data.seasons} raids={raids} copy={nicknameCopy} />}
     </>}
   </div>;
 }
