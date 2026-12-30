@@ -1,10 +1,11 @@
 'use client';
 
+import { RouteLoading } from '@/components/site-shell/route-loading';
 import { translateUiText } from '@tof-hub/i18n';
 import React, { useCallback } from 'react';
 import {
   CatalogControls,
-  LoadingState,
+  type CatalogControlsProps,
   FilterGroup,
   FilterChip,
   Button,
@@ -27,6 +28,17 @@ import { FoodIngredientCard } from './food-ingredient-card';
 import { FoodPotionCard } from './food-potion-card';
 import { FoodDetailModal } from './food-detail-modal';
 import styles from './food.module.css';
+
+// The server renders the filters before their click handlers are attached.
+function FoodControls(props: CatalogControlsProps) {
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => setReady(true), []);
+  return (
+    <fieldset className={styles.controlFields} disabled={!ready} aria-busy={!ready}>
+      <CatalogControls {...props} />
+    </fieldset>
+  );
+}
 
 export const FoodCatalogView: React.FC<FoodCatalogViewProps> = ({
   initialData,
@@ -100,11 +112,11 @@ export const FoodCatalogView: React.FC<FoodCatalogViewProps> = ({
   }, [catalog.selectItem]);
 
   if (isLoading && !gachaData && !isMmo) {
-    return <LoadingState fullPage message={catalog.strings.loading} />;
+    return <RouteLoading />;
   }
 
   if (isModeLoading || (isMmo && !mmoData)) {
-    return <LoadingState fullPage message={catalog.strings.loadingMmo} />;
+    return <RouteLoading />;
   }
 
   return (
@@ -116,8 +128,7 @@ export const FoodCatalogView: React.FC<FoodCatalogViewProps> = ({
       {/* Screen reader accessible heading matching outline */}
       <h1 className={styles.srOnly}>{catalog.strings.title}</h1>
 
-      {/* 3-Tier Composite Controls Bar from Shared UI */}
-      <CatalogControls
+      <FoodControls
         id="food-controls-bar"
         searchQuery={catalog.searchQuery}
         onSearchChange={catalog.setSearchQuery}
@@ -262,7 +273,7 @@ export const FoodCatalogView: React.FC<FoodCatalogViewProps> = ({
             ))}
           </FilterGroup>
         )}
-      </CatalogControls>
+      </FoodControls>
 
       {/* One board (as Ranking): the column header and the rows share a panel. */}
       <div className={styles.board}>

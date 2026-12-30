@@ -280,7 +280,7 @@ test.describe('Gear and player ranking',()=>{
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.getByRole('button',{name:'Language selector: English',exact:true}).click();
     await page.locator('[data-datamine-language="ru"]').click();
-    await expect(page.getByRole('checkbox',{name:'Только verified',exact:true})).toBeVisible();
+    await expect(page.getByRole('checkbox',{name:'Только подтверждённые',exact:true})).toBeVisible();
     await page.locator('.sim-sort-trigger').click();
     await expect(page.getByRole('option',{name:'CS: по убыванию · В общем рейтинге',exact:true})).toBeVisible();
     await page.keyboard.press('Escape');

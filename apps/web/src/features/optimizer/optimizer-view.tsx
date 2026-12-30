@@ -415,7 +415,7 @@ export function OptimizerView({catalog,demo}:{catalog:BuildCatalog;demo:Optimize
           </div>
         </div>
         {example?<div className={styles.headerCenter} role="note" aria-label={t('Example build')}>
-          <DemoCallToAction label={t('Example · demo inventory')} importLabel={t('Import your .tofbuild')} onImport={()=>setShowCaptureApp(true)} disabled={importing}/>
+          <DemoCallToAction label={t('Demo inventory')} importLabel={t('Import your .tofbuild')} onImport={()=>setShowCaptureApp(true)} disabled={importing}/>
           <BuildGearRanking ranking={ranking} edited={rankingEdited} locale={locale}/>
         </div>:<div className={styles.headerCenter} role="note" aria-label={manual?undefined:t('Imported profile')}>
           {manual?<span className={styles.headerStatus}>{t('Fill the softly outlined fields and gear slots with your values.')}</span>:<>

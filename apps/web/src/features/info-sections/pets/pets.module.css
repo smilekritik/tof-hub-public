@@ -806,7 +806,6 @@
 .moduleLegacyModal {
   width: min(42.5rem, calc(100vw - 2rem)) !important;
   max-width: 42.5rem !important;
-  max-height: calc(100vh - 2.5rem) !important;
   padding: 0 !important;
   overflow: auto !important;
   border: 1px solid rgba(51, 65, 85, 0.7) !important;

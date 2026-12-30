@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { Tooltip } from '@tof-hub/ui';
 import styles from './detail-navigation.module.css';
 
 export interface DetailNavigationItem {
@@ -19,6 +20,7 @@ export interface DetailNavigationProps<T extends DetailNavigationItem> {
   currentId: string;
   items: readonly T[];
   getItemName: (item: T) => string;
+  renderPreview?: (item: T) => React.ReactNode;
   labels: DetailNavigationLabels;
   onBack: () => void;
   onSelect?: (id: string) => void;
@@ -33,6 +35,7 @@ export function DetailNavigation<T extends DetailNavigationItem>({
   currentId,
   items,
   getItemName,
+  renderPreview,
   labels,
   onBack,
   onSelect,
@@ -45,6 +48,11 @@ export function DetailNavigation<T extends DetailNavigationItem>({
   const nextItem = hasPager ? items[(currentIndex + 1) % total] : undefined;
   const previousName = previousItem ? getItemName(previousItem) : '';
   const nextName = nextItem ? getItemName(nextItem) : '';
+  const preview = (item: T, button: React.ReactElement) => renderPreview ? (
+    <Tooltip portal placement="bottom" delayMs={180} dismissOnAction content={renderPreview(item)}>
+      {button}
+    </Tooltip>
+  ) : button;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -86,37 +94,37 @@ export function DetailNavigation<T extends DetailNavigationItem>({
 
       {hasPager && previousItem && nextItem ? (
         <div className={styles.pager} role="navigation" aria-label={labels.pager}>
-          <button
+          {preview(previousItem, <button
             type="button"
             id={ids?.previous}
             className={`${styles.pagerButton} ${styles.pagerButtonPrev}`}
             onClick={() => onSelect?.(previousItem.id)}
             aria-label={`${labels.previous}: ${previousName}`}
-            title={previousName}
+            title={renderPreview ? undefined : previousName}
           >
             <span className={styles.pagerArrow} aria-hidden="true">
               ◀
             </span>
             <span className={styles.pagerLabel}>{previousName}</span>
-          </button>
+          </button>)}
 
           <span className={styles.pagerCounter} aria-live="polite">
             {currentIndex + 1} / {total}
           </span>
 
-          <button
+          {preview(nextItem, <button
             type="button"
             id={ids?.next}
             className={`${styles.pagerButton} ${styles.pagerButtonNext}`}
             onClick={() => onSelect?.(nextItem.id)}
             aria-label={`${labels.next}: ${nextName}`}
-            title={nextName}
+            title={renderPreview ? undefined : nextName}
           >
             <span className={styles.pagerLabel}>{nextName}</span>
             <span className={styles.pagerArrow} aria-hidden="true">
               ▶
             </span>
-          </button>
+          </button>)}
         </div>
       ) : null}
     </nav>

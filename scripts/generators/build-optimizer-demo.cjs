@@ -1,5 +1,5 @@
-const sitePaths=require('../lib/site-paths.cjs');
 /* eslint-disable @typescript-eslint/no-require-imports -- Node pipeline follows the existing CommonJS generators. */
+const sitePaths=require('../lib/site-paths.cjs');
 // Authored inventory scenarios; every stat value and pool is derived from generated build data.
 const fs=require('node:fs');
 const path=require('node:path');
@@ -7,9 +7,15 @@ const {getBuildIdealItem,getBuildTitanPrimaries,getBuildTitanProjection,getBuild
 
 function buildOptimizerDemo(catalog,pub) {
   const reference=catalog.reference,draft=catalog.demoDraft;
-  const element=draft.rv?.element||draft.combat.elements.reduce((best,next)=>next.attack>best.attack?next:best).id;
-  const combat=draft.combat.elements.find(stat=>stat.id===element);
-  const profile={flatAttack:combat.attack/(1+(combat.attackPercent??0)),attackPercent:combat.attackPercent??0,damagePercent:combat.damage,
+  // Generate native gear rolls. Altered already includes inherited ATK, so its displayed
+  // total cannot compete with the pre-percentage ATK stored for the native elements.
+  const native=draft.combat.elements.filter(stat=>reference.titanGrowth.universalAttackElements.includes(stat.id));
+  if(!native.length)throw new Error('Optimizer demo requires a native attack element in the Build catalog');
+  const postPercent=stat=>draft.combat.consumableStatsApplied?.postPercentElementAttack?.[stat.id]??0;
+  const total=stat=>stat.attack*(1+(stat.attackPercent??0))+postPercent(stat);
+  const combat=native.find(stat=>stat.id===draft.rv?.element)??native.reduce((best,next)=>total(next)>total(best)?next:best);
+  const element=combat.id;
+  const profile={flatAttack:combat.attack,postPercentAttack:postPercent(combat),attackPercent:combat.attackPercent??0,damagePercent:combat.damage,
     critChance:Math.min(1,draft.combat.crit/reference.critFormula.denominators[draft.enemyLevel]+draft.combat.additionalCritRate),
     critDamageBonus:draft.combat.critDamage,critDenominator:reference.critFormula.denominators[draft.enemyLevel]};
   const pieces=[];
@@ -31,7 +37,7 @@ function buildOptimizerDemo(catalog,pub) {
       const projection=getBuildTitanProjection(rows,reference.statTypes,reference.titanGrowth,primary);
       const pools=getBuildAugmentPools(rows,reference.titanGrowth,primary);
       // Mature examples intentionally have other elemental lower stats, making a useful reroll possible.
-      const pool=[...pools.priority].sort((a,b)=>scenario==='mature'?Number(a.startsWith('Physical'))-Number(b.startsWith('Physical')):0);
+      const pool=[...pools.priority].sort((a,b)=>scenario==='mature'?Number(a.startsWith(element))-Number(b.startsWith(element)):0);
       const types=[...pool,...pools.fallback].slice(0,reference.limits.maxNumOfAugmentStats);
       const augmented=scenario!=='plain';
       if(augmented)rows=rows.map((row,i)=>({...row,value:Number((row.value+(projection.random[i]-row.value)*(scenario==='mature'?.91:.2)).toFixed(8))}));

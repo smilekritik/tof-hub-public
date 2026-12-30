@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { GameBadge, type RarityVariant } from "@tof-hub/ui";
 import { gameAsset } from "@tof-hub/game-assets";
 import type { CosmeticCardItemProps } from "./types";
 import { getCosmeticCategoryTone, getItemCategory, normalizeQuality } from "./constants";
@@ -19,8 +18,7 @@ export const CosmeticCardItem: React.FC<CosmeticCardItemProps> = ({
   const name = (isRu ? item.name_ru || item.name_en || item.name : item.name_en || item.name) || item.sub_type;
   const category = getItemCategory(item);
   const categoryTone = getCosmeticCategoryTone(category);
-  const quality = normalizeQuality(item.quality || item.rarity);
-  const qClass = quality.toLowerCase();
+  const qClass = normalizeQuality(item.quality || item.rarity).toLowerCase();
 
   const isPet = category === "CutePet";
   const isMount = category === "Mount";
@@ -28,8 +26,6 @@ export const CosmeticCardItem: React.FC<CosmeticCardItemProps> = ({
   const isTitle = category === "Title";
   const isChat = category === "ChatBubble" || category === "ChatBox";
   const isHc = category === "SimulacrumHauteCouture";
-  const isNewMediaCategory = category === 'ChatSticker' || category === 'Badge';
-  const showQuality = !isNewMediaCategory || Boolean(item.quality || item.rarity);
 
   // Fallback emoji
   const fallbackEmoji = isPet
@@ -113,11 +109,7 @@ export const CosmeticCardItem: React.FC<CosmeticCardItemProps> = ({
           <span className={`${styles.typeTag} ${styles[`typeTag--${categoryTone}`]}`}>
             {typeLabel}
           </span>
-          <div className={styles.badgesRight}>
-            {item.animation && <span className={styles.petTypeChip}>{item.animation.status === "ready" ? "GIF" : item.animation.kind === 'dynamic-emoji' ? strings.animated : strings.mediaEffect}</span>}
-            {petTypeLabel && <span className={styles.petTypeChip}>{petTypeLabel}</span>}
-            {showQuality && <GameBadge variant={qClass as RarityVariant}>{quality}</GameBadge>}
-          </div>
+          {newLabel && <span className={`${badges.newBadge} ${styles.discoveryLabel}`}>{newLabel}</span>}
         </div>
 
         {/* Thumbnail Preview Area */}
@@ -173,7 +165,12 @@ export const CosmeticCardItem: React.FC<CosmeticCardItemProps> = ({
           <span className={styles.fallbackEmoji} role="img" aria-label={strings.imageUnavailable}>{fallbackEmoji}</span>
         )}
 
-        {newLabel && <span className={[badges.newBadge, styles.discoveryLabel].join(" ")}>{newLabel}</span>}
+        {(item.animation || petTypeLabel) && (
+          <div className={styles.badgesRight}>
+            {item.animation && <span className={styles.petTypeChip}>{item.animation.status === "ready" ? "GIF" : item.animation.kind === 'dynamic-emoji' ? strings.animated : strings.mediaEffect}</span>}
+            {petTypeLabel && <span className={styles.petTypeChip}>{petTypeLabel}</span>}
+          </div>
+        )}
 
         {/* Mount movement chip */}
         {isMount && mountTypeLabel && (

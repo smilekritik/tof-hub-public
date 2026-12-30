@@ -15,6 +15,17 @@
   }
 }
 
+.controlFields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.controlFields:disabled {
+  opacity: 0.65;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
@@ -743,8 +754,6 @@
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(0.5rem);
   z-index: 700 !important;
-  top: 3.375rem !important;
-  height: calc(100dvh - 3.375rem) !important;
   box-sizing: border-box;
   overflow-y: auto;
 }
@@ -753,7 +762,7 @@
   position: relative;
   width: 100%;
   max-width: 42.5rem;
-  max-height: calc(100dvh - 4.375rem);
+  max-height: 100%;
   margin: auto;
   min-width: 0;
   overflow-x: hidden;
@@ -1071,7 +1080,6 @@
   .foodDetailModal {
     width: calc(100vw - 1rem);
     max-width: calc(100vw - 1rem);
-    max-height: calc(100dvh - 4.375rem);
   }
 
   .foodModalHeader,

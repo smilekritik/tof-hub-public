@@ -1,9 +1,9 @@
 'use client';
 
+import { RouteLoading } from '@/components/site-shell/route-loading';
 import React from 'react';
 import {
   CatalogControls,
-  LoadingState,
   FilterGroup,
   FilterChip,
   EntityGrid,
@@ -46,7 +46,7 @@ export const ArtsCatalogView: React.FC<ArtsCatalogViewProps> = ({
   });
 
   if (isLoading && !effectiveData) {
-    return <LoadingState fullPage message={catalog.strings.loading} />;
+    return <RouteLoading />;
   }
 
   return (

@@ -81,7 +81,7 @@ function copyFor(locale:BuildLocale) {
     title:t('Gear and player ranking'),filters:t('Ranking filters'),board:t('Ranking'),role:t('Role'),dps:getPlayerRoleLabel('dps',locale),healer:getPlayerRoleLabel('healer',locale),tank:getPlayerRoleLabel('tank',locale),
     searchPlaceholder:t('Search player, UID, server or item…'),clearSearch:t('Clear search'),
     showing:t('Showing'),of:t('of'),items:t('items','вещей'),
-    verifiedOnly:t('Verified only'),places:t('Places'),regionalPlaces:t('In selected region'),globalPlaces:t('Overall'),
+    verifiedOnly:t('Verified only','Только подтверждённые'),places:t('Places'),regionalPlaces:t('In selected region'),globalPlaces:t('Overall'),
     displayOrder:t('Display order'),csOrderHint:t('Order by maximum CS; places remain the original GRV places.'),
     gear:t('Gear'),players:t('Players'),playersCount:t('players'),region:t('Region'),all:t('All'),
     element:t('Element','Стихия'),inheritance:t('With inheritance'),slot:t('Slot'),
@@ -1068,7 +1068,11 @@ export function RankingView({catalog,initial,initialSearch='',initialCompare}:{c
       </CatalogControls.Middle>
       <CatalogControls.Bottom className={styles.statusBar}>
         <CatalogCounter count={shownCount} total={totalCount} entityLabel={query.board==='gear'?copy.items:copy.playersCount}
-          formatString={(count,total,label)=>result?.error?<span>{copy.t('Data unavailable','Данные недоступны')}</span>:<span>{copy.showing} <strong className={styles.counterNumber}>{count}</strong> {copy.of} <strong className={styles.counterNumber}>{total}</strong> {label}</span>}/>
+          formatString={(count,total,label)=>result?.error?<span>{copy.t('Data unavailable','Данные недоступны')}</span>:<span>
+            {locale==='ru' ? (query.board==='gear' ? copy.gear : copy.players) + ' ·' : copy.showing}{' '}
+            <strong className={styles.counterNumber}>{count}</strong> {copy.of} <strong className={styles.counterNumber}>{total}</strong>
+            {locale!=='ru' && ' '+label}
+          </span>}/>
         <span className={styles.barActions} onFocusCapture={revealHorizontalFocus}>
           {me.owner&&!query.dataset&&<button type="button" className={styles.barButton} data-tone="me" aria-pressed={me.active} aria-busy={me.status==='loading'} data-busy={me.status==='loading'||undefined} data-hint={copy.t('Show my place in this ranking','Показать моё место в этом рейтинге')} onClick={()=>{if(me.active){me.hide();return;}setSearch('');setUrlSearch('');me.reveal();setRevealAttempt(value=>value+1);}}><RailGlyph name="user"/>{copy.t('Me','Я')}</button>}
           <button type="button" className={styles.barButton} data-tone="update" aria-haspopup="dialog" disabled={uploading} onClick={()=>setRailDialog('update')}><RailGlyph name="help"/>{copy.t('Update data','Обновить данные')}</button>
@@ -1123,7 +1127,7 @@ export function RankingView({catalog,initial,initialSearch='',initialCompare}:{c
         query.board==='gear'&&gearShown.length?<GearTable entries={deferredGear.slice(0,shownRows)} track={track} showTrack genericIdeal={allTracks} catalog={catalog} locale={locale} copy={copy} open={open} toggle={toggleOpen}/>:
         query.board==='players'&&playersShown.length?<PlayerTable entries={deferredPlayers.slice(0,shownRows)} track={track} showTrack genericIdeal={allTracks} catalog={catalog} locale={locale} copy={copy} open={open} toggle={toggleOpen}/>:
         <EmptyState title={databaseEmpty?copy.emptyTitle:query.board==='players'?copy.t('No players found','Игроки не найдены'):copy.t('No gear found','Экипировка не найдена')}
-          description={databaseEmpty?copy.emptyText:query.verified?copy.t('No verified entries match these filters. Turn off Verified only or change the filters.','По выбранным фильтрам нет подтверждённых записей. Выключите «Только verified» или измените фильтры.'):copy.t('No entries match these filters. Try another search or change the filters.','По выбранным фильтрам нет записей. Измените поисковый запрос или фильтры.')}
+          description={databaseEmpty?copy.emptyText:query.verified?copy.t('No verified entries match these filters. Turn off Verified only or change the filters.','По выбранным фильтрам нет подтверждённых записей. Выключите «Только подтверждённые» или измените фильтры.'):copy.t('No entries match these filters. Try another search or change the filters.','По выбранным фильтрам нет записей. Измените поисковый запрос или фильтры.')}
           action={databaseEmpty?<Link className={styles.uploadLink} href="/tools/build/">{copy.upload}</Link>:<Button variant="secondary" onClick={()=>{setSearch('');setUrlSearch('');update({region:null,slot:null,track:ALL_TRACKS,verified:false});}}>{copy.t('Reset filters','Сбросить фильтры')}</Button>}/>}
       </OwnPlayerContext.Provider></CompareContext.Provider></RankUrlContext.Provider>
     {/* Next page loads when the row LOAD_AHEAD from the end (or this marker) shows up. */}

@@ -1,9 +1,9 @@
 'use client';
 
+import { RouteLoading } from '@/components/site-shell/route-loading';
 import React from 'react';
 import {
   CatalogControls,
-  LoadingState,
   FilterGroup,
   FilterChip,
   EntityGrid,
@@ -97,7 +97,7 @@ export const CosmeticsCatalogView: React.FC<CosmeticsCatalogViewProps> = ({
   });
 
   if (isLoading && !effectiveData) {
-    return <LoadingState fullPage message={catalog.strings.loading} />;
+    return <RouteLoading />;
   }
 
   return (

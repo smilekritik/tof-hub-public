@@ -2,7 +2,8 @@
 
 import { localeText } from '@/lib/i18n/text';
 import {useEffect, useState} from 'react';
-import {Button, LoadingState} from '@tof-hub/ui';
+import { RouteLoading } from '@/components/site-shell/route-loading';
+import {Button} from '@tof-hub/ui';
 import {fetchGameData} from '@/lib/game-data-client/loader';
 import {gameDataCache} from '@/lib/game-data-client/cache';
 import {runtimeDetailPath} from '@/lib/game-data-runtime';
@@ -38,7 +39,7 @@ export function RuntimeDetailStatus({detail,locale,onClose}:{
   detail:{isLoading:boolean;error:Error|null;retry:()=>void};locale:string;onClose:()=>void;
 }) {
   const t = localeText(locale);
-  if (detail.isLoading) return <LoadingState fullPage message={t('Loading details…', 'Загрузка данных…')} />;
+  if (detail.isLoading) return <RouteLoading />;
   return <div role="alert">
     <p>{t('Could not load details.', 'Не удалось загрузить данные.')}</p>
     <Button onClick={detail.retry}>{t('Retry', 'Повторить')}</Button>

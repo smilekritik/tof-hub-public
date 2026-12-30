@@ -35,7 +35,7 @@ describe('cosmetic media consumers', () => {
     expect(preview.hasAttribute('title')).toBe(false);
     const hint = document.getElementById(preview.getAttribute('aria-describedby')!);
     expect(hint?.getAttribute('role')).toBe('tooltip');
-    expect(hint?.textContent).toBe('View full size · Download PNG');
+    expect(hint?.textContent).toBe('View full size');
     const sources = gameAssetSources(avatar.icon);
     fireEvent.click(preview);
     fireEvent.keyDown(preview, {key: 'Enter'});

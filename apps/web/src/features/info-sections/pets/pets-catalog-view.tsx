@@ -1,10 +1,10 @@
 'use client';
+import { RouteLoading } from '@/components/site-shell/route-loading';
 import { translateUiText } from '@tof-hub/i18n';
 
 import React from 'react';
 import {
   CatalogControls,
-  LoadingState,
   FilterGroup,
   FilterChip,
   EntityGrid,
@@ -128,11 +128,11 @@ export const PetsCatalogView: React.FC<PetsCatalogViewProps> = ({
   if (detail.isLoading || detail.error) return <RuntimeDetailStatus detail={detail} locale={currentLocale} onClose={()=>catalog.selectPet(null)} />;
 
   if (isLoading && !effectiveData) {
-    return <LoadingState fullPage message={catalog.strings.loading} />;
+    return <RouteLoading />;
   }
 
   if (catalog.isModeLoading) {
-    return <LoadingState fullPage message={catalog.strings.loadingMmo} />;
+    return <RouteLoading />;
   }
 
   return (
@@ -290,7 +290,6 @@ export const PetsCatalogView: React.FC<PetsCatalogViewProps> = ({
       <EntityGrid
         columns="auto"
         gap="md"
-        loading={isLoading && !effectiveData}
         empty={catalog.filteredCount === 0}
         emptyTitle={catalog.strings.emptyTitle}
         emptyDescription={catalog.strings.emptyDescription}

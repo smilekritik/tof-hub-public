@@ -166,7 +166,7 @@ export const CosmeticDetailModal: React.FC<CosmeticDetailModalProps> = ({
           )}
           {resolvedImg && (
             <span id={previewHintId} role="tooltip" className={styles.modalPreviewHint}>
-              {strings.viewFullSize} · {strings.downloadPng}
+              {strings.viewFullSize}
             </span>
           )}
         </div>
