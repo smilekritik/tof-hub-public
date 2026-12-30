@@ -1,3 +1,4 @@
+import { CATEGORY_RENAMES } from './multype-labels';
 // Authoritative Baseline Multype Dataset
 import type { MultypeRenamesDataset } from '@tof-hub/contracts';
 import type { RenamesDict } from './multype-domain';
@@ -5,23 +6,7 @@ import type { RenamesDict } from './multype-domain';
 export const BASELINE_MULTYPE_RENAMES: RenamesDict & { version: number; sourceFile: string } = {
   "version": 1,
   "sourceFile": "module_extra_to_files_mapping3.json",
-  "mainRenames": {
-    "NoModule": "No cathegory",
-    "ModuleExtraType_Talent": "Matrix",
-    "ModuleExtraType_WeaponActive": "Weapon \"active\"",
-    "ModuleExtraType_WeaponPassive": "Weapon \"passive\"",
-    "ModuleExtraType_ProfessionPassive": "Class resonance",
-    "ModuleExtraType_Pet": "Traits",
-    "ModuleExtraType_CardPassive": "Relics",
-    "ModuleExtraType_Wormhole": "Bygone + old content"
-  },
-  "subRenames": {
-    "NoModule::FireAtkBeExtraUpMult": "Flame debuff",
-    "NoModule::FinalDamageExtraUpMult": "Normal",
-    "NoModule::IceAtkBeExtraUpMult": "Frost debuff",
-    "NoModule::ThunderAtkBeExtraUpMult": "Volt debuff",
-    "NoModule::PhyAtkBeExtraUpMult": "Phys debuff"
-  },
+  ...CATEGORY_RENAMES,
   "valueRenames": {
     "Buff_Lan_Level2_1.json": "Lan Trait",
     "Buff_Asuka_SSR_Level3_always.json": "Asuka A3 10% against boses",

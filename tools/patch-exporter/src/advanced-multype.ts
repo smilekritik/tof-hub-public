@@ -1,5 +1,7 @@
+import { exportCpu } from './export-cpu';
 import fs from 'node:fs';
 import os from 'node:os';
+import {discoverSynesthesia} from './synesthesia-discovery';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 
@@ -79,29 +81,55 @@ const SCAN_WORKER = String.raw`
 const { parentPort, workerData } = require('node:worker_threads');
 const fs = require('node:fs');
 const path = require('node:path');
-function visit(value, pairs) {
+const policyFields = [
+  'StackingType', 'StackLimitCount', 'StackDurationRefreshPolicy',
+  'StackPeriodResetPolicy', 'StackExpirationPolicy', 'DurationPolicy',
+  'bDenyOverflowApplication', 'bClearStackOnOverflow',
+];
+function visit(value, record, pointer = '', requirement = false) {
   if (!value || typeof value !== 'object') return;
-  if (Array.isArray(value)) { for (const item of value) visit(item, pairs); return; }
-  const props = value.Properties && typeof value.Properties === 'object' ? value.Properties : value;
-  const blocks = [];
-  if (Array.isArray(props.ModuleExtraModifierInfos)) blocks.push(...props.ModuleExtraModifierInfos);
-  if (Array.isArray(props.Modifiers)) blocks.push(...props.Modifiers);
-  if (Array.isArray(props.CustomApplicationRequirement)) {
-    for (const block of props.CustomApplicationRequirement) {
-      if (Array.isArray(block && block.GameplayModifierInfos)) blocks.push(...block.GameplayModifierInfos);
+  for (const [key, child] of Object.entries(value)) {
+    if (child == null) continue;
+    const field = workerData.evidence ? pointer + '/' + key.replace(/~/g, '~0').replace(/\//g, '~1') : key;
+    if (typeof child === 'string') {
+      if (workerData.evidence && (key === 'ObjectPath' || key === 'AssetPathName')) {
+        const asset = child.replace(/^\/Game\//, 'Hotta/Content/').split('.')[0];
+        if (asset !== record.asset && /^Hotta\/Content\//i.test(asset)) {
+          record.links.push([field, asset]);
+        }
+      }
+      continue;
     }
-  }
-  for (const block of blocks) {
-    const info = block && block.GameplayModifierInfo ? block.GameplayModifierInfo : block;
-    const attribute = info && info.Attribute ? info.Attribute : block && block.Attribute;
-    const attributeName = attribute && attribute.AttributeName;
-    if (typeof attributeName === 'string' && attributeName) {
-      const moduleType = typeof block.ModuleExtraType === 'string' && block.ModuleExtraType
-        ? block.ModuleExtraType : 'NoModule';
-      pairs.push([moduleType, attributeName]);
+    if (typeof child !== 'object') continue;
+    if (workerData.evidence && key === 'CalculationModifiers' && Array.isArray(child) &&
+        /\/Executions\/\d+$/.test(pointer)) {
+      child.forEach((block, i) => {
+        const name = block?.CapturedAttribute?.AttributeToCapture?.AttributeName;
+        if (name) record.executions.push([field + '/' + i, name, block]);
+      });
     }
+    if (Array.isArray(child) && (key === 'Modifiers' || key === 'ModuleExtraModifierInfos' ||
+        (key === 'GameplayModifierInfos' && requirement))) {
+      // Only the immediate owner of a modifier array supplies its policy.
+      // A requirement is a predicate, not an applied effect.
+      if (workerData.evidence && child.length && key !== 'GameplayModifierInfos') {
+        const fields = policyFields.filter(name => Object.hasOwn(value, name));
+        if (fields.length) {
+          record.policies ??= {};
+          record.policies[pointer] = Object.fromEntries(fields.map(name => [name, value[name]]));
+        }
+      }
+      child.forEach((block, i) => {
+        const info = block?.GameplayModifierInfo ?? block;
+        const name = (info?.Attribute ?? block?.Attribute)?.AttributeName;
+        if (typeof name !== 'string' || !name) return;
+        const type = typeof block.ModuleExtraType === 'string' && block.ModuleExtraType || 'NoModule';
+        record.pairs.push([type, name]);
+        if (workerData.evidence) record.modifiers.push([field + '/' + i, type, name, info.ModifierOp ?? null, block]);
+      });
+    }
+    visit(child, record, field, key === 'CustomApplicationRequirement' || (requirement && Array.isArray(value)));
   }
-  for (const child of Object.values(value)) visit(child, pairs);
 }
 function collectEntities(value, source, entities) {
   if (Array.isArray(value)) { for (const item of value) collectEntities(item, source, entities); return; }
@@ -123,23 +151,39 @@ function collectEntities(value, source, entities) {
 const records = [];
 let processed = 0;
 let bytes = 0;
+const fd = workerData.evidence ? fs.openSync(workerData.evidence, 'w') : null;
+function scan(file, record) {
+  const buffer = fs.readFileSync(file);
+  bytes += buffer.length;
+  // Large cooked maps can exceed V8's string limit. Only rule out literal
+  // modifier fields in these exports. Do not claim their links were read.
+  if (buffer.length > require('node:buffer').constants.MAX_STRING_LENGTH &&
+      !['Modifiers', 'ModuleExtraModifierInfos', 'GameplayModifierInfos', 'CalculationModifiers', '\\u'].some(key => buffer.includes(key))) {
+    record.skippedLinks = true;
+    return;
+  }
+  const parsed = JSON.parse(buffer.toString('utf8').replace(/^\uFEFF/, ''));
+  visit(parsed, record);
+  if (!workerData.evidence) collectEntities(parsed, file, record.entities);
+}
 for (const file of workerData.files) {
+  const record = { fileName: path.basename(file), asset: path.relative(workerData.inputDir, file).split(path.sep).join('/').slice(0, -5), pairs: [], modifiers: [], executions: [], links: [], entities: [] };
   try {
-    const raw = fs.readFileSync(file, 'utf8');
-    bytes += Buffer.byteLength(raw);
-    const parsed = JSON.parse(raw);
-    const pairs = [];
-    const entities = [];
-    visit(parsed, pairs);
-    collectEntities(parsed, file, entities);
-    const unique = [...new Map(pairs.map(pair => [pair[0] + '\\0' + pair[1], pair])).values()];
-    records.push({ fileName: path.basename(file), pairs: unique, entities });
+    scan(file, record);
   } catch (error) {
-    records.push({ fileName: path.basename(file), pairs: [], entities: [], error: String(error && error.message || error) });
+    record.error = String(error && error.message || error);
+  }
+  if (fd !== null) {
+    const {asset, links, modifiers, executions, policies, error, skippedLinks} = record;
+    fs.writeSync(fd, JSON.stringify({asset, links, modifiers, executions, policies, error, skippedLinks}) + '\n');
+  }
+  if (record.pairs.length || record.entities.length) {
+    records.push({ fileName: record.fileName, pairs: record.pairs, entities: record.entities });
   }
   processed++;
   if (processed % 200 === 0) parentPort.postMessage({ type: 'progress', processed, bytes });
 }
+if (fd !== null) fs.closeSync(fd);
 const entityMap = new Map();
 for (const record of records) {
   for (const entity of record.entities) {
@@ -228,16 +272,16 @@ function collectJsonFiles(root: string): string[] {
     const current = pending.pop()!;
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
       const fullPath = path.join(current, entry.name);
-      if (entry.isDirectory()) pending.push(fullPath);
+      if (entry.isDirectory() && entry.name !== '.config') pending.push(fullPath);
       else if (entry.isFile() && entry.name.toLowerCase().endsWith('.json')) files.push(fullPath);
     }
   }
   return files.sort((a, b) => a.localeCompare(b));
 }
 
-function scanChunk(files: string[], onProgress: (state: ProgressState) => void): Promise<ScanChunkResult> {
+function scanChunk(files: string[], inputDir: string, evidence: string | undefined, onProgress: (state: ProgressState) => void): Promise<ScanChunkResult> {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(SCAN_WORKER, { eval: true, workerData: { files } });
+    const worker = new Worker(SCAN_WORKER, { eval: true, workerData: { files, inputDir, evidence } });
     worker.on('message', (message) => {
       if (message?.type === 'progress') onProgress(message);
       if (message?.type === 'done') {
@@ -431,6 +475,8 @@ function buildGuesses(fileNames: string[], references: ReferenceEntity[]): Recor
 export async function runAdvancedMultype(options: {
   inputDir: string;
   outputDir: string;
+  /** Write evidence shards instead of filename-based publication artifacts. */
+  linksOnly?: boolean;
   referenceDir?: string;
   jobs?: number;
 }): Promise<AdvancedMultypeResult> {
@@ -445,6 +491,7 @@ export async function runAdvancedMultype(options: {
   }
   const files = collectJsonFiles(inputDir);
   fs.mkdirSync(outputDir, { recursive: true });
+  await discoverSynesthesia(inputDir,outputDir);
   const progressPath = path.join(outputDir, 'advanced-multype-progress.json');
   const writeProgress = (snapshot: Record<string, unknown>) => {
     fs.writeFileSync(progressPath, JSON.stringify({
@@ -454,7 +501,7 @@ export async function runAdvancedMultype(options: {
     }, null, 2));
   };
   const detectedCpu = os.availableParallelism?.() || os.cpus().length;
-  const jobs = Math.max(1, Math.min(options.jobs || detectedCpu, files.length || 1));
+  const jobs = Math.max(1, Math.min(2, options.jobs || exportCpu(detectedCpu).jobs, files.length || 1));
   console.log(`[1/5 DISCOVER] ${files.length.toLocaleString()} JSON files. Using ${jobs}/${detectedCpu} logical CPUs.`);
   const batches = createDynamicBatches(files, jobs);
   console.log(`[2/5 SCAN] Scanning gameplay modifiers in ${batches.length} dynamic batches...`);
@@ -463,7 +510,8 @@ export async function runAdvancedMultype(options: {
     writeProgress({ status: 'running', ...snapshot })
   );
   const states = batches.map(() => ({ processed: 0, bytes: 0 }));
-  const scanResults = await runDynamicQueue(batches, jobs, (batch, index) => scanChunk(batch, (state) => {
+  const shards = batches.map((_, i) => 'evidence-' + i + '.jsonl');
+  const scanResults = await runDynamicQueue(batches, jobs, (batch, index) => scanChunk(batch, inputDir, options.linksOnly ? path.join(outputDir, shards[index]) : undefined, (state) => {
     states[index] = state;
     progress(index, state);
   }));
@@ -482,6 +530,14 @@ export async function runAdvancedMultype(options: {
     for (const names of Object.values(attributes)) names.sort((a, b) => a.localeCompare(b));
   }
 
+  if (options.linksOnly) {
+    writeProgress({ status: 'complete', evidenceVersion: 2, inputDir, files: files.length, shards, ...readScannedClient(inputDir) });
+    return {
+      mapping, guesses: {}, filesScanned: files.length,
+      filesWithAttributes: records.filter(r => r.pairs.length).length,
+      durationMs: Date.now() - startTime, outputDir,
+    };
+  }
   const extractedReferences = scanResults.flatMap((result) => result.entities);
   const supplementalReferences = await loadReferenceEntities(options.referenceDir, jobs);
   const references = [...extractedReferences, ...supplementalReferences];

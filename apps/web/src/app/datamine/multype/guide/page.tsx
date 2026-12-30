@@ -1,3 +1,4 @@
+import { translateUiText } from "@tof-hub/i18n";
 import type { Metadata } from "next";
 import { resolveServerLocale } from "@/lib/i18n/server";
 import { buildMetadata } from "@/lib/seo";
@@ -8,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { locale } = await resolveServerLocale();
   const t = GUIDE_COPY[locale];
   return buildMetadata({
-    title: 'Multype guide',
+    title: translateUiText('Multype guide', locale),
     description: t.metaDesc,
     path: "/datamine/multype/guide/",
   });

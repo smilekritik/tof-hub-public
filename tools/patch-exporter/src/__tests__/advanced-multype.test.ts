@@ -12,6 +12,56 @@ afterEach(() => {
 });
 
 describe('Advanced Multype scanner', () => {
+  it('keeps effect limits separate from dynamic magnitudes and unrelated objects in the same asset', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tof-policies-'));
+    temporaryDirs.push(root);
+    const inputDir = path.join(root, 'input');
+    const outputDir = path.join(root, 'output');
+    fs.mkdirSync(inputDir);
+    const modifier = { Attribute: { AttributeName: 'Bonus' } };
+    const policy = { StackLimitCount: 1, StackingType: 'AggregateByTarget', bDenyOverflowApplication: false };
+    fs.writeFileSync(path.join(inputDir, 'Buff.json'), JSON.stringify([
+      { Properties: { ...policy, ModuleExtraModifierInfos: [{ IsDynamicCalc: true, GameplayModifierInfo: modifier }] } },
+      { Properties: { Modifiers: [modifier], StackLimitCount: 0 } },
+      { Properties: { Modifiers: [modifier] } },
+      { Properties: { CustomApplicationRequirement: [{ ...policy, GameplayModifierInfos: [modifier] }] } },
+    ]));
+    await runAdvancedMultype({ inputDir, outputDir, jobs: 1, linksOnly: true });
+    const manifest = JSON.parse(fs.readFileSync(path.join(outputDir, 'advanced-multype-progress.json'), 'utf8'));
+    const record = JSON.parse(fs.readFileSync(path.join(outputDir, manifest.shards[0]), 'utf8'));
+    assert.deepEqual(record.policies, { '/0/Properties': policy, '/1/Properties': { StackLimitCount: 0 } });
+    assert.equal(record.modifiers[0][4].IsDynamicCalc, true);
+  });
+
+  it('keeps path collisions, repeated blocks and execution captures separate from Multype', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tof-links-'));
+    temporaryDirs.push(root);
+    const inputDir = path.join(root, 'input');
+    const outputDir = path.join(root, 'output');
+    const block = { Attribute: { AttributeName: 'Bonus' } };
+    for (const folder of ['A', 'B']) {
+      const dir = path.join(inputDir, 'Hotta', 'Content', folder);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'Buff.json'), JSON.stringify([{ Properties: {
+        BuffObject: { AssetPathName: '/Game/A/Buff.Buff_C' },
+        CustomApplicationRequirement: [{ GameplayModifierInfos: [block, block] }],
+        Executions: [{ CalculationModifiers: [{
+          CapturedAttribute: { AttributeToCapture: { AttributeName: 'Coefficient' } },
+        }] }],
+      } }]));
+    }
+    const result = await runAdvancedMultype({ inputDir, outputDir, jobs: 1, linksOnly: true });
+    assert.deepEqual(result.mapping, { NoModule: { Bonus: ['Buff.json'] } });
+    const manifest = JSON.parse(fs.readFileSync(path.join(outputDir, 'advanced-multype-progress.json'), 'utf8'));
+    const records = manifest.shards.map((file: string) => JSON.parse(fs.readFileSync(path.join(outputDir, file), 'utf8')));
+    assert.equal(records[0].asset, 'Hotta/Content/A/Buff');
+    assert.equal(records[1].asset, 'Hotta/Content/B/Buff');
+    assert.deepEqual(records[1].links, [['/0/Properties/BuffObject/AssetPathName', records[0].asset]]);
+    assert.equal(records[0].modifiers.length, 2);
+    assert.equal(records[0].modifiers[1][0], '/0/Properties/CustomApplicationRequirement/0/GameplayModifierInfos/1');
+    assert.equal(records[0].executions[0][1], 'Coefficient');
+  });
+
   it('extracts module mappings and explains an entity-name guess', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tof-advanced-multype-'));
     temporaryDirs.push(root);

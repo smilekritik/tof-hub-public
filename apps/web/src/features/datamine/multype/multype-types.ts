@@ -1,7 +1,28 @@
+import type { Locale } from '@tof-hub/i18n';
 import type { MultypeRenamesDataset } from '@tof-hub/contracts';
+import type { BuffRule } from '@tof-hub/game-domain';
 
-export type MultypeMode = 'renamed' | 'combined' | 'datamined' | 'ai-guess';
-export type MultypeRenameFilter = 'all' | 'renamed' | 'unrenamed';
+export type MultypeSourceCatalog = {
+  roles?: Record<string, {name: Record<string, string>; description: Record<string, string>}>;
+  weapons?: {id: string; elements: string[]; selectableElements?: {elements: string[]}[]}[];
+  scanAttributes?: Record<string, string[]>;
+  relicDescriptions?: Record<string, {en: string; ru: string}>;
+  markName?: {en:string; ru:string};
+  verified?: {key:string; pct:number; attributes:string[]}[];
+  icons: Record<string, string>;
+  panels?: Record<string, string>;
+  traits: Record<string, number>;
+  skills: Record<string, {en: string; ru?: string; icon?: string; passive?: boolean}>;
+  rules: Record<string, (Pick<BuffRule, 'partyPct' | 'flatAmount' | 'flatCap' | 'stacks' | 'stackTotals' | 'links' | 'composition' | 'hpScale'> & {
+    stat: BuffRule['stat'] | 'incomingDamage' | 'defense';
+    display?: {format?: string; values: number[]};
+    pct?: number;
+    seconds?: number;
+    conversionCap?: number;
+  })[]>;
+};
+
+export type MultypeMode = 'calculator' | 'datamined' | 'linked' | 'ai-guess';
 export type MultypeElementFilter =
   | 'all'
   | 'final'
@@ -10,7 +31,9 @@ export type MultypeElementFilter =
   | 'volt'
   | 'phys'
   | 'super';
-export type MultypePalette = 'light' | 'dark';
+export type MultypeServer = 'gacha' | 'mmo' | 'all';
+export type MultypeDensity = 'compact' | 'full';
+export type MultypePurpose = 'all' | 'attack' | 'defense';
 
 export interface MultypeTiedCandidate {
   label: string;
@@ -21,6 +44,11 @@ export interface MultypeTiedCandidate {
 }
 
 export interface MultypeValueItem {
+  sharedPassive?: boolean;
+  effectLabel?: string;
+  effectDetails?: string;
+  sourceKey?: string;
+  sources?: (BuffSource & { file: string })[];
   primaryValueKey: string;
   allValueKeys: string[];
   valueBaseKey: string;
@@ -89,25 +117,61 @@ export interface MultypeGlobalStats {
 }
 
 export interface MultypeFilterState {
+  purpose?: MultypePurpose;
+  server?: MultypeServer;
+  density?: MultypeDensity;
   mode: MultypeMode;
   search: string;
   mainFilter: string;
   subFilter: string;
-  renameFilter: MultypeRenameFilter;
   elementFilter: MultypeElementFilter;
-  palette: MultypePalette;
-  scale: number;
+  scale?: number;
 }
 
+export interface BuffSource {
+  modelNote?: string;
+  modelPassive?: 'multiplier' | 'build';
+  ruleKey?: string;
+  description?: string;
+  scanDescription?: string;
+  rankBase?: {slot: string; text: string};
+  weapon?: string;
+  aliases?: string[];
+  traitLevel?: number;
+  skillName?: string;
+  skillIcon?: string;
+  simulacrumHref?: string;
+  passive?: boolean;
+  carrier?: { en: string; ru?: string; weaponNames: string[] };
+  family?: { id: string; level: number; name: string };
+  kind: string;
+  id: string;
+  slot: string;
+  name: string;
+  ru?: string;
+  depth?: number;
+  needsReview?: boolean;
+  scanAttributes?: string[];
+  scope?: {module: string; attributes: string[]; trigger?: string};
+}
+
+export type MultypeRuleSources = Record<string, BuffSource[]>;
+
 export interface MultypeViewProps {
+  fileTips?: Record<string, string>;
+  ruleSources?: MultypeRuleSources;
+  initialPurpose?: MultypePurpose;
+  rules?: MultypeSourceCatalog['rules'];
+  icons?: Record<string, string>;
+  initialServer?: MultypeServer;
+  initialDensity?: MultypeDensity;
+  owners?: Record<string, BuffSource[]>;
   initialData?: MultypeRenamesDataset | null;
-  initialLocale?: string;
+  initialLocale?: Locale;
   initialMode?: MultypeMode;
   initialSearch?: string | null;
   initialMainFilter?: string | null;
   initialSubFilter?: string | null;
-  initialRenameFilter?: MultypeRenameFilter | null;
   initialElementFilter?: MultypeElementFilter | null;
-  initialPalette?: MultypePalette | null;
 }
 

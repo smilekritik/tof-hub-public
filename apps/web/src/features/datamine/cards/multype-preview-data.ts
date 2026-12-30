@@ -2,7 +2,7 @@ import type { Locale } from "@tof-hub/i18n";
 type MultypeMappingDataset = Record<string, Record<string, string[]>>;
 import { loadServerGameData } from "@/lib/game-data-server";
 import { loadServerMultype } from "../data/loaders";
-import { CATEGORY_LABELS_RU } from "../multype/multype-copy";
+import { attributeLabel, categoryLabel } from "../multype/multype-labels";
 import {
   canonicalizeValueBaseKey,
   resolveValueRename,
@@ -55,11 +55,8 @@ export async function multypePreview(locale: Locale) {
       sub,
       files,
       count: files.length,
-      label:
-        (locale === "ru" && CATEGORY_LABELS_RU[main]) ||
-        (main === "NoModule" ? "No category" : data.mainRenames?.[main]) ||
-        main,
-      subLabel: data.subRenames?.[main + "::" + sub] || sub,
+      label: categoryLabel(main, locale, data),
+      subLabel: attributeLabel(main, sub, locale, data),
     })),
   );
   const brief = ({ main, sub, count, label, subLabel }: (typeof groups)[number]) => ({

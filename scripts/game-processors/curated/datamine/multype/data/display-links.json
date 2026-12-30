@@ -1,0 +1,490 @@
+{
+  "localization": [
+    {
+      "id": "artifact_ssr_010",
+      "slot": "initial",
+      "namespace": "SkillDes_Oversea",
+      "key": "GA_Artifact_SSR_010_OS_name"
+    }
+  ],
+  "aliases": [
+    { "key": "weapon/kekelite/A3", "from": "GE_StavesSkillIce_SSR_Level3_NoBreak.json", "to": "GE_StavesSkillIce_SSR_Level3_NoBreak_Friend.json" },
+    { "key": "weapon/fiona/skill/GA_FPlayerQueenSkill_Skill5", "from": "Buff_Queen_Skill5_CutDef.json", "to": "Buff_Queen_Skill5_CutDef_Sea.json", "diving": true },
+    { "key": "trait/fiona/trait/4000", "from": "Buff_Queen_Skill5_CutDef_Imitation.json", "to": "Buff_Queen_Skill5_CutDef_Sea_Imitation.json", "diving": true },
+    { "key": "weapon/lana/A5", "from": "Buff_Lana_SSR_Level5_Always.json", "to": "Buff_Lana_SSR_Level6_Always.json" },
+    { "key": "weapon/aige/A3", "from": "GE_Buff_SpearThu_DamageDown_Level3.json", "to": "GE_Buff_SpearThu_DamageDown_Level3_Physic.json" },
+    { "key": "weapon/aige/A3", "from": "GE_Buff_SpearThu_DamageUp_Level3.json", "to": "GE_Buff_SpearThu_DamageUp_Level3_Physic.json" },
+    { "key": "weapon/kekelite/A3", "from": "GE_StavesSkillIce_SSR_Level3_NoBreak.json", "to": "GE_PlayerStavesChangeSkill2_SSR_Level3.json" }
+  ],
+  "links": [
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "yulan",
+      "slot": "trait/1200",
+      "file": "Buff_Yulan_Level1.json",
+      "match": "While in the Martial Artist form",
+      "format": "review"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "yulan",
+      "slot": "trait/4000",
+      "file": "Buff_Yulan_Level2.json",
+      "match": "While in the Martial Artist form",
+      "format": "review"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "yulan",
+      "slot": "trait/1200",
+      "file": "Buff_arrayDMGUp_level1.json",
+      "match": "for every 1 frost weapon equipped, increase damage dealt via consuming Fighting Spirit by 9%",
+      "format": "fightingSpirit"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "yulan",
+      "slot": "trait/4000",
+      "file": "Buff_arrayDMGUp_level2.json",
+      "match": "for every 1 frost weapon equipped, increase damage dealt via consuming Fighting Spirit by 9%",
+      "format": "fightingSpirit"
+    },
+    {
+      "module": "NoModule",
+      "sub": "PhyBreakDefBeExtraMultUp",
+      "id": "claudia",
+      "slot": "A3",
+      "file": "Buff_SwordPhy_SSR_Level3_BeDamageUp.json",
+      "match": "Increase incoming physical damage and shatter from physical weapons by 10%"
+    },
+    {
+      "module": "ModuleExtraType_Pet",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "fenrir",
+      "slot": "trait/1200",
+      "file": "Buff_Imitation_Fenrir_level1_13DamageUP.json",
+      "match": "Increase final damage by 13%. Activate by equipping 2 weapons of different elements"
+    },
+    {
+      "module": "ModuleExtraType_Pet",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "fenrir",
+      "slot": "trait/1200",
+      "file": "Buff_Imitation_Fenrir_level1_18DamageUP.json",
+      "match": "Increase final damage by 18%. Activate by equipping 3 weapons of different elements"
+    },
+    {
+      "module": "ModuleExtraType_Pet",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "annabella",
+      "slot": "trait/1200",
+      "file": "Buff_Imitation_Snipe_level1_DamageUP.json",
+      "match": "increase Clover Cross's damage by 8% for 20 seconds, stacking up to 2 times",
+      "format": "stacks"
+    },
+    {
+      "module": "NoModule",
+      "sub": "BreakDefMult",
+      "id": "kekelite",
+      "slot": "A3",
+      "file": "GE_StavesSkillIce_SSR_Level3_DamageUp.json",
+      "match": "Increase shatter and damage dealt for all teammates within range by 20%"
+    },
+    {
+      "module": "NoModule",
+      "sub": "IceAtkBeExtraUpMult",
+      "id": "yulan",
+      "slot": "trait/1200",
+      "file": "Buff_BeIceDMGUp_Level1.json",
+      "match": "While in the Martial Artist form",
+      "format": "review"
+    },
+    {
+      "module": "NoModule",
+      "sub": "IceAtkBeExtraUpMult",
+      "id": "yulan",
+      "slot": "trait/4000",
+      "file": "Buff_BeIceDMGUp_Level2.json",
+      "match": "While in the Martial Artist form",
+      "format": "review"
+    },
+    {
+      "module": "NoModule",
+      "sub": "HealUpMult",
+      "id": "fiona",
+      "slot": "A1",
+      "file": "Buff_Queen_Skill_jiejing.json",
+      "match": "increased healing effect equal to 6% of [(crystal count plus 1)/2]",
+      "format": "crystals"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FireDefIgnoreMult",
+      "id": "liu-huo",
+      "slot": "skill/GA_FPlayerBrushSkill_Skill",
+      "file": "GE_BrushSkill_UPBuff.json",
+      "match": "ignoring 15% of the target's flame resistance",
+      "format": "ignore"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FireDefIgnoreMult",
+      "id": "plotti",
+      "slot": "skill/GA_FPlayerParadoxChangeSkill_Success",
+      "file": "GE_ParadoxChangeSkill_JingMian_Self_Start.json",
+      "match": "Mirror (Self): Ignore 15% of the target's Flame Resistance",
+      "format": "ignore"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FireDefIgnoreMult",
+      "id": "plotti",
+      "slot": "skill/GA_FPlayerParadoxChangeSkill_Success",
+      "file": "GE_ParadoxChangeSkill_JingMian_Self_Start_Client.json",
+      "match": "Mirror (Self): Ignore 15% of the target's Flame Resistance",
+      "format": "ignore"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FireDefIgnoreMult",
+      "id": "plotti",
+      "slot": "skill/GA_FPlayerParadoxChangeSkill_Success",
+      "file": "GE_ParadoxChangeSkill_JingMian_Self_Start_Client_Level6.json",
+      "match": "Mirror (Self): Ignore 15% of the target's Flame Resistance",
+      "format": "ignore"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FireDefIgnoreMult",
+      "id": "plotti",
+      "slot": "skill/GA_FPlayerParadoxChangeSkill_Success",
+      "file": "GE_ParadoxChangeSkill_JingMian_Self_Start_Level6.json",
+      "match": "Mirror (Self): Ignore 15% of the target's Flame Resistance",
+      "format": "ignore"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FireAtkAdded",
+      "id": "nora",
+      "slot": "skill/GA_FPlayerNoraSkill_Skill01",
+      "file": "Buff_NoraFire_AtkAndDamUp.json",
+      "match": "consume all Sparks. For every stack consumed, receive 600 base flame ATK",
+      "format": "sparkAtk"
+    },
+    {
+      "module": "ModuleExtraType_WeaponActive",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "nora",
+      "slot": "skill/GA_FPlayerNoraSkill_Skill01",
+      "file": "Buff_NoraFire_AtkAndDamUp.json",
+      "match": "increase Rumble's final damage by 6%",
+      "format": "sparkDamage"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "artifact_sr_009",
+      "slot": "star/3",
+      "file": "Buff_Artifact_SR_009_Effect_Level5.json",
+      "match": "+100% damage in Quantum state, negated after 1 successful attack"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "kekelite",
+      "slot": "A3",
+      "file": "GE_PlayerStavesChangeSkill2_SSR_Level3.json",
+      "match": "Increase shatter and damage dealt for all teammates within range by 20%"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "claudia",
+      "slot": "A5",
+      "file": "Buff_SwordPhy_SSR_Level5_SkillDamageUp.json",
+      "match": "increases all weapon skill damage by 20%",
+      "format": "skillDamage"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "yulan",
+      "slot": "A6",
+      "file": "Buff_YulanForce_MeleeDamup_Level6.json",
+      "match": "Unity's dodge attack / normal attack damage is further increased by 70%",
+      "format": "normalDodge"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraUpMult",
+      "id": "puppeteer",
+      "slot": "skill/GA_FPlayePuppeteerChangeSkill",
+      "file": "GE_Puppeteer_ChangeSkill_Damage.json",
+      "match": "Helene summons the Puppet Theater",
+      "format": "review"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraDownMult",
+      "id": "anka",
+      "slot": "A5",
+      "file": "Buff_Ace_BleedTargetDamageDown_Level5.json",
+      "match": "Disoriented targets will deal 25% less damage",
+      "format": "enemyDamage"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraDownMult",
+      "id": "salidy",
+      "slot": "A1",
+      "file": "SubBuff_Salidy_Level1_CrippleDmgDown.json",
+      "match": "Maimed targets deal 15% less damage",
+      "format": "enemyDamage"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraDownMult",
+      "id": "alyss",
+      "slot": "A1",
+      "file": "Buff_PlayerIceBladeActor_DamageDown.json",
+      "match": "70% of her skill's original damage",
+      "format": "copyDamage"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraDownMult",
+      "id": "artifact_ssr_010",
+      "slot": "initial",
+      "file": "Buff_Artifact_SSR_010_DamageDown65_OS.json",
+      "match": "35% of the Wanderer's damage",
+      "format": "copyDamage"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageExtraDownMult",
+      "id": "artifact_ssr_010",
+      "slot": "star/5",
+      "file": "Buff_Artifact_SSR_010_DamageDown50_level7_OS.json",
+      "match": "50% of the Wanderer's damage",
+      "format": "copyDamage"
+    },
+    {
+      "module": "NoModule",
+      "sub": "BreakDefMult",
+      "id": "asuka",
+      "slot": "A3",
+      "file": "Buff_Asuka_ATField.json",
+      "match": "shatter at a rate equal to 100% of the A.T. Field's durability percentage",
+      "format": "cap"
+    },
+    {
+      "module": "NoModule",
+      "sub": "BreakDefMult",
+      "id": "gnonno",
+      "slot": "A1",
+      "file": "Buff_Chainsaw_Breaking.json",
+      "match": "shatter of Frantic Digging, Boiling Octopus Balls, and Go on, Pip! by 80%"
+    },
+    {
+      "module": "NoModule",
+      "sub": "BreakDefMult",
+      "id": "liu-huo",
+      "slot": "skill/GA_FPlayerBrushSkill_Skill",
+      "file": "GE_BrushSkill_UPBuff.json",
+      "match": "20% shatter increase"
+    },
+    {
+      "module": "NoModule",
+      "sub": "BreakDefMult",
+      "id": "kekelite",
+      "slot": "A3",
+      "file": "GE_PlayerStavesChangeSkill2_SSR_Level3.json",
+      "match": "shatter and damage dealt for all teammates within range by 20%"
+    },
+    {
+      "module": "NoModule",
+      "sub": "BreakDefMult",
+      "id": "avatar12",
+      "slot": "skill/Buff_Frigg_AddDMG_L0",
+      "file": "Buff_Frigg_AddDMG_L0_Figures.json",
+      "match": "shatter is increased by 25%"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "meryl-ironheart",
+      "slot": "A6",
+      "file": "Buff_MerylX_TankSkill_DmgedDown.json",
+      "match": "provides the user and nearby teammates with 20% damage reduction"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "xiuma",
+      "slot": "A1",
+      "file": "GE_Shield_BeDamageDown_Level1.json",
+      "match": "10% damage reduction for 15 seconds and stacks up to 3 times",
+      "format": "stacks"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "xiuma",
+      "slot": "A5",
+      "file": "Buff_ShieldFire_SSR_Level5_Start_2.json",
+      "match": "30% damage reduction that diminishes by 10% every 3 seconds, down to a minimum of 10%",
+      "format": "decay"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "xiuma",
+      "slot": "A5",
+      "file": "Buff_ShieldFire_SSR_Level5_Effect.json",
+      "match": "30% damage reduction that diminishes by 10% every 3 seconds, down to a minimum of 10%",
+      "format": "decay"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "xiuma",
+      "slot": "skill/GA_FPlayerShieldChangeSkill_Success",
+      "file": "GE_ShieldAxe_ChangeSkill_BeAttackDown.json",
+      "match": "during which gain 15% damage reduction"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "artifact_ssr_024",
+      "slot": "initial",
+      "file": "Buff_Aritifact_SSR024_DamageDownAndImmuneDeathOnce.json",
+      "match": "Defensive form provides a 10% damage reduction"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "artifact_ssr_024",
+      "slot": "star/1",
+      "file": "Buff_Aritifact_SSR024_DamageDownAndImmuneDeathOnce_Level1.json",
+      "match": "Increase the damage reduction effect to 20%"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "artifact_ssr_024",
+      "slot": "star/1",
+      "file": "Buff_Aritifact_SSR024_DamageDownAndImmuneDeathOnce_Level2.json",
+      "match": "Increase the damage reduction effect to 20%"
+    },
+    {
+      "module": "NoModule",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "artifact_ssr_024",
+      "slot": "star/1",
+      "file": "Buff_Aritifact_SSR024_DamageDownAndImmuneDeathOnce_Level3.json",
+      "match": "Increase the damage reduction effect to 20%"
+    },
+    {
+      "module": "ModuleExtraType_WeaponActive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "yanuo",
+      "slot": "skill/GA_Lances_Skill",
+      "file": "Buff_Lances_BeDMGDown80Percent.json",
+      "match": "2-second 80% damage reduction"
+    },
+    {
+      "module": "ModuleExtraType_WeaponActive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "xiuma",
+      "slot": "skill/GA_FPlayerShieldMelee_PowerAttack",
+      "file": "GE_ShieldAxe_Melee_DefUp.json",
+      "match": "all damage taken is reduced by 50%"
+    },
+    {
+      "module": "ModuleExtraType_WeaponActive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "claudia",
+      "slot": "skill/GA_FPlayerSwordSkillNew_SSR",
+      "file": "Buff_SwordPhy_SSR_BeDamageDown50.json",
+      "match": "all damage taken is reduced by 50%"
+    },
+    {
+      "module": "ModuleExtraType_WeaponActive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "icarus",
+      "slot": "skill/GA_FPlayerYoyoSkill_Skill",
+      "file": "Buff_YoyoSkillSpecBeDmgDown.json",
+      "match": "While Desolate Day is in use, reduce damage taken by 50%"
+    },
+    {
+      "module": "ModuleExtraType_WeaponActive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "zeke",
+      "slot": "A5",
+      "file": "Buff_ZekeBeDmgDownL5.json",
+      "match": "reduce the Wanderer's damage taken by 10% (20% in solo play)",
+      "format": "solo"
+    },
+    {
+      "module": "ModuleExtraType_WeaponPassive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "huang",
+      "slot": "skill/GA_FPlayerMiMiMelee_Beidong",
+      "file": "Buff_MiMiThu_SSR_Level0_Dragon_Real.json",
+      "match": "Each stack of Qinglong's Might reduces the Wanderer's damage taken by 1.5%",
+      "format": "stacks"
+    },
+    {
+      "module": "ModuleExtraType_WeaponPassive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "liu-huo",
+      "slot": "skill/GA_FPlayerBrushSkill_Skill",
+      "file": "GE_BrushSkill_UPBuff.json",
+      "match": "5% damage reduction during normal attacks"
+    },
+    {
+      "module": "ModuleExtraType_WeaponPassive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "stabdagger",
+      "slot": "A5",
+      "file": "Buff_StabDagger_DamDownBranch01_Level5.json",
+      "match": "Grants 60% Damage Reduction upon casting Edge Grip, Boost Strike, Driftstar Waltz, or Prism Blades"
+    },
+    {
+      "module": "ModuleExtraType_WeaponPassive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "stabdagger",
+      "slot": "A5",
+      "file": "Buff_StabDagger_DamDownBranch02_Level5.json",
+      "match": "Grants 60% Damage Reduction upon casting Edge Grip, Boost Strike, Driftstar Waltz, or Prism Blades"
+    },
+    {
+      "module": "ModuleExtraType_WeaponPassive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "stabdagger",
+      "slot": "A5",
+      "file": "Buff_StabDagger_DamDownBranch03_Level5.json",
+      "match": "Grants 60% Damage Reduction upon casting Edge Grip, Boost Strike, Driftstar Waltz, or Prism Blades"
+    },
+    {
+      "module": "ModuleExtraType_WeaponPassive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "stabdagger",
+      "slot": "A5",
+      "file": "Buff_StabDagger_DamDownSkill02_Level5.json",
+      "match": "Grants 60% Damage Reduction upon casting Edge Grip, Boost Strike, Driftstar Waltz, or Prism Blades"
+    },
+    {
+      "module": "ModuleExtraType_WeaponPassive",
+      "sub": "FinalDamageBeExtraDownMult",
+      "id": "zoey",
+      "slot": "A5",
+      "file": "Buff_Zoey_Level5_DmgDown.json",
+      "match": "Grants 30% Damage Reduction for 5s upon casting Zoey's skills"
+    }
+  ]
+}

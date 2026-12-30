@@ -11,7 +11,7 @@ import { useReferencePreview } from "./use-reference-preview";
 import styles from "./reference-preview.module.css";
 
 function href(main = "", sub = "", file = "") {
-  const query = new URLSearchParams({ mode: "combined" });
+  const query = new URLSearchParams({ mode: "datamined" });
   if (main) query.set("main", main);
   if (sub) query.set("sub", sub);
   if (file) query.set("q", file.replace(/\.json$/i, ""));

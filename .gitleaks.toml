@@ -8,3 +8,24 @@ regexes = [
   '''(?i)slotKey["']?\s*:\s*["'](?:EQUIPMENT_SLOT_[A-Za-z0-9_]+|Equipment_\d+)''',
   '''(?i)localizedNameKey:\s*'MON_HUM_[A-Za-z0-9_]+'''
 ]
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Multype localization identifiers for named gameplay effects"
+condition = "AND"
+paths = ['''apps/web/src/features/datamine/multype/generated/scan-texts\.json$''']
+regexTarget = "match"
+regexes = ['''(?i)(?:textKey|key)":"(?:Buff|GE|wormhole|GVE|AttackGift|JMHZ|Boss|speedcut)_[a-z0-9_.-]+"''']
+
+[[rules.allowlists]]
+description = "Reviewed weapon, trait and synthesis slot identifiers in calculator sources"
+condition = "AND"
+paths = [
+  '''apps/web/src/features/datamine/multype/generated/display-links\.json$''',
+  '''scripts/game-processors/curated/datamine/multype/data/stack-review\.json$''',
+  '''apps/web/src/features/multiplier/model\.test\.ts$'''
+]
+regexTarget = "match"
+regexes = ['''(?:key": ?|\.rule\.key === )"(?:weapon|trait|synthesis)/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_.-]+)*"''']

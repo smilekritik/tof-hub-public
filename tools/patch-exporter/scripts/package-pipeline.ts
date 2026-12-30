@@ -87,8 +87,16 @@ function stageSiteInputs(target: string): void {
     fs.mkdirSync(path.dirname(path.join(target, file)), { recursive: true });
     fs.copyFileSync(source, path.join(target, file));
   }
-  // Web sources the generators parse as data (Comp/element icon registries).
-  for (const source of ['src/features/comp/data.ts', 'src/features/simulacra/constants.ts']) {
+  // Web inputs read by the icon registries and the runtime buff projection.
+  for (const source of [
+    'src/features/comp/data.ts',
+    'src/features/simulacra/constants.ts',
+    'src/features/datamine/multype/generated/simulacra.json',
+    'src/features/datamine/multype/generated/snapshot.json',
+    'src/features/datamine/multype/generated/display-links.json',
+    'src/features/datamine/multype/generated/scan-texts.json',
+    'src/features/simulacra/generated/synesthesia-sources.json',
+  ]) {
     fs.mkdirSync(path.dirname(path.join(target, 'web', source)), { recursive: true });
     fs.copyFileSync(path.join(webDir, source), path.join(target, 'web', source));
   }

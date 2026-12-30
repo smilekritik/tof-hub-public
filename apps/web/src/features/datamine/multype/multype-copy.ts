@@ -16,10 +16,24 @@ export interface MultypeCopy {
   exportJsonAria: string;
   openJson: string;
   viewSource: string;
-  renamed: string;
-  combined: string;
+  calculator: string;
+  openTab: string;
+  buffTooltip: string;
+  uncertainLink: string;
+  scanHint: string;
+  unlinked: string;
+  missingText: string;
+  purpose: string;
+  attack: string;
+  defense: string;
+  scanResults: string;
+  tableView: string;
+  rawSearch: string;
   datamined: string;
-  aiGuess: string;
+  sources: string;
+  server: string;
+  compact: string;
+  fullTable: string;
   search: string;
   searchPlaceholder: string;
   clearSearch: string;
@@ -28,8 +42,6 @@ export interface MultypeCopy {
   allMain: string;
   allSub: string;
   all: string;
-  renamedOnly: string;
-  unrenamedOnly: string;
   emptyTitle: string;
   emptyBody: string;
   subColumns: string;
@@ -43,7 +55,6 @@ export interface MultypeCopy {
   filtersActive: string;
   focusTable: string;
   displayMode: string;
-  renameStatus: string;
   elementCategory: string;
   elemAll: string;
   elemFinal: string;
@@ -53,20 +64,19 @@ export interface MultypeCopy {
   elemPhys: string;
   elemSuper: string;
   tableScale: string;
+  pinchHint: string;
   exportImage: string;
   exportTableImage: string;
   currentFilteredTable: string;
   closeExport: string;
   exportQuality: string;
-  palette: string;
-  paletteLight: string;
-  paletteDark: string;
   output: string;
   canvas: string;
   estimatedPng: string;
   raw: string;
   exportPng: string;
   exportPreparing: string;
+  exportIcons: string;
   exportRendering: string;
   exportEncoding: string;
   exportReady: string;
@@ -79,7 +89,10 @@ export interface MultypeCopy {
   exportBlobError: string;
   guideButton: string;
   guideTitle: string;
+  guideCalc: string;
   copyOriginalAria: string;
+  copyAll: string;
+  copyFile: string;
   copiedOriginal: string;
   copyOriginalFailed: string;
   datasetVersion: string;
@@ -109,7 +122,9 @@ export const MULTYPE_COPY = createLocaleCopies(({
     eyebrow: 'MULTYPE',
     title: 'Multiplicative buffs',
     subtitle:
-      'Buff grouping and multiplier data. Columns multiply with each other; values in the same column are additive.',
+      'Hover over a source for its in-game description. Open it for details and file names. A link alone does not confirm activation or stacking.',
+    copyFile: 'Copy',
+    copyAll: 'Copy all',
     loadingTitle: 'Loading datamine JSON...',
     loadingBody: 'Building the Main / Sub / Value model and rename dictionary.',
     loadError: 'Load error',
@@ -120,23 +135,35 @@ export const MULTYPE_COPY = createLocaleCopies(({
     subcategories: 'subcategories',
     buffs: 'buffs',
     exportJson: 'Export JSON',
-    exportJsonAria: 'Export full module_extra_to_files_mapping3.json dataset as JSON',
+    exportJsonAria: 'Download the entire filtered table as JSON',
     openJson: 'Open local JSON',
     viewSource: 'View exporter source',
-    renamed: 'Renamed',
-    combined: 'Combined',
+    calculator: 'Calculator',
+    openTab: 'Open in a new tab',
+    buffTooltip: 'Buff description',
+    uncertainLink: 'Uncertain link',
+    scanHint: 'All shows every scanned file, including those without a linked source. Select a server to see only its known links.',
+    unlinked: 'No linked source',
+    missingText: 'No in-game description linked to this source.',
+    purpose: 'Effect',
+    attack: 'Attack',
+    defense: 'Defense',
+    scanResults: 'Scan results',
+    tableView: 'Table',
+    rawSearch: 'Search original keys or file names…',
     datamined: 'Datamined',
-    aiGuess: 'Suggested names',
+    sources: 'Buff sources',
+    server: 'Server',
+    compact: 'Compact',
+    fullTable: 'Full table',
     search: 'Search',
-    searchPlaceholder: 'Search original keys or renamed labels...',
+    searchPlaceholder: 'Search by simulacrum, weapon, effect or file…',
     clearSearch: 'Clear search',
     main: 'Main',
     sub: 'Sub',
     allMain: 'All Main',
     allSub: 'All Sub',
     all: 'All',
-    renamedOnly: 'Renamed only',
-    unrenamedOnly: 'Unrenamed only',
     emptyTitle: 'Nothing matched',
     emptyBody: 'Try another mode, clear filters, or remove the search query.',
     subColumns: 'sub columns',
@@ -150,7 +177,6 @@ export const MULTYPE_COPY = createLocaleCopies(({
     filtersActive: 'filters active',
     focusTable: 'Focus table',
     displayMode: 'Display',
-    renameStatus: 'Rename status',
     elementCategory: 'Element',
     elemAll: 'All',
     elemFinal: 'Final',
@@ -160,20 +186,19 @@ export const MULTYPE_COPY = createLocaleCopies(({
     elemPhys: 'Physical',
     elemSuper: 'Altered',
     tableScale: 'Table scale',
+    pinchHint: 'Pinch to zoom',
     exportImage: 'Export image',
-    exportTableImage: 'Export table image',
+    exportTableImage: 'Download the entire filtered table as PNG',
     currentFilteredTable: 'Current filtered table',
     closeExport: 'Close export',
     exportQuality: 'Quality',
-    palette: 'Palette',
-    paletteLight: 'Light',
-    paletteDark: 'Dark',
     output: 'Output',
     canvas: 'Canvas',
     estimatedPng: 'Est. PNG',
     raw: 'raw',
     exportPng: 'Export PNG',
     exportPreparing: 'Preparing table…',
+    exportIcons: 'Loading table icons…',
     exportRendering: 'Rendering image…',
     exportEncoding: 'Encoding PNG…',
     exportReady: 'Ready to export.',
@@ -184,8 +209,9 @@ export const MULTYPE_COPY = createLocaleCopies(({
     exportMeasureError: 'Could not measure the table for export.',
     exportRendererError: 'Could not render the table image.',
     exportBlobError: 'Could not encode the PNG.',
-    guideButton: 'README (GUIDE)',
-    guideTitle: 'README (Buff stacking & multipliers guide)',
+    guideButton: 'Buff guide',
+    guideTitle: 'Find a buff in the table and learn when to add or multiply its bonus.',
+    guideCalc: 'See how buffs stack, what allies add and how much damage gets through RES.',
     copyOriginalAria: 'Copy original key: {key}',
     copiedOriginal: 'Copied original key: {key}',
     copyOriginalFailed: 'Could not copy the original key.',
@@ -214,7 +240,9 @@ export const MULTYPE_COPY = createLocaleCopies(({
     eyebrow: 'MULTYPE',
     title: 'Мультипликативные усиления',
     subtitle:
-      'Группировка усилений и коэффициенты. Разные столбцы перемножаются, а значения внутри одного столбца складываются.',
+      'Наведите на источник, чтобы увидеть описание из игры. Нажмите, чтобы открыть подробности и имена файлов. Связь с файлом сама по себе не подтверждает срабатывание или сложение эффектов.',
+    copyFile: 'Копировать',
+    copyAll: 'Копировать все',
     loadingTitle: 'Загрузка данных...',
     loadingBody: 'Формируем структуру Main / Sub / Value и словарь переименований.',
     loadError: 'Ошибка загрузки',
@@ -225,23 +253,35 @@ export const MULTYPE_COPY = createLocaleCopies(({
     subcategories: 'подкатегорий',
     buffs: 'усилений',
     exportJson: 'Экспорт JSON',
-    exportJsonAria: 'Скачать полный файл module_extra_to_files_mapping3.json в формате JSON',
+    exportJsonAria: 'Скачать всю таблицу с текущими фильтрами в JSON',
     openJson: 'Открыть локальный JSON',
     viewSource: 'Открыть источник экспортёра',
-    renamed: 'Переименованные',
-    combined: 'Вместе',
-    datamined: 'Исходные',
-    aiGuess: 'Подбор названий',
+    calculator: 'В калькуляторе',
+    openTab: 'Открыть в новой вкладке',
+    buffTooltip: 'Описание бафа',
+    uncertainLink: 'Связь не подтверждена',
+    scanHint: 'В режиме «Все» видны все файлы скана, включая файлы без привязки. Выберите сервер, чтобы оставить только известные связи с ним.',
+    unlinked: 'Без привязки',
+    missingText: 'К этому источнику не привязано игровое описание.',
+    purpose: 'Эффект',
+    attack: 'Атака',
+    defense: 'Защита',
+    scanResults: 'Скан',
+    tableView: 'Таблица',
+    rawSearch: 'Поиск по ключам и именам файлов…',
+    datamined: 'Датамайн',
+    sources: 'Источники бафов',
+    server: 'Сервер',
+    compact: 'Компактная',
+    fullTable: 'Полная таблица',
     search: 'Поиск',
-    searchPlaceholder: 'Поиск по исходным ключам и новым названиям...',
+    searchPlaceholder: 'Поиск по симулякру, оружию, эффекту или файлу…',
     clearSearch: 'Очистить поиск',
     main: 'Main',
     sub: 'Sub',
     allMain: 'Все Main',
     allSub: 'Все Sub',
     all: 'Все',
-    renamedOnly: 'Только переименованные',
-    unrenamedOnly: 'Без переименования',
     emptyTitle: 'Ничего не найдено',
     emptyBody: 'Смените режим, сбросьте фильтры или очистите поисковый запрос.',
     subColumns: 'подкатегорий',
@@ -255,7 +295,6 @@ export const MULTYPE_COPY = createLocaleCopies(({
     filtersActive: 'активных фильтра',
     focusTable: 'Перейти к таблице',
     displayMode: 'Отображение',
-    renameStatus: 'Статус названий',
     elementCategory: 'Элемент',
     elemAll: 'Все',
     elemFinal: 'Финал',
@@ -265,20 +304,19 @@ export const MULTYPE_COPY = createLocaleCopies(({
     elemPhys: 'Физ.',
     elemSuper: 'Аберрация',
     tableScale: 'Масштаб таблицы',
+    pinchHint: 'Масштаб двумя пальцами',
     exportImage: 'Экспорт изображения',
-    exportTableImage: 'Экспорт таблицы',
+    exportTableImage: 'Скачать всю таблицу с текущими фильтрами в PNG',
     currentFilteredTable: 'Текущая отфильтрованная таблица',
     closeExport: 'Закрыть экспорт',
     exportQuality: 'Качество',
-    palette: 'Палитра',
-    paletteLight: 'Светлая',
-    paletteDark: 'Тёмная',
     output: 'Размер',
     canvas: 'Холст',
     estimatedPng: 'Оценочный размер PNG',
     raw: 'без сжатия',
     exportPng: 'Экспорт PNG',
     exportPreparing: 'Подготавливаем таблицу…',
+    exportIcons: 'Загружаем иконки…',
     exportRendering: 'Создаём изображение…',
     exportEncoding: 'Кодируем PNG…',
     exportReady: 'Готово к экспорту.',
@@ -289,8 +327,9 @@ export const MULTYPE_COPY = createLocaleCopies(({
     exportMeasureError: 'Не удалось рассчитать размер таблицы для экспорта.',
     exportRendererError: 'Не удалось создать изображение таблицы.',
     exportBlobError: 'Не удалось закодировать PNG.',
-    guideButton: 'README (ГАЙД)',
-    guideTitle: 'README (Руководство по стакам баффов)',
+    guideButton: 'Гайд по бафам',
+    guideTitle: 'Как найти баф в таблице и понять, когда складывать бонусы, а когда умножать множители.',
+    guideCalc: 'Как сочетаются бафы, сколько дают союзники и какой урон проходит через сопротивление цели.',
     copyOriginalAria: 'Скопировать исходный ключ: {key}',
     copiedOriginal: 'Скопирован исходный ключ: {key}',
     copyOriginalFailed: 'Не удалось скопировать исходный ключ.',
@@ -316,22 +355,3 @@ export const MULTYPE_COPY = createLocaleCopies(({
     aiMatrixSet: 'Комплект',
   },
 }) satisfies Pick<Record<'en' | 'ru', MultypeCopy>, 'en' | 'ru'>);
-
-export const CATEGORY_LABELS_RU: Record<string, string> = {
-  NoModule: 'Без категории',
-  ModuleExtraType_Talent: 'Матрицы',
-  ModuleExtraType_WeaponActive: 'Оружие (активное)',
-  ModuleExtraType_WeaponPassive: 'Оружие (пассивное)',
-  ModuleExtraType_ProfessionPassive: 'Резонанс класса',
-  ModuleExtraType_Pet: 'Трейты симулякров',
-  ModuleExtraType_CardPassive: 'Реликвии',
-  ModuleExtraType_Wormhole: 'Былое + старый контент',
-  ModuleExtraType_CardActive: 'Реликвии (активные)',
-  ModuleExtraType_Enchantment: 'Зачарование',
-  ModuleExtraType_ProfessionActive: 'Резонанс класса (активный)',
-  ModuleExtraType_RedEquip: 'Титан экипировка',
-  ModuleExtraType_SeasonBuff: 'Сезонные баффы',
-  ModuleExtraType_Suit: 'Комплект брони',
-  ModuleExtraType_WeaponBonus: 'Бонус оружия',
-  ModuleExtraType_Whip: 'Кнут',
-};

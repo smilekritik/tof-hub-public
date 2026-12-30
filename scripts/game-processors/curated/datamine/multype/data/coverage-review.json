@@ -1,0 +1,290 @@
+{
+  "renames": [
+    {
+      "scope": "Ручная проверка",
+      "reason": "В архивном файле условие DamageTargetIsBoss и BleviEffectFigure.HitBossDmgUp для Frost и Volt. В тексте A3 бонуса нет. По умолчанию выключен.",
+      "keys": [
+        "Buff_Asuka_SSR_Level3_always.json"
+      ]
+    },
+    {
+      "scope": "Другой файл",
+      "reason": "Global использует версию _OS с CommonAtkMult. Повторно прибавлять стихийную ATK из старого файла нельзя.",
+      "keys": [
+        "Buff_Matrix_SSR_4_level1_3.json",
+        "Buff_Matrix_SSR_4_level2_3.json",
+        "Buff_Matrix_SSR_4_level3_3.json",
+        "Buff_Matrix_SSR_4_level4_3.json"
+      ]
+    },
+    {
+      "scope": "Защита",
+      "reason": "Снижение получаемого урона или собственное сопротивление. Не является срезом сопротивления противника.",
+      "keys": [
+        "Buff_MerylX_TankSkill_DmgedDown.json",
+        "NoModule::IceDefMult::Buff_StavesIce_SSR_Level0_Resonance.json",
+        "NoModule::PhyDefMult::Buff_Tkatana_Physic_SSR_Level0_Resonance.json",
+        "NoModule::FireDefMult::Buff_Tkatana_Flame_SSR_Level0_Resonance.json",
+        "Buff_Killknife_Physic_SSR_Level0_Resonance.json",
+        "Buff_Killknife_Flame_SSR_Level0_Resonance.json",
+        "ModuleExtraType_ProfessionPassive::FinalDamageBeExtraDownMult::Buff_Tank"
+      ]
+    },
+    {
+      "scope": "Внешний бонус",
+      "reason": "Особое правило режима Bygone или еда Мии. По одному составу отряда наличие этого эффекта определить нельзя.",
+      "keys": [
+        "Buff_BigSecret_SSR_Lyncis_DamUp.json",
+        "Buff_BigSecret_SSR_MerylX_DamUp.json",
+        "Buff_BigSecret_SSR_Blevi_DamUp.json",
+        "Buff_BigSecret_SSR_brush_DamUp.json",
+        "Buff_BigSecret_SSR_Tkatana_DamUp.json",
+        "Buff_MiA_Feed.json",
+        "Buff_BigSecret_SSR_SwordX_DamUp.json"
+      ]
+    },
+    {
+      "scope": "Проверить",
+      "reason": "В каталоге Global у Absolute Zero отсутствует этот резонанс. Отдельный Treat_Friend не является подтверждением резонанса с двумя морозными оружиями.",
+      "keys": [
+        "NoModule::IceAtkMult::Buff_StavesIce_SSR_Level0_Resonance.json"
+      ]
+    },
+    {
+      "scope": "Другая механика",
+      "reason": "Снижение лечения, разрушение щита или агрессия. Не множитель исходящего урона.",
+      "keys": [
+        "Buff_Tkatana_ReduceHealing.json",
+        "NoModule::PhyBreakDefBeExtraMultUp::Buff_SwordPhy_SSR_BeDamageUp",
+        "NoModule::DamageAggroScale::Buff_Matrix_SSR88_DmgAggroUp"
+      ]
+    },
+    {
+      "scope": "Другой уровень",
+      "reason": "У трейтов выбран второй уровень. Ветвь первого не добавляется автоматически.",
+      "keys": [
+        "Buff_Lan_Level1_1.json"
+      ]
+    },
+    {
+      "scope": "Коллекция",
+      "reason": "Бонус действует и без экипировки. Для сравнения двух надетых реликвий нет данных обо всей коллекции.",
+      "keys": [
+        "ModuleExtraType_CardPassive::ThunderAtkExtraUpMult::Artifact_ThunderUp15",
+        "ModuleExtraType_CardPassive::IceAtkExtraUpMult::Artifact_IceUp15",
+        "ModuleExtraType_CardPassive::FireAtkExtraUpMult::Artifact_FireUp15",
+        "ModuleExtraType_CardPassive::FireAtkBeExtraDownMult::Artifact_BeFireDown20",
+        "ModuleExtraType_CardPassive::IceAtkExtraUpMult::Artifact_IceUp20",
+        "ModuleExtraType_CardPassive::ThunderAtkExtraUpMult::Artifact_ThunderUp20",
+        "ModuleExtraType_CardPassive::PhyAtkExtraUpMult::Artifact_PhyUp20",
+        "ModuleExtraType_CardPassive::PhyAtkExtraUpMult::Artifact_PhyUp15",
+        "ModuleExtraType_CardPassive::PhyAtkBeExtraDownMult::Artifact_BePhyDown15",
+        "ModuleExtraType_CardPassive::PhyAtkBeExtraDownMult::Artifact_BePhyDown20",
+        "ModuleExtraType_CardPassive::ThunderAtkBeExtraDownMult::Artifact_BeThunderDown15",
+        "ModuleExtraType_CardPassive::ThunderAtkBeExtraDownMult::Artifact_BeThunderDown20",
+        "ModuleExtraType_CardPassive::IceAtkBeExtraDownMult::Artifact_BeIceDown15",
+        "ModuleExtraType_CardPassive::IceAtkBeExtraDownMult::Artifact_BeIceDown20",
+        "ModuleExtraType_CardPassive::FireAtkBeExtraDownMult::Artifact_BeFireDown15",
+        "ModuleExtraType_CardPassive::FireAtkExtraUpMult::Artifact_FireUp20"
+      ]
+    },
+    {
+      "scope": "Проверить",
+      "reason": "Подпись 2 шт., но в Global файлы SSR78 принадлежат 4 шт. Учитывается финальный урон с Черным бамбуком. Стихийный бонус не подтверждён. Для 2 шт. используется ATK из SSR77 через Build.",
+      "keys": [
+        "ModuleExtraType_Talent::PhyAtkExtraUpMult::Buff_Matrix_SSR78_DamUP",
+        "ModuleExtraType_Talent::ThunderAtkExtraUpMult::Buff_Matrix_SSR78_DamUP",
+        "ModuleExtraType_Talent::IceAtkExtraUpMult::Buff_Matrix_SSR78_DamUP",
+        "ModuleExtraType_Talent::FireAtkExtraUpMult::Buff_Matrix_SSR78_DamUP",
+        "ModuleExtraType_Talent::SuperpowerAtkExtraUpMult::Buff_Matrix_SSR78_DamUP"
+      ]
+    },
+    {
+      "scope": "Смежные атрибуты",
+      "reason": "Защита от огня и льда не увеличивает исходящий урон.",
+      "keys": [
+        "Buff_Lan_Level2_1.json"
+      ]
+    },
+    {
+      "scope": "Смежные атрибуты",
+      "reason": "SuddenDeathAdditionMult требует отдельной модели добивания.",
+      "keys": [
+        "Buff_Blevi_SSR_Level3_always.json"
+      ]
+    },
+    {
+      "scope": "Смежные атрибуты",
+      "reason": "Усиление лечения не увеличивает урон.",
+      "keys": [
+        "Actor_GE_Buff_StavesIce_SSR_Level6_2_OS.json"
+      ]
+    },
+    {
+      "scope": "Смежные атрибуты",
+      "reason": "Дополнительный урон щиту не входит в урон по здоровью.",
+      "keys": [
+        "Buff_DartsPhy_SSR_Level1_BeDamageUp.json"
+      ]
+    },
+    {
+      "scope": "Смежные атрибуты",
+      "reason": "Собственное физическое сопротивление не снижает сопротивление цели.",
+      "keys": [
+        "Buff_SwordX_Physic_Resonance.json"
+      ]
+    },
+    {
+      "scope": "Варианты ранга",
+      "reason": "У варианта Level2 нет отдельного подтверждения срабатывания. Повторно не добавляем.",
+      "keys": [
+        "ModuleExtraType_CardPassive::FinalDamageExtraUpMult::Buff_Aritifact_SSR16_DamUP_OS"
+      ]
+    },
+    {
+      "scope": "Варианты ранга",
+      "reason": "У варианта Level2 нет отдельного подтверждения срабатывания. Повторно не добавляем.",
+      "keys": [
+        "NoModule::FinalDamageExtraUpMult::Buff_Artifact_SSR012_DamageUp"
+      ]
+    },
+    {
+      "scope": "Варианты ранга",
+      "reason": "Промежуточный файл ранга не подтверждает дополнительный бонус сверх текущей ступени.",
+      "keys": [
+        "NoModule::FinalDamageExtraUpMult::Buff_Artifact_SR_009_Effect"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "scope": "Конкретная атака",
+      "reason": "Фантом даёт базовую огненную ATK, до двух фантомов с A3. Усиления Blazing Heart и Soulwear относятся к отдельным ударам.",
+      "keys": [
+        "weapon/feise"
+      ]
+    },
+    {
+      "scope": "Крит и отдельный удар",
+      "reason": "Шанс крита, электрический взрыв и откат навыка. Для расчёта нужны параметры критов и ротация.",
+      "keys": [
+        "weapon/saimier"
+      ]
+    },
+    {
+      "scope": "Поддержка",
+      "reason": "Лечение, снятие контроля и заряд.",
+      "keys": [
+        "weapon/pepper"
+      ]
+    },
+    {
+      "scope": "Отдельный удар",
+      "reason": "Урон и лечение вокруг электрода считаются отдельным событием.",
+      "keys": [
+        "trait/avatar06"
+      ]
+    },
+    {
+      "scope": "Вне множителя",
+      "reason": "Перемещение, маскировка, выносливость, заряд оружия или откат реликвий.",
+      "keys": [
+        "trait/bai-ling",
+        "trait/claudia",
+        "trait/ene",
+        "trait/gulan",
+        "trait/hilda",
+        "trait/ling"
+      ]
+    },
+    {
+      "scope": "Поддержка",
+      "reason": "Лечение, HP, сопротивление, щит или защита.",
+      "keys": [
+        "trait/king",
+        "trait/meryl",
+        "trait/pepper",
+        "trait/saki-fuwa",
+        "trait/xinghuan",
+        "trait/xiuma"
+      ]
+    },
+    {
+      "scope": "Вне множителя",
+      "reason": "Защита, разрушение щита, лечение или заряд оружия.",
+      "keys": [
+        "matrix/suit_N2",
+        "matrix/suit_R6",
+        "matrix/suit_R7",
+        "matrix/suit_SR12",
+        "matrix/suit_SR3",
+        "matrix/suit_SR6"
+      ]
+    },
+    {
+      "scope": "Конкретная атака",
+      "reason": "Яд, отдельный удар, Whirlwind или крит. Не даёт постоянного множителя для всех атак.",
+      "keys": [
+        "matrix/suit_SR1",
+        "matrix/suit_SR8",
+        "matrix/suit_SSR1",
+        "matrix/suit_SSR11"
+      ]
+    },
+    {
+      "scope": "Проверить",
+      "reason": "Текст 3 шт. указывает ATK, файл связан с финальным уроном.",
+      "keys": [
+        "matrix/suit_SR7"
+      ]
+    },
+    {
+      "scope": "Отдельное действие",
+      "reason": "Собственная атака, контроль, трансформация или копия. Коэффициент отдельного удара не переносится на все атаки.",
+      "keys": [
+        "relic/artifact_sr_001",
+        "relic/artifact_sr_005",
+        "relic/artifact_sr_007",
+        "relic/artifact_sr_010",
+        "relic/artifact_sr_015",
+        "relic/artifact_sr_017",
+        "relic/artifact_sr_018",
+        "relic/artifact_sr_019",
+        "relic/artifact_ssr_001",
+        "relic/artifact_ssr_004",
+        "relic/artifact_ssr_006",
+        "relic/artifact_ssr_010"
+      ]
+    },
+    {
+      "scope": "Вне множителя",
+      "reason": "Движение, выносливость, заряд или другое вспомогательное действие.",
+      "keys": [
+        "relic/artifact_sr_004",
+        "relic/artifact_sr_006",
+        "relic/artifact_sr_014",
+        "relic/artifact_ssr_013",
+        "relic/artifact_ssr_015",
+        "relic/artifact_ssr_019",
+        "relic/artifact_ssr_022",
+        "relic/artifact_ssr_027",
+        "relic/artifact_ssr_028"
+      ]
+    },
+    {
+      "scope": "Поддержка",
+      "reason": "Защита, снижение исходящего урона врага, иммунитет или вампиризм.",
+      "keys": [
+        "relic/artifact_sr_011",
+        "relic/artifact_ssr_011"
+      ]
+    },
+    {
+      "scope": "Проверить",
+      "reason": "Описание Shadow Vulture содержит эффекты Overdrive Shot. Без подтверждения не переносить эффекты другой реликвии.",
+      "keys": [
+        "relic/artifact_ssr_017"
+      ]
+    }
+  ]
+}

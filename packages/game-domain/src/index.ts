@@ -9,6 +9,8 @@ export * from './build/gear-score';
 export * from './build/gear-champions';
 export * from './build/capture-gear';
 export * from './build/temporary-attack';
+export * from './build/multiplier';
+export * from './build/multype-renames';
 export * from './build/character-title';
 export * from './build/mmo-card';
 export * from './encounters/mmo-bygone';

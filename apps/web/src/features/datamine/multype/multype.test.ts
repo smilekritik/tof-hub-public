@@ -19,11 +19,195 @@ import {
   buildMultypeViewModel,
   buildGlobalStats,
 } from './multype-domain';
-import { MULTYPE_COPY, CATEGORY_LABELS_RU } from './multype-copy';
+import { MULTYPE_COPY } from './multype-copy';
+import { linkSourceData, sourceData } from './source-data';
+import type { BuffSource, MultypeSourceCatalog } from './multype-types';
+import { attributeLabel, buffAttributeRows, categoryLabel, CATEGORY_LABELS_RU } from './multype-labels';
 
 describe('Multype Datamine Feature', () => {
+  it('uses the same short amounts in both crit damage columns without stripping tooltip context', () => {
+    const hero = {kind: 'simulacra/gacha', id: 'hero', slot: 'A1', name: 'Hero', description: 'Crit damage.'};
+    const mapping = {NoModule: {CritDam: ['base'], CritDamAdded: ['extra'], FinalCrit: ['rate']}};
+    const vm = buildMultypeViewModel(mapping, {}, {
+      mode: 'calculator', server: 'gacha', purpose: 'attack', density: 'compact', search: '',
+      mainFilter: 'all', subFilter: 'all', elementFilter: 'all',
+    }, 'en', {}, {base: [hero], extra: [hero], rate: [hero]}, {'weapon/hero/a1': [
+      {stat: 'critDamage', pct: 6, stacks: 4, links: [['NoModule', 'CritDam', 'base'], ['NoModule', 'CritDamAdded', 'extra']]},
+      {stat: 'critRate', pct: 10, links: [['NoModule', 'FinalCrit', 'rate']]},
+    ]});
+    const items = vm.groups[0].subColumns.map(col => col.values[0]);
+    expect(items.map(i => i.effectLabel)).toEqual(['+6% × 4', '+6% × 4', '+10% Crit rate']);
+    expect(items[1].effectDetails).toBe('Crit damage · +6% × 4');
+  });
+
+  it('keeps offensive and defensive attributes of a shared advancement separate from its trigger', () => {
+    const hero = {kind: 'simulacra/gacha', id: 'hero', name: 'Hero'};
+    const owners = {wound: [{...hero, slot: 'A6'}, {...hero, slot: 'skill/Hit'}]};
+    const mapping = {NoModule: {PhyAtkBeExtraUpMult: ['wound'], PhyBreakDefBeExtraMultUp: ['wound']}};
+    const rules: MultypeSourceCatalog['rules'] = {
+      'weapon/hero/a3': [
+        {stat: 'taken', pct: 10, links: [['NoModule', 'PhyAtkBeExtraUpMult', 'wound']]},
+        {stat: 'defense', display: {values: [10]}, links: [['NoModule', 'PhyBreakDefBeExtraMultUp', 'wound']]},
+      ],
+    };
+    const links = linkSourceData(owners, rules, sourceData(null, null, null, 'en', {
+      'simulacra/gacha:hero/a3': 'Increase damage and shatter by 10%.',
+    }));
+    const run = (purpose: 'attack' | 'defense') => buildMultypeViewModel(mapping, {}, {
+      mode: 'calculator', server: 'gacha', purpose, density: 'compact', search: '', mainFilter: 'all',
+      subFilter: 'all', elementFilter: 'all',
+    }, 'en', {}, owners, rules, links).groups[0].subColumns;
+    expect(run('attack').map(c => c.subKey)).toEqual(['PhyAtkBeExtraUpMult']);
+    expect(run('defense').map(c => c.subKey)).toEqual(['PhyBreakDefBeExtraMultUp']);
+    expect(run('defense')[0].values.map(v => [v.displayLabel, v.effectLabel])).toEqual([['Hero · A3', '+10%']]);
+  });
+
+  it('keeps all explicit relic ranks without inherited unlocks, foreign triggers or cross-server percentages', () => {
+    const relic = {kind: 'relics/gacha', id: 'item', name: 'Item'};
+    const owners = {shared: [
+      {...relic, slot: 'star/5'}, {...relic, slot: 'star/3'},
+      {...relic, kind: 'relics/mmo', slot: 'star/3'},
+      {kind: 'simulacra/gacha', id: 'hero', name: 'Hero', slot: 'skill/Burst'},
+    ]};
+    const mapping = {Module: {FinalDamageExtraUpMult: ['shared', 'unscanned']}};
+    const rules: MultypeSourceCatalog['rules'] = {
+      'relic/item/initial': [{stat: 'final', pct: 4, links: [['Module', 'FinalDamageExtraUpMult', 'shared']]}],
+      'relic/item/star/3': [{stat: 'final', pct: 8, links: [
+        ['Module', 'FinalDamageExtraUpMult', 'shared'], ['Module', 'FinalDamageExtraUpMult', 'unscanned'],
+        ['Other', 'FinalDamageExtraUpMult', 'shared'],
+      ]}],
+    };
+    const links = linkSourceData(owners, rules, sourceData(null, null, null, 'en', {
+      'relics/gacha:item/initial': '4%', 'relics/gacha:item/star/3': '8%', 'relics/gacha:item/star/5': 'Other effect.',
+      'simulacra/gacha:hero/skill/burst': 'Discharge.', 'relics/mmo:item/star/3': 'Different bonus.',
+    }));
+    const run = (mode: 'calculator' | 'linked', server: 'all' | 'mmo' = 'all') =>
+      buildMultypeViewModel(mapping, {}, {mode, server, density: 'full', search: '', mainFilter: 'all',
+        subFilter: 'all', elementFilter: 'all'}, 'en', {}, owners, rules, links);
+    const result = run('calculator');
+    expect(result.groups.map(g => g.mainKey)).toEqual(['Module']);
+    expect(result.groups[0].subColumns[0].values.flatMap(v => v.sources?.map(s => [s.slot, s.file])))
+      .toEqual(expect.arrayContaining([['initial', 'shared'], ['star/3', 'shared'], ['star/3', 'unscanned']]));
+    expect(result.totalVisibleValues).toBe(2);
+    expect(run('calculator', 'mmo').totalVisibleValues).toBe(0);
+    expect(run('linked', 'mmo').groups[0].subColumns[0].values[0].effectLabel).toBe('');
+    const scan = run('linked').groups[0].subColumns[0].values;
+    expect(scan.flatMap(v => v.sources?.map(s => s.slot))).toEqual(expect.arrayContaining([
+      'initial', 'star/5', 'star/3', 'skill/Burst',
+    ]));
+    expect(scan.flatMap(v => v.allValueKeys)).toContain('unscanned');
+  });
+
+  it('keeps unlinked files in every scan column, including files with the same manual label', () => {
+    const mapping = {Main: {A: ['one.json', 'two.json', 'hero.json'], B: ['one.json']}};
+    const owners = {'hero.json': [{kind: 'simulacra/gacha', id: 'hero', slot: 'A0', name: 'Hero'}]};
+    const run = (search = '', server: 'all' | 'gacha' = 'all') => buildMultypeViewModel(mapping, {
+      valueRenames: {'Main::A::one.json': 'Common', 'Main::A::two.json': 'Common'},
+    }, {mode: 'linked', server, density: 'compact', search, mainFilter: 'all', subFilter: 'all',
+      elementFilter: 'all'}, 'en', {}, owners);
+    expect(run().groups[0].subColumns.map(col => col.values.flatMap(item => item.allValueKeys)))
+      .toEqual([mapping.Main.A, mapping.Main.B]);
+    expect(run('one.json').totalVisibleValues).toBe(2);
+    expect(run('', 'gacha').totalVisibleValues).toBe(1);
+  });
+
+  it('keeps a correction within the scanned attribute and quarantines conflicting values and remote paths', () => {
+    const hero = {kind: 'simulacra/gacha', id: 'hero', name: 'Hero', slot: 'A1'};
+    const owners: Record<string, BuffSource[]> = {
+      shared: [{...hero, scope: {module: 'Module', attributes: ['FinalCrit']}}],
+      mismatch: [hero], remote: [{...hero, depth: 3}],
+    };
+    const mapping = {Module: {FinalCrit: ['shared', 'mismatch', 'remote'], CritDam: ['shared']}};
+    const rules: MultypeSourceCatalog['rules'] = {
+      'weapon/hero/a1': [{stat: 'critRate', pct: 5, links: [['Module', 'FinalCrit', 'mismatch']]}],
+    };
+    const links = linkSourceData(owners, rules, sourceData(null, null, null, 'en', {
+      'simulacra/gacha:hero/a1': 'Increase crit rate by 15%.',
+    }));
+    const run = (mode: 'calculator' | 'linked') => buildMultypeViewModel(mapping, {}, {
+      mode, server: 'all', search: '', mainFilter: 'all', subFilter: 'all', elementFilter: 'all',
+    }, 'en', {}, owners, rules, links).groups[0].subColumns;
+    expect(run('calculator').map(c => c.subKey)).toEqual(['FinalCrit']);
+    expect(run('calculator')[0].values[0].allValueKeys).toEqual(['shared']);
+    expect(run('linked')[0].values[0].allValueKeys.sort()).toEqual(['mismatch', 'remote', 'shared']);
+    expect(run('linked')[0].values[0].effectLabel).toBe('');
+  });
+
+  it('separates offensive and defensive links in the same slot and column', () => {
+    const hero = {kind: 'simulacra/gacha', id: 'hero', slot: 'A1', name: 'Hero', description: 'Changes ATK.'};
+    const mapping = {NoModule: {FireAtkMult: ['up', 'down'], Energy: ['energy']}};
+    const owners = {up: [hero], down: [hero], energy: [hero]};
+    const run = (purpose?: 'all' | 'attack' | 'defense') => buildMultypeViewModel(mapping, {}, {
+      mode: 'calculator', purpose, server: 'gacha', search: '', mainFilter: 'all', subFilter: 'all',
+      elementFilter: 'all',
+    }, 'en', {}, owners, {'weapon/hero/a1': [
+      {stat: 'atk', pct: 9, links: [['NoModule', 'FireAtkMult', 'up']]},
+      {stat: 'enemyAtk', pct: 6, links: [['NoModule', 'FireAtkMult', 'down']]},
+      {stat: 'atk', pct: 22, links: [['Other', 'FireAtkMult', 'up']]},
+    ]});
+    expect(run().subOptions).toEqual(['FireAtkMult']);
+    expect(run().groups[0].subColumns[0].values[0]).toMatchObject({allValueKeys: ['up'], effectLabel: '+9% Element ATK'});
+    expect(run('defense').groups[0].subColumns[0].values[0]).toMatchObject({allValueKeys: ['down'], effectLabel: '−6% Enemy ATK reduction'});
+    expect(run('defense').subOptions).toContain('Energy');
+    expect(run('all').groups[0].subColumns[0].values[0].allValueKeys).toEqual(['up','down']);
+  });
+
+  it('prefers the matching MMO owner of shared variants only in Calculator', () => {
+    const hero = {kind: 'simulacra/gacha', id: 'hero', slot: 'A1', name: 'Hero', description: 'Gain damage.'};
+    const mmo = {...hero, kind: 'simulacra/mmo', id: 'hero-mmo'};
+    const owners = {'A_Balance_ClientGroup.json': [hero,mmo], 'B_MMO.json': [hero,mmo],
+      'C_balance_Start.json': [hero], 'D_Balance.json': [hero]};
+    const run = (mode: 'calculator' | 'linked', server: 'gacha' | 'mmo') => buildMultypeViewModel(
+      {NoModule: {FinalDamageExtraUpMult: Object.keys(owners)}}, {},
+      {mode, server, search: '', mainFilter: 'all', subFilter: 'all', elementFilter: 'all'},
+      'en', {}, owners).groups[0].subColumns[0].values[0].allValueKeys;
+    expect(run('calculator','gacha')).toEqual(['C_balance_Start.json']);
+    expect(run('calculator','mmo')).toEqual(['A_Balance_ClientGroup.json','B_MMO.json']);
+    expect(run('linked','gacha')).toEqual(Object.keys(owners));
+  });
+
+  it('only offers columns with calculator sources on the selected server, including unmodelled stats', () => {
+    const source = {name: 'Example', slot: 'initial', id: 'example', description: 'Relic description.'};
+    const owners = {
+      relic: [{...source, kind: 'relics/gacha'}],
+      other: ['pets', 'pet-modules', 'food', 'items', 'oow/standard', 'relics/mmo'].map(kind => ({...source, kind})),
+    };
+    const vm = buildMultypeViewModel(
+      {NoModule: {Unmodelled: ['relic'], Hidden: ['other']}, Extra: {Hidden: ['other']}}, {},
+      {mode: 'calculator', purpose: 'all', server: 'gacha', search: '', mainFilter: 'all', subFilter: 'all', elementFilter: 'all'},
+      'en', {}, owners,
+    );
+    expect(vm.mainOptions).toEqual(['NoModule']);
+    expect(vm.subOptions).toEqual(['Unmodelled']);
+    expect(vm.totalVisibleValues).toBe(1);
+  });
+
+  it('splits Nemesis A6 by stat and repeats its module for the elemental row', () => {
+    const module = 'ModuleExtraType_WeaponPassive';
+    const elements = ['Fire', 'Ice', 'Phy', 'Superpower', 'Thunder'].map(el => el + 'AtkExtraUpMult');
+    const rows = buffAttributeRows(new Map([
+      [module, new Set(['FinalDamageExtraUpMult', ...elements])],
+      ['NoModule', new Set(['ArmorDamageExtraDownMultMult'])],
+    ]));
+    expect(rows.map(row => [row.module, row.attributes])).toEqual([
+      [module, ['FinalDamageExtraUpMult']],
+      [module, elements],
+      ['NoModule', ['ArmorDamageExtraDownMultMult']],
+    ]);
+  });
+  it('respects scoped editorial labels, new overrides and unknown game keys', () => {
+    expect(categoryLabel('ModuleExtraType_WeaponPassive', 'ru')).toBe('Пассивные эффекты оружия');
+    expect(categoryLabel('ModuleExtraType_WeaponPassive', 'ru', {
+      mainRenames: { ModuleExtraType_WeaponPassive: 'Custom name' },
+    })).toBe('Custom name');
+    expect(attributeLabel('NoModule', 'FireAtkBeExtraUpMult', 'ru')).toBe('Огненный дебаф');
+    expect(attributeLabel('ModuleExtraType_WeaponPassive', 'FireAtkBeExtraUpMult', 'ru')).toBe('Огонь · Получаемый урон');
+    expect(categoryLabel('ModuleExtraType_Unknown', 'en')).toBe('ModuleExtraType_Unknown');
+    expect(attributeLabel('NoModule', 'FireNewStat', 'ru')).toBe('FireNewStat');
+  });
+
   it('localizes suggested-name match information for each supported culture', () => {
-    const matchLabels = ['aiGuess', 'tiedMatches', 'knowledgeLabel', 'matchScore', 'aiMatchExact', 'aiMatchStrong', 'aiMatchPartial'] as const;
+    const matchLabels = ['sources', 'tiedMatches', 'knowledgeLabel', 'matchScore', 'aiMatchExact', 'aiMatchStrong', 'aiMatchPartial'] as const;
     for (const locale of SUPPORTED_LOCALES) {
       for (const key of matchLabels) {
         expect(MULTYPE_COPY[locale][key], `${locale} ${key}`).not.toBe('');
@@ -126,24 +310,22 @@ describe('Multype Datamine Feature', () => {
 
       const critMeta = getAttributeColorMeta('CritAtkExtraUp');
       expect(critMeta?.hex).toBe('FFFF00');
+      expect(getAttributeColorMeta('CritDam')).toEqual(getAttributeColorMeta('CritDamAdded'));
+      expect(getAttributeColorMeta('CritDam')?.hex).not.toBe(getAttributeColorMeta('FinalCrit')?.hex);
     });
 
-    it('visibly separates elemental attack buffs from defensive reductions in both palettes', () => {
+    it('visibly separates elemental attack buffs from defensive reductions', () => {
       const attack = getAttributeColorMeta('IceAtkExtraUpMult')!;
       const defense = getAttributeColorMeta('IceDefBeExtraDownMult')!;
       expect(attack.hex).toBe(defense.hex);
       expect(attack.isDarkened).toBe(false);
       expect(defense.isDarkened).toBe(true);
 
-      const attackLight = createSubSurfacePalette(attack.hex, attack.isDarkened, 'light');
-      const defenseLight = createSubSurfacePalette(defense.hex, defense.isDarkened, 'light');
-      const attackDark = createSubSurfacePalette(attack.hex, attack.isDarkened, 'dark');
-      const defenseDark = createSubSurfacePalette(defense.hex, defense.isDarkened, 'dark');
+      const attackLight = createSubSurfacePalette(attack.hex, attack.isDarkened);
+      const defenseLight = createSubSurfacePalette(defense.hex, defense.isDarkened);
 
       expect(defenseLight.accentPanel).not.toBe(attackLight.accentPanel);
       expect(defenseLight.accentLine).not.toBe(attackLight.accentLine);
-      expect(defenseDark.accentPanel).not.toBe(attackDark.accentPanel);
-      expect(defenseDark.accentLine).not.toBe(attackDark.accentLine);
 
       const panelBrightness = (color: string) => {
         const [red, green, blue] = color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
@@ -151,9 +333,6 @@ describe('Multype Datamine Feature', () => {
       };
       expect(panelBrightness(attackLight.accentPanel)).toBeGreaterThan(
         panelBrightness(defenseLight.accentPanel)
-      );
-      expect(panelBrightness(defenseDark.accentPanel)).toBeLessThan(
-        panelBrightness(attackDark.accentPanel)
       );
     });
 
@@ -204,9 +383,7 @@ describe('Multype Datamine Feature', () => {
           search: '',
           mainFilter: 'all',
           subFilter: 'all',
-          renameFilter: 'all',
           elementFilter: 'all',
-          palette: 'dark',
           scale: 1,
         },
         'en',
@@ -247,7 +424,7 @@ describe('Multype Datamine Feature', () => {
       for (const order of [[candidate, other], [other, candidate]]) {
         const run = (renames: Record<string, string>, search = '') => buildMultypeViewModel(
           { NoModule: { Mult: [file] } }, { valueRenames: renames },
-          { mode: 'ai-guess', search, mainFilter: 'all', subFilter: 'all', renameFilter: 'all', elementFilter: 'all', palette: 'dark', scale: 1 },
+          { mode: 'ai-guess', search, mainFilter: 'all', subFilter: 'all', elementFilter: 'all', scale: 1 },
           'en', { [file]: { sourceKey: file, candidates: order } }
         ).groups[0].subColumns[0].values[0];
         const value = run({}, 'buff_2');
@@ -262,12 +439,11 @@ describe('Multype Datamine Feature', () => {
     it('distinguishes a unique filename match from a file without a suggestion', () => {
       const candidate = { label: 'Candidate', entityId: 'buff_1', entityType: 'buffs', confidence: 0.84, evidence: ['reference buffs.json'] };
       const guesses = { 'A.json': { sourceKey: 'A.json', candidates: [candidate, { ...candidate, entityId: 'buff_2', confidence: 0.8 }] } };
-      const state = { mode: 'ai-guess' as const, search: '', mainFilter: 'all', subFilter: 'all', renameFilter: 'all' as const, elementFilter: 'all' as const, palette: 'dark' as const, scale: 1 };
+      const state = { mode: 'ai-guess' as const, search: '', mainFilter: 'all', subFilter: 'all', elementFilter: 'all' as const, scale: 1 };
       const mapping = { NoModule: { Sub: ['A.json', 'B.json'] } };
-      const run = (renameFilter: 'all' | 'unrenamed') => buildMultypeViewModel(mapping, {}, { ...state, renameFilter }, 'en', guesses).groups[0].subColumns[0].values;
-      expect(run('all')).toHaveLength(1);
-      expect(run('all')[0]).toMatchObject({ displayLabel: 'Candidate', aiGuessConfidence: 0.84, aiGuessEvidence: ['reference buffs.json'], tiedCandidates: [] });
-      expect(run('unrenamed').map(v => v.displayLabel)).toEqual(['B']);
+      const values = buildMultypeViewModel(mapping, {}, state, 'en', guesses).groups[0].subColumns[0].values;
+      expect(values).toHaveLength(1);
+      expect(values[0]).toMatchObject({ displayLabel: 'Candidate', aiGuessConfidence: 0.84, aiGuessEvidence: ['reference buffs.json'], tiedCandidates: [] });
     });
 
     it('enriches matrix set names into character 2p/4p and retains suit name for tooltip', () => {
@@ -289,9 +465,7 @@ describe('Multype Datamine Feature', () => {
           search: '',
           mainFilter: 'all',
           subFilter: 'all',
-          renameFilter: 'all',
           elementFilter: 'all',
-          palette: 'dark',
           scale: 1,
         },
         'ru'
@@ -320,9 +494,7 @@ describe('Multype Datamine Feature', () => {
           search: '',
           mainFilter: 'all',
           subFilter: 'all',
-          renameFilter: 'all',
           elementFilter: 'all',
-          palette: 'dark',
           scale: 1,
         },
         'en'
@@ -352,9 +524,7 @@ describe('Multype Datamine Feature', () => {
           search: '',
           mainFilter: 'all',
           subFilter: 'all',
-          renameFilter: 'all',
           elementFilter: 'all',
-          palette: 'dark',
           scale: 1,
         },
         'ru'
@@ -370,36 +540,17 @@ describe('Multype Datamine Feature', () => {
       expect(relicItem?.displayLabel).toBe('Мини-пеликан');
     });
 
-    it('builds view model in renamed mode with deduplication', () => {
-      const filterState = {
-        mode: 'renamed' as const,
-        search: '',
-        mainFilter: 'all',
-        subFilter: 'all',
-        renameFilter: 'all' as const,
-        elementFilter: 'all' as const,
-        palette: 'dark' as const,
-        scale: 0.8,
-      };
-
-      const vm = buildMultypeViewModel(
-        BASELINE_MULTYPE_MAPPING,
-        BASELINE_MULTYPE_RENAMES,
-        filterState,
-        'en'
+    it('keeps all raw keys and files independent of manual names in the datamine', () => {
+      const model = buildMultypeViewModel(
+        {NoModule: {Atk: ['FileA.json', 'FileB.json']}},
+        {mainRenames: {NoModule: 'General'}, valueRenames: {'FileA.json': 'Named'}},
+        {mode: 'datamined', search: '', mainFilter: 'all', subFilter: 'all', elementFilter: 'all'},
+        'ru'
       );
-
-      expect(vm.groups.length).toBeGreaterThan(0);
-      expect(vm.totalVisibleValues).toBeGreaterThan(0);
-
-      // In renamed mode, all rendered values must have hasRename === true
-      vm.groups.forEach((group) => {
-        group.subColumns.forEach((sub) => {
-          sub.values.forEach((val) => {
-            expect(val.hasRename).toBe(true);
-          });
-        });
-      });
+      const group = model.groups[0];
+      expect(group.displayLabel).toBe('NoModule');
+      expect(group.subColumns[0].values.map(v => [v.displayLabel, v.hasRename, v.tooltipLines]))
+        .toEqual([['FileA', false, []], ['FileB', false, []]]);
     });
 
     it('hides fully unrenamed keys in AI guess mode', () => {
@@ -411,9 +562,7 @@ describe('Multype Datamine Feature', () => {
           search: '',
           mainFilter: 'all',
           subFilter: 'all',
-          renameFilter: 'all',
           elementFilter: 'all',
-          palette: 'dark',
           scale: 1,
         },
         'en',
@@ -435,38 +584,6 @@ describe('Multype Datamine Feature', () => {
       expect(labels).not.toContain('GE_Unknown_NoGuess');
     });
 
-    it('builds distinct surfaces for light and dark palettes', () => {
-      const baseState = {
-        mode: 'combined' as const,
-        search: '',
-        mainFilter: 'all',
-        subFilter: 'all',
-        renameFilter: 'all' as const,
-        elementFilter: 'all' as const,
-        scale: 0.8,
-      };
-      const light = buildMultypeViewModel(
-        BASELINE_MULTYPE_MAPPING,
-        BASELINE_MULTYPE_RENAMES,
-        { ...baseState, palette: 'light' },
-        'en'
-      );
-      const dark = buildMultypeViewModel(
-        BASELINE_MULTYPE_MAPPING,
-        BASELINE_MULTYPE_RENAMES,
-        { ...baseState, palette: 'dark' },
-        'en'
-      );
-
-      expect(light.groups[0]?.accentInk).not.toBe(dark.groups[0]?.accentInk);
-      expect(light.groups[0]?.subColumns[0]?.surface.accentInk).not.toBe(
-        dark.groups[0]?.subColumns[0]?.surface.accentInk
-      );
-      expect(light.groups[0]?.subColumns[0]?.surface.accentPanel).not.toBe(
-        dark.groups[0]?.subColumns[0]?.surface.accentPanel
-      );
-    });
-
     it('computes global stats across full dataset', () => {
       const stats = buildGlobalStats(BASELINE_MULTYPE_MAPPING, BASELINE_MULTYPE_RENAMES);
       expect(stats.totalCategories).toBe(16);
@@ -476,7 +593,8 @@ describe('Multype Datamine Feature', () => {
     });
 
     it('localizes categories into Russian', () => {
-      expect(CATEGORY_LABELS_RU.NoModule).toBe('Без категории');
+      expect(CATEGORY_LABELS_RU.NoModule).toBe('Без модуля');
+      expect(attributeLabel('NoModule', 'FinalDamageExtraUpMult', 'ru')).toBe('Нормал');
       expect(CATEGORY_LABELS_RU.ModuleExtraType_Talent).toBe('Матрицы');
       expect(CATEGORY_LABELS_RU.ModuleExtraType_Pet).toBe('Трейты симулякров');
       expect(MULTYPE_COPY.ru.title).toBe('Мультипликативные усиления');

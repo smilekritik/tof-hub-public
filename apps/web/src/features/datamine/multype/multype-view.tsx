@@ -14,7 +14,9 @@ import React, {
   useRef,
 } from 'react';
 import Link from 'next/link';
-import { CatalogSearch, FilterChip, SortListbox } from '@tof-hub/ui';
+import { descriptions, packageTips, matrixRank, SourceDialog, SourceIcon } from './source-dialog';
+import { MultypeGuideLink } from './guide-link';
+import { SegmentedGroup, GameRichText, CatalogSearch, FilterChip, SortListbox, Tooltip } from '@tof-hub/ui';
 import { useI18n } from '@/lib/i18n';
 import { determineVersionStatus, useVersionStatus } from '@/lib/version-status';
 import { useMultypeData } from '../data/hooks';
@@ -22,291 +24,100 @@ import { copyText } from '@/lib/clipboard';
 import type {
   MultypeViewProps,
   MultypeMode,
-  MultypeRenameFilter,
   MultypeElementFilter,
-  MultypePalette,
   MultypeFilterState,
   MultypeValueItem,
 } from './multype-types';
-import { MULTYPE_COPY, CATEGORY_LABELS_RU } from './multype-copy';
+import { MULTYPE_COPY } from './multype-copy';
+import { attributeLabel, categoryLabel, buffFileLabel } from './multype-labels';
 import { mergeMultypeData } from './multype-data';
+import { resolveBuffServer, resolveMultypeDisplay, resolvePurpose } from './buff-source';
 import {
   buildMultypeViewModel,
   buildGlobalStats,
 } from './multype-domain';
-import { exportMultypeJson, exportMultypeTableToPng } from './multype-export';
+import { exportMultypeJson } from './multype-export';
+import { PngExportButton } from './png-export-button';
+import { BASE_ZOOM, MultypeGrid, wrapIdentifier } from './multype-grid';
 import styles from './multype.module.css';
 
 const DEFAULT_SCALE = 1;
-const STORAGE_GUIDE_KEY = 'tof_multype_guide_clicked';
-const STORAGE_THEME_KEY = 'tof-multype-theme';
+type SourceCategory = { main: string; sub: string };
 
 type MultypeTooltipHandle = {
-  show: (
-    item: MultypeValueItem,
-    xOrRect: number | DOMRect,
-    yOrIsAi?: number | boolean,
-    maybeIsAi?: boolean
-  ) => void;
-  showLabel: (label: string, x: number, y: number, followsPointer?: boolean) => void;
+  show: (item: MultypeValueItem, rect: DOMRect) => void;
+  showLabel: (label: string, x: number, top: number, bottom?: number) => void;
   move: (x: number, y: number) => void;
   hide: () => void;
-  isScrollable: () => boolean;
-  scrollBy: (deltaY: number) => void;
-  resetScroll: () => void;
+  open: (item: MultypeValueItem, category: SourceCategory) => void;
 };
 
-function estimateTooltipHeight(tooltip: {
-  title: string;
-  lines: string[];
-  isAiMode: boolean;
-  manualRenameLabels: string[];
-  tiedCandidates?: MultypeValueItem['tiedCandidates'];
-  suitName?: string;
-}): number {
-  if (!tooltip.lines.length) return 38;
-  if (!tooltip.isAiMode) {
-    return 36 + tooltip.lines.length * 20 + 20;
-  }
-  let h = 34; // title
-  if (tooltip.lines[0]) h += 24; // confidence
-  if (tooltip.tiedCandidates?.length) h += 24 + tooltip.tiedCandidates.length * 48;
-  if (tooltip.suitName) h += 24; // suit block
-  if (tooltip.manualRenameLabels && tooltip.manualRenameLabels.length > 0) {
-    h += 24 + tooltip.manualRenameLabels.length * 22; // manual block
-  }
-  if (tooltip.lines[1]) h += 26; // source heading
-  const fileCount = Math.max(0, tooltip.lines.length - 2);
-  h += fileCount * 24; // each source item
-  h += 24; // container padding & borders
-  return h;
-}
+type Preview = {
+  title: string; item?: MultypeValueItem;
+  x: number; top: number; bottom: number; followsPointer?: boolean;
+};
 
+// Pointer motion updates only the preview, never the entire table.
 const MultypeHoverTooltip = memo(
-  forwardRef<MultypeTooltipHandle, { locale: Locale }>(function MultypeHoverTooltip(
-    { locale },
-    ref
+  forwardRef<MultypeTooltipHandle, {locale: Locale; icons?: Record<string, string>; fileTips?: MultypeViewProps['fileTips']}>(function MultypeHoverTooltip(
+    {locale, icons, fileTips}, ref
   ) {
-    const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const containerRef = useRef<HTMLDivElement | null>(null);
-    const [tooltip, setTooltip] = useState<{
-      x: number;
-      y: number;
-      triggerRect?: { top: number; bottom: number; left: number; right: number };
-      title: string;
-      lines: string[];
-      isAiMode: boolean;
-      manualRenameLabels: string[];
-      tiedCandidates?: MultypeValueItem['tiedCandidates'];
-      suitName?: string;
-      followsPointer: boolean;
-    } | null>(null);
+    const [preview, setPreview] = useState<Preview | null>(null);
+    const [detail, setDetail] = useState<{item: MultypeValueItem; category: SourceCategory} | null>(null);
+    const close = useCallback(() => setDetail(null), []);
+    useImperativeHandle(ref, () => ({
+      show: (item, rect) => setPreview({item, title: item.tooltipTitle, x: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom}),
+      showLabel: (title, x, top, bottom) => setPreview({title, x, top, bottom: bottom ?? top, followsPointer: bottom === undefined}),
+      move: (x, y) => setPreview(current => current?.followsPointer ? {...current, x, top: y, bottom: y} : current),
+      hide: () => setPreview(null),
+      open: (item, category) => {
+        setPreview(null);
+        setDetail({item, category});
+      },
+    }), []);
 
-    const cancelHide = useCallback(() => {
-      if (hideTimerRef.current) {
-        clearTimeout(hideTimerRef.current);
-        hideTimerRef.current = null;
-      }
-    }, []);
-
-    const scheduleHide = useCallback((delay = 300) => {
-      cancelHide();
-      hideTimerRef.current = setTimeout(() => {
-        if (containerRef.current) {
-          containerRef.current.scrollTop = 0;
-        }
-        setTooltip(null);
-      }, delay);
-    }, [cancelHide]);
-
-    useEffect(() => () => cancelHide(), [cancelHide]);
-
-    // Ensure scrollTop is reset to 0 whenever tooltip content or target changes
-    useLayoutEffect(() => {
-      if (containerRef.current) {
-        containerRef.current.scrollTop = 0;
-      }
-    }, [tooltip]);
-
-    useImperativeHandle(
-      ref,
-      () => ({
-        show: (item, xOrRect, yOrIsAi, maybeIsAi) => {
-          cancelHide();
-          if (containerRef.current) {
-            containerRef.current.scrollTop = 0;
-          }
-          let x = 0;
-          let y = 0;
-          let triggerRect: { top: number; bottom: number; left: number; right: number } | undefined;
-          let isAi = false;
-
-          if (typeof xOrRect === 'object' && xOrRect !== null) {
-            const r = xOrRect as DOMRect;
-            x = r.left + r.width / 2;
-            y = r.top;
-            triggerRect = { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
-            isAi = Boolean(yOrIsAi);
-          } else {
-            x = typeof xOrRect === 'number' ? xOrRect : 0;
-            y = typeof yOrIsAi === 'number' ? yOrIsAi : 0;
-            triggerRect = { top: y, bottom: y, left: x, right: x };
-            isAi = Boolean(maybeIsAi);
-          }
-
-          setTooltip({
-            title: item.tooltipTitle,
-            lines: item.tooltipLines,
-            tiedCandidates: item.tiedCandidates,
-            isAiMode: isAi,
-            manualRenameLabels: item.manualRenameLabels,
-            suitName: item.aiGuessSuitName,
-            x,
-            y,
-            triggerRect,
-            followsPointer: false,
-          });
-        },
-        showLabel: (title, x, y, followsPointer = false) => {
-          cancelHide();
-          if (containerRef.current) {
-            containerRef.current.scrollTop = 0;
-          }
-          setTooltip({
-            title,
-            lines: [],
-            isAiMode: false,
-            manualRenameLabels: [],
-            x,
-            y,
-            triggerRect: { top: y, bottom: y, left: x, right: x },
-            followsPointer,
-          });
-        },
-        move: (x, y) =>
-          setTooltip((current) => current?.followsPointer ? { ...current, x, y } : current),
-        hide: () => {
-          if (containerRef.current) {
-            containerRef.current.scrollTop = 0;
-          }
-          scheduleHide(250);
-        },
-        resetScroll: () => {
-          if (containerRef.current) {
-            containerRef.current.scrollTop = 0;
-          }
-        },
-        isScrollable: () => {
-          if (!containerRef.current) return false;
-          return containerRef.current.scrollHeight > containerRef.current.clientHeight + 2;
-        },
-        scrollBy: (deltaY: number) => {
-          if (containerRef.current) {
-            containerRef.current.scrollTop += deltaY;
-          }
-        },
-      }),
-      [cancelHide, scheduleHide]
-    );
-
-    if (!tooltip) return null;
-
-    const tooltipHalfWidth = Math.min(160, (window.innerWidth - 16) / 2);
-    const left = tooltip.followsPointer
-      ? Math.max(8, Math.min(tooltip.x + 14, window.innerWidth - 328))
-      : Math.max(8 + tooltipHalfWidth, Math.min(tooltip.x, window.innerWidth - 8 - tooltipHalfWidth));
-
-    const triggerTop = tooltip.triggerRect ? tooltip.triggerRect.top : tooltip.y;
-    const triggerBottom = tooltip.triggerRect ? tooltip.triggerRect.bottom : tooltip.y;
-    const spaceAbove = Math.max(48, triggerTop - 18);
-    const spaceBelow = Math.max(48, window.innerHeight - triggerBottom - 18);
-    const neededHeight = estimateTooltipHeight(tooltip);
-
-    const fitsAbove = spaceAbove >= neededHeight + 6;
-    const fitsBelow = spaceBelow >= neededHeight + 6;
-
-    let placeAbove = false;
-    if (!tooltip.followsPointer) {
-      if (fitsAbove) {
-        placeAbove = true;
-      } else if (fitsBelow) {
-        placeAbove = false;
-      } else {
-        placeAbove = spaceAbove >= spaceBelow;
-      }
-    }
-
-    const top = tooltip.followsPointer
-      ? Math.max(8, Math.min(tooltip.y + 18, window.innerHeight - 110))
-      : placeAbove ? undefined : triggerBottom + 6;
-    const bottom = placeAbove ? `${window.innerHeight - triggerTop + 6}px` : undefined;
-    const maxHeight = tooltip.followsPointer
-      ? Math.max(80, window.innerHeight - (top ?? 0) - 8)
-      : placeAbove ? spaceAbove : spaceBelow;
-
-    return (
-      <div
-        className={styles.tooltip}
-        data-placement={tooltip.followsPointer ? 'pointer' : placeAbove ? 'top' : 'bottom'}
-        style={{
-          top: top === undefined ? undefined : `${top}px`,
-          bottom,
-          left: `${left}px`,
-          maxHeight: `${maxHeight}px`,
-          transform: tooltip.followsPointer ? undefined : 'translateX(-50%)',
-        }}
-        onPointerEnter={cancelHide}
-        onPointerLeave={() => scheduleHide(250)}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div ref={containerRef} className={styles.tooltipInner}>
-          <div className={styles.tooltipTitle}>{tooltip.title}</div>
-          {tooltip.lines.length > 0 && (
-            <div className={styles.tooltipLines}>
-              {tooltip.isAiMode ? (
-                <>
-                  {tooltip.lines[0] && (
-                    <div className={styles.tooltipConfidence}>{tooltip.lines[0]}</div>
-                  )}
-                  {tooltip.suitName && (
-                    <div className={styles.tooltipSuitBlock}>
-                      <span className={styles.tooltipSuitLabel}>{localized(MULTYPE_COPY, locale).aiMatrixSet}: </span>
-                      <span className={styles.tooltipSuitValue}>{tooltip.suitName}</span>
-                    </div>
-                  )}
-                  {tooltip.manualRenameLabels.length > 0 && (
-                    <div className={styles.tooltipManualBlock}>
-                      <div className={styles.tooltipManualHeading}>
-                        {localized(MULTYPE_COPY, locale).manualRename}
-                      </div>
-                      {tooltip.manualRenameLabels.map((label) => (
-                        <div className={styles.tooltipManualValue} key={label}>{label}</div>
-                      ))}
-                    </div>
-                  )}
-                  {tooltip.tiedCandidates && tooltip.tiedCandidates.length > 0 && (
-                    <>
-                      <div className={styles.tooltipSourceHeading}>{localized(MULTYPE_COPY, locale).tiedMatches}</div>
-                      <div>{localized(MULTYPE_COPY, locale).matchScore}: {tooltip.tiedCandidates[0].score}</div>
-                      {tooltip.tiedCandidates.map(candidate => (
-                        <div className={styles.tooltipSourceItem} key={candidate.entityType + ':' + candidate.entityId}>
-                          <div>{candidate.label} ({candidate.entityId})</div>
-                          <small>{candidate.evidence.join(' · ')}</small>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                  <div className={styles.tooltipSourceHeading}>{tooltip.lines[1]}</div>
-                  {tooltip.lines.slice(2).map((line, i) => (
-                    <div className={styles.tooltipSourceItem} key={`${line}-${i}`}>{line}</div>
-                  ))}
-                </>
-              ) : (
-                tooltip.lines.map((line, i) => <div key={i}>{line}</div>)
-              )}
-            </div>
-          )}
+    if (detail) return <SourceDialog {...detail} locale={locale} icons={icons} fileTips={fileTips} onClose={close} />;
+    if (!preview) return null;
+    const {item, title, x, top, bottom} = preview;
+    const texts = item ? descriptions(item) : [];
+    const tip = item && (!texts.length || /^(items|pets)/.test(item.sources?.[0]?.kind ?? ''))
+      ? packageTips(item, fileTips)[0]?.[0] : undefined;
+    const header = document.querySelector('[data-site-header]')?.getBoundingClientRect().bottom ?? 0;
+    const above = top - header - 14;
+    const below = window.innerHeight - bottom - 14;
+    // Percentages in translateX follow the rendered tooltip width, including UI scaling.
+    const horizontal = {
+      left: 0,
+      transform: `translateX(clamp(8px, calc(${x}px - 50%), calc(${document.documentElement.clientWidth}px - 100% - 8px)))`,
+    };
+    if (!item && !preview.followsPointer) {
+      return (
+        <div key="column" role="tooltip" className={styles.tooltip} style={horizontal} ref={node => {
+          if (!node) return;
+          const {height} = node.getBoundingClientRect();
+          node.style.top = (above >= height ? top - height - 6 : bottom + 6) + 'px';
+        }}>
+          <div className={styles.tooltipTitle}>{buffFileLabel(title)}</div>
         </div>
+      );
+    }
+    const placeAbove = above > below;
+    return (
+      <div role="tooltip" className={styles.tooltip} style={{
+        ...horizontal,
+        top: placeAbove ? undefined : bottom + 6,
+        bottom: placeAbove ? window.innerHeight - top + 6 : undefined,
+        maxHeight: Math.max(above, below),
+      }}>
+        <div className={styles.tooltipTitle}>{buffFileLabel(title)}</div>
+        {item?.aiGuessSuitName && <div className={styles.detailMeta}>{item.aiGuessSuitName}</div>}
+        {item?.effectDetails && <div className={styles.tooltipEffect}>{item.effectDetails}</div>}
+        {item?.sources?.[0]?.modelPassive && <div>{item.sources[0].modelNote}</div>}
+        {item?.sources?.[0]?.modelNote && !item.sources[0].modelPassive && <div className={styles.detailMeta}>{item.sources[0].modelNote}</div>}
+        {item?.sources?.some(s => s.needsReview) && <div className={styles.tooltipEffect}>{localized(MULTYPE_COPY, locale).uncertainLink}</div>}
+        {tip && <div className={styles.tooltipEffect}>{localized(MULTYPE_COPY, locale).buffTooltip}</div>}
+        {item && (tip || texts.length > 0) && <GameRichText text={tip || (item.sources?.[0]?.rankBase && item.sources[0].description) || texts[0][0]} rank={tip ? undefined : matrixRank(item, texts.length > 1 ? texts[0][1] : undefined)} density="compact" className={styles.previewText} />}
+        {item && !item.sources && item.tooltipLines.map((line, i) => <div key={i}>{buffFileLabel(line)}</div>)}
       </div>
     );
   })
@@ -314,18 +125,25 @@ const MultypeHoverTooltip = memo(
 
 export function MultypeView({
   initialData,
+  owners,
+  fileTips,
+  ruleSources,
+  icons,
+  rules,
   initialLocale,
-  initialMode = 'ai-guess',
+  initialMode = 'calculator',
+  initialServer,
+  initialDensity = 'compact',
+  initialPurpose = 'attack',
   initialSearch = null,
   initialMainFilter = null,
   initialSubFilter = null,
-  initialRenameFilter = null,
   initialElementFilter = null,
-  initialPalette = 'dark',
 }: MultypeViewProps) {
   const { locale: activeLocale } = useI18n();
-  const currentLocale = activeLocale || initialLocale;
-  const isRu = currentLocale === 'ru';
+  // Names and descriptions arrive together in the refreshed server payload.
+  // Keep the column labels in that same language while the request is pending.
+  const currentLocale = owners && initialLocale ? initialLocale : activeLocale;
   const copy = localized(MULTYPE_COPY, currentLocale);
   const { status: versionStatus } = useVersionStatus();
   // A missing/older SSR payload must not permanently hide the published scan metadata.
@@ -336,23 +154,29 @@ export function MultypeView({
   });
 
   // Base Data
-  const baseData = useMemo(() => mergeMultypeData(publishedData ?? initialData), [publishedData, initialData]);
+  const baseData = useMemo(() => mergeMultypeData(owners ? initialData : publishedData ?? initialData), [owners, publishedData, initialData]);
   // Multype is refreshed only by its own scan, so compare Global with the scan, not the site release.
   const scanVersion = baseData.scanGameVersion;
   const globalVersion = versionStatus.globalVersion;
   const scanUpdateAvailable = determineVersionStatus(scanVersion, globalVersion).updateAvailable;
 
   // View States, seeded from the server-parsed URL (?mode=&q=&main=&sub=
-  // &rename=&element=) so shared links render filtered on the first paint.
+  // &element=) so shared links render filtered on the first paint.
   const [mode, setMode] = useState<MultypeMode>(initialMode);
+  const sourceMode = mode === 'calculator' || mode === 'linked';
+  const [server, setServer] = useState(initialServer ?? resolveBuffServer(null, initialSearch, initialMode));
+  function changeMode(next: MultypeMode) {
+    if (next === mode) return;
+    if (next === 'linked' || mode === 'linked') setServer(resolveBuffServer(null, search, next));
+    setMode(next);
+  }
+  const [density, setDensity] = useState(initialDensity);
+  const [purpose, setPurpose] = useState(initialPurpose);
   const [search, setSearch] = useState(initialSearch ?? '');
   const [mainFilter, setMainFilter] = useState(initialMainFilter ?? 'all');
   const [subFilter, setSubFilter] = useState(initialSubFilter ?? 'all');
-  const [renameFilter, setRenameFilter] = useState<MultypeRenameFilter>(initialRenameFilter ?? 'all');
   const [elementFilter, setElementFilter] = useState<MultypeElementFilter>(initialElementFilter ?? 'all');
-  const [palette, setPalette] = useState<MultypePalette>(initialPalette ?? 'dark');
   const [scale, setScale] = useState(DEFAULT_SCALE);
-  const [guideClicked, setGuideClicked] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [copyNotice, setCopyNotice] = useState('');
   const copyNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -360,74 +184,26 @@ export function MultypeView({
   // Tooltip State
   const tooltipRef = useRef<MultypeTooltipHandle>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
-  const tableInnerRef = useRef<HTMLDivElement>(null);
   const versionCardRef = useRef<HTMLDivElement>(null);
 
   // Initialize from URL and LocalStorage on mount
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Check guide click status
-    try {
-      const hasClicked =
-        localStorage.getItem(STORAGE_GUIDE_KEY) === 'true' ||
-        document.cookie.includes(`${STORAGE_GUIDE_KEY}=1`);
-      setGuideClicked(hasClicked);
-    } catch {}
-
-    // Check saved theme
-    try {
-      const savedTheme = document.cookie
-        .split('; ')
-        .find((entry) => entry.startsWith(`${STORAGE_THEME_KEY}=`))
-        ?.split('=')[1];
-      if (savedTheme === 'light' || savedTheme === 'dark') {
-        setPalette(savedTheme);
-      }
-    } catch {}
-
-    // Read URL query params helper. State is seeded from the server-parsed
-    // URL, so assignments only fire on disagreement (no extra render).
-    function applyUrlParams() {
-      const params = new URLSearchParams(window.location.search);
-      const m = params.get('mode');
-      if (m === 'renamed' || m === 'combined' || m === 'datamined' || m === 'ai-guess') {
-        setMode((prev) => (prev === m ? prev : m));
-      }
-      const q = params.get('q');
-      if (q != null) setSearch((prev) => (prev === q ? prev : q));
-
-      const main = params.get('main');
-      if (main) setMainFilter((prev) => (prev === main ? prev : main));
-
-      const sub = params.get('sub');
-      if (sub) setSubFilter((prev) => (prev === sub ? prev : sub));
-
-      const ren = params.get('rename');
-      if (ren === 'all' || ren === 'renamed' || ren === 'unrenamed') {
-        setRenameFilter((prev) => (prev === ren ? prev : ren));
-      }
-
-      const elem = params.get('element');
-      if (elem) {
-        const firstElem = elem.split(',')[0].toLowerCase();
-        if (
-          ['all', 'final', 'fire', 'ice', 'volt', 'phys', 'super'].includes(firstElem)
-        ) {
-          setElementFilter((prev) => (prev === firstElem ? prev : (firstElem as MultypeElementFilter)));
-        }
-      }
-
-      const pal = params.get('palette') || params.get('theme');
-      if (pal === 'light' || pal === 'dark') {
-        setPalette((prev) => (prev === pal ? prev : pal));
-      }
-    }
-
-    applyUrlParams();
-
+    // The initial URL is parsed on the server. Restore removed filters on browser navigation.
     function onPopState() {
-      applyUrlParams();
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get('q');
+      setMode(resolveMultypeDisplay(params.get('mode'), q));
+      setSearch(q ?? '');
+      setServer(resolveBuffServer(params.get('server'), q, params.get('mode')));
+      setDensity(params.get('density') === 'full' ? 'full' : 'compact');
+      setPurpose(resolvePurpose(params.get('purpose'), params.get('sub')));
+      setMainFilter(params.get('main') || 'all');
+      setSubFilter(params.get('sub') || 'all');
+      const elem = params.get('element')?.split(',')[0].toLowerCase() || 'all';
+      setElementFilter(['final', 'fire', 'ice', 'volt', 'phys', 'super'].includes(elem)
+        ? elem as MultypeElementFilter : 'all');
     }
 
     function onKeyDown(e: KeyboardEvent) {
@@ -460,37 +236,21 @@ export function MultypeView({
     if (typeof window === 'undefined') return;
 
     const params = new URLSearchParams();
-    if (mode !== 'ai-guess') params.set('mode', mode);
+    if (mode !== resolveMultypeDisplay(null, search.trim())) params.set('mode', mode);
+    if (server !== resolveBuffServer(null, search, mode)) params.set('server', server);
+    if (density !== 'compact') params.set('density', density);
+    if (mode === 'calculator' && purpose !== resolvePurpose(null, subFilter)) params.set('purpose', purpose);
     if (search.trim()) params.set('q', search.trim());
     if (mainFilter !== 'all') params.set('main', mainFilter);
     if (subFilter !== 'all') params.set('sub', subFilter);
-    if (renameFilter !== 'all') params.set('rename', renameFilter);
     if (elementFilter !== 'all') params.set('element', elementFilter);
-    if (palette !== 'dark') params.set('palette', palette);
 
     const qs = params.toString();
     const newUrl = qs
       ? `${window.location.pathname}?${qs}${window.location.hash}`
       : `${window.location.pathname}${window.location.hash}`;
     window.history.replaceState({}, '', newUrl);
-  }, [mode, search, mainFilter, subFilter, renameFilter, elementFilter, palette]);
-
-  // Handle Guide Click
-  const handleGuideClick = () => {
-    setGuideClicked(true);
-    try {
-      localStorage.setItem(STORAGE_GUIDE_KEY, 'true');
-      document.cookie = `${STORAGE_GUIDE_KEY}=1; path=/; max-age=31536000; SameSite=Lax`;
-    } catch {}
-  };
-
-  // Handle Theme Change
-  const handleThemeChange = (newPalette: MultypePalette) => {
-    setPalette(newPalette);
-    try {
-      document.cookie = `${STORAGE_THEME_KEY}=${newPalette}; path=/; max-age=31536000; SameSite=Lax`;
-    } catch {}
-  };
+  }, [mode, server, density, purpose, search, mainFilter, subFilter, elementFilter]);
 
   // Compute Global Stats
   const globalStats = useMemo(() => {
@@ -501,15 +261,15 @@ export function MultypeView({
   const filterState: MultypeFilterState = useMemo(() => {
     return {
       mode,
+      server,
+      density,
+      purpose,
       search,
       mainFilter,
       subFilter,
-      renameFilter,
       elementFilter,
-      palette,
-      scale,
     };
-  }, [mode, search, mainFilter, subFilter, renameFilter, elementFilter, palette, scale]);
+  }, [mode, server, density, purpose, search, mainFilter, subFilter, elementFilter]);
 
   // Compute View Model
   const viewModel = useMemo(() => {
@@ -518,83 +278,63 @@ export function MultypeView({
       baseData.renames,
       filterState,
       currentLocale,
-      baseData.aiGuesses
+      baseData.aiGuesses,
+      owners,
+      rules,
+      ruleSources
     );
-  }, [baseData, filterState, currentLocale]);
+  }, [baseData, filterState, currentLocale, owners, rules, ruleSources]);
 
   // Zoom handlers
-  const handleZoomIn = () => setScale((s) => Math.min(1.5, Math.round((s + 0.1) * 10) / 10));
+  const handleZoomIn = () => setScale((s) => Math.min(2.5, Math.round((s + 0.1) * 10) / 10));
   const handleZoomOut = () => setScale((s) => Math.max(0.4, Math.round((s - 0.1) * 10) / 10));
   const handleZoomReset = () => setScale(DEFAULT_SCALE);
 
   const handleZoomFit = () => {
-    if (!tableContainerRef.current || !tableInnerRef.current) return;
-    const containerWidth = tableContainerRef.current.clientWidth - 32;
-    const tableWidth = tableInnerRef.current.scrollWidth / scale;
+    const container = tableContainerRef.current;
+    const inner = container?.querySelector<HTMLElement>(`.${styles.tableInner}`);
+    if (!container || !inner) return;
+    const style = getComputedStyle(container);
+    const containerWidth = container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const tableWidth = inner.scrollWidth * BASE_ZOOM;
     if (tableWidth > 0 && containerWidth > 0) {
       const fitScale = Math.min(1.0, Math.max(0.4, containerWidth / tableWidth));
-      setScale(Math.round(fitScale * 100) / 100);
+      setScale(Math.floor(fitScale * 100) / 100);
     }
   };
 
   const handleResetFilters = () => {
-    setMode('ai-guess');
+    setMode('calculator');
+    setServer('gacha');
+    setDensity('compact');
+    setPurpose('attack');
     setSearch('');
     setMainFilter('all');
     setSubFilter('all');
-    setRenameFilter('all');
     setElementFilter('all');
   };
 
-  // Wheel scroll forwarding & cleanup
-  const activeWheelCleanupRef = useRef<(() => void) | null>(null);
-
-  const cleanupWheel = useCallback(() => {
-    if (activeWheelCleanupRef.current) {
-      activeWheelCleanupRef.current();
-      activeWheelCleanupRef.current = null;
-    }
-  }, []);
-
-  // Tooltip handlers
   const handleCellPointerEnter = useCallback(
     (item: MultypeValueItem, e: React.PointerEvent<HTMLDivElement>) => {
-      cleanupWheel();
-      const el = e.currentTarget;
-      const rect = el.getBoundingClientRect();
-      tooltipRef.current?.show(item, rect, mode === 'ai-guess');
-
-      const onWheel = (event: WheelEvent) => {
-        if (tooltipRef.current?.isScrollable()) {
-          event.preventDefault();
-          event.stopPropagation();
-          tooltipRef.current.scrollBy(event.deltaY);
-        }
-      };
-
-      el.addEventListener('wheel', onWheel, { passive: false });
-      activeWheelCleanupRef.current = () => {
-        el.removeEventListener('wheel', onWheel);
-      };
-    },
-    [mode, cleanupWheel]
+      if (e.pointerType !== 'touch') tooltipRef.current?.show(item, e.currentTarget.getBoundingClientRect());
+    }, []
   );
 
   const handleSubHeaderPointerEnter = useCallback(
     (label: string, e: React.PointerEvent<HTMLSpanElement>) => {
-      cleanupWheel();
+      if (e.pointerType === 'touch') return;
       const rect = e.currentTarget.getBoundingClientRect();
-      tooltipRef.current?.showLabel(label, rect.left + rect.width / 2, rect.top - 8);
+      tooltipRef.current?.showLabel(label, rect.left + rect.width / 2, rect.top, rect.bottom);
     },
-    [cleanupWheel]
+    []
   );
 
   const handleMainHeaderPointerEnter = useCallback(
     (label: string, e: React.PointerEvent<HTMLDivElement>) => {
-      cleanupWheel();
-      tooltipRef.current?.showLabel(label, e.clientX, e.clientY, true);
+      if (e.pointerType === 'touch') return;
+      tooltipRef.current?.showLabel(label, e.clientX, e.clientY);
     },
-    [cleanupWheel]
+    []
   );
 
   const handleMainHeaderPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -602,13 +342,17 @@ export function MultypeView({
   }, []);
 
   const handleCellPointerLeave = useCallback(() => {
-    cleanupWheel();
-    tooltipRef.current?.resetScroll();
     tooltipRef.current?.hide();
-  }, [cleanupWheel]);
+  }, []);
 
-  const handleCopyOriginal = useCallback(
-    async (item: MultypeValueItem, event?: React.MouseEvent<HTMLDivElement>) => {
+  useLayoutEffect(() => {
+    handleCellPointerLeave();
+    const table = tableContainerRef.current;
+    if (table) table.scrollLeft = table.scrollTop = 0;
+  }, [mode, server, purpose, search, mainFilter, subFilter, elementFilter, handleCellPointerLeave]);
+
+  const handleCellActivate = useCallback(
+    async (item: MultypeValueItem, category: SourceCategory, event?: React.MouseEvent<HTMLDivElement>) => {
       if (event) {
         const selection = window.getSelection();
         if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
@@ -617,6 +361,10 @@ export function MultypeView({
         }
       }
 
+      if (item.sourceKey) {
+        tooltipRef.current?.open(item, category);
+        return;
+      }
       const originalName = item.originalLabel.trim();
       if (!originalName) return;
 
@@ -624,7 +372,7 @@ export function MultypeView({
       const copied = await copyText(originalName);
 
       const message = copied
-        ? copy.copiedOriginal.replace('{key}', originalName)
+        ? copy.copiedOriginal.replace('{key}', buffFileLabel(originalName))
         : copy.copyOriginalFailed;
       setCopyNotice(message);
       if (copyNoticeTimerRef.current) clearTimeout(copyNoticeTimerRef.current);
@@ -640,38 +388,11 @@ export function MultypeView({
         <div className={styles.heroContent}>
           <p className={styles.eyebrow}>{copy.eyebrow}</p>
           <h1 className={styles.title}>{copy.title}</h1>
-          <p className={styles.subtitle}>{copy.subtitle}</p>
+          <p className={styles.subtitle}>{mode === 'linked' ? copy.scanHint : copy.subtitle}</p>
         </div>
 
         <div className={styles.heroActions}>
-          <div className={styles.themeBar}>
-            <div className={styles.themeControl}>
-              <span className={styles.themeLabel}>{copy.palette}</span>
-              <div className={styles.themeSwitch} role="group" aria-label={translateUiText("Table color theme", activeLocale)}>
-                <button
-                  className={`${styles.themeButton} ${palette === 'light' ? styles.themeButtonActive : ''}`}
-                  type="button"
-                  onClick={() => handleThemeChange('light')}
-                >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-                  </svg>
-                  <span>{copy.paletteLight}</span>
-                </button>
-                <button
-                  className={`${styles.themeButton} ${palette === 'dark' ? styles.themeButtonActive : ''}`}
-                  type="button"
-                  onClick={() => handleThemeChange('dark')}
-                >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                  </svg>
-                  <span>{copy.paletteDark}</span>
-                </button>
-              </div>
-            </div>
-
+          <div className={styles.heroTools}>
             {/* Version Card & Popover */}
             <div
               ref={versionCardRef}
@@ -732,187 +453,146 @@ export function MultypeView({
               )}
             </div>
 
-            <Link
-              href="/datamine/multype/guide/"
-              onClick={handleGuideClick}
-              className={`${styles.guideLink} ${guideClicked ? styles.guideLinkRegular : styles.guideLinkRainbow}`}
-              title={copy.guideTitle}
-            >
-              <span className={styles.guideLinkInner}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="16" x2="12" y2="12" />
-                  <line x1="12" y1="8" x2="12.01" y2="8" />
-                </svg>
-                <span>{copy.guideButton}</span>
-              </span>
-            </Link>
+            <MultypeGuideLink locale={currentLocale} />
+          </div>
+          <div className={styles.tableShortcut}>
+            <span className={styles.summaryStat}>
+              <strong>{globalStats.totalBuffs.toLocaleString(currentLocale)}</strong> {copy.buffs}
+            </span>
+            <a href="#table" className={styles.focusLink}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M7 13l5 5 5-5M7 6l5 5 5-5" />
+              </svg>
+              <span>{copy.focusTable}</span>
+            </a>
           </div>
         </div>
       </section>
 
-      {/* Summary Strip */}
-      <div className={styles.summaryStrip}>
-        <span className={styles.summaryStat}>
-          {copy.total}: <strong>{globalStats.totalCategories}</strong> {copy.categories}
-        </span>
-        <span className={styles.summarySep}>•</span>
-        <span className={styles.summaryStat}>
-          <strong>{globalStats.totalSubcategories}</strong> {copy.subcategories}
-        </span>
-        <span className={styles.summarySep}>•</span>
-        <span className={styles.summaryStat}>
-          <strong>{globalStats.totalBuffs.toLocaleString()}</strong> {copy.buffs}
-        </span>
-        <span className={styles.summarySep}>•</span>
-        <span className={styles.summaryFile}>
-          {copy.sourceFile}: <code>{baseData.sourceFile}</code>
-        </span>
-
-        <a href="#table" className={styles.focusLink}>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M7 13l5 5 5-5M7 6l5 5 5-5" />
-          </svg>
-          <span>{copy.focusTable}</span>
-        </a>
-      </div>
-
       {/* Toolbar & Filters */}
       <div className={styles.toolbar}>
-        {/* Row 1: Legacy-style labeled control groups */}
         <div className={styles.toolbarTopRow}>
-          <div className={styles.controlGroups}>
-          <div className={styles.controlGroup}>
-            <span className={styles.groupLabel}>{copy.displayMode}</span>
-            <div className={styles.displayModeOptions}>
-            <div className={styles.segmentedGroup} role="group" aria-label={copy.displayMode}>
-            <button
-              type="button"
-              className={`${styles.segmentBtn} ${mode === 'renamed' ? styles.segmentBtnActive : ''}`}
-              onClick={() => setMode('renamed')}
-              aria-pressed={mode === 'renamed'}
-            >
-              {copy.renamed}
-            </button>
-            <button
-              type="button"
-              className={`${styles.segmentBtn} ${mode === 'combined' ? styles.segmentBtnActive : ''}`}
-              onClick={() => setMode('combined')}
-              aria-pressed={mode === 'combined'}
-            >
-              {copy.combined}
-            </button>
-            <button
-              type="button"
-              className={`${styles.segmentBtn} ${mode === 'datamined' ? styles.segmentBtnActive : ''}`}
-              onClick={() => setMode('datamined')}
-              aria-pressed={mode === 'datamined'}
-            >
-              {copy.datamined}
-            </button>
-            <button
-              type="button"
-              className={`${styles.segmentBtn} ${styles.aiGuessBtn} ${mode === 'ai-guess' ? styles.aiGuessBtnActive : ''}`}
-              onClick={() => setMode('ai-guess')}
-              aria-pressed={mode === 'ai-guess'}
-            >
-              <svg className={styles.aiGuessIcon} viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M8 1.5l.75 2.25L11 4.5l-2.25.75L8 7.5l-.75-2.25L5 4.5l2.25-.75L8 1.5Z" />
-                <path d="M12.5 8l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5.5-1.5Z" />
-                <path d="M5.25 8.5l.75 2.25 2.25.75-2.25.75-.75 2.25-.75-2.25-2.25-.75 2.25-.75.75-2.25Z" />
-              </svg>
-              <span>{copy.aiGuess}</span>
-            </button>
+          <div className={styles.sourceControls}>
+            <div className={styles.switchGroup} role="group" aria-label={copy.displayMode}>
+              <span className={styles.groupLabel}>{copy.displayMode}</span>
+              <SegmentedGroup className={`${styles.segmentedGroup} ${styles.displayModes}`}>
+                <button type="button" className={styles.segmentBtn} onClick={() => changeMode('calculator')} aria-pressed={mode === 'calculator'}>
+                  {copy.calculator}
+                </button>
+                <button type="button" className={styles.segmentBtn} onClick={() => changeMode('linked')} aria-pressed={mode === 'linked'}>
+                  {copy.scanResults}
+                </button>
+                <button type="button" className={styles.segmentBtn} onClick={() => changeMode('datamined')} aria-pressed={mode === 'datamined'}>
+                  {copy.datamined}
+                </button>
+              </SegmentedGroup>
             </div>
+            {sourceMode && (
+              <>
+                <div className={styles.switchGroup} role="group" aria-label={copy.server}>
+                  <span className={styles.groupLabel}>{copy.server}</span>
+                  <SegmentedGroup className={styles.segmentedGroup}>
+                    {(['all', 'gacha', 'mmo'] as const).map(key => (
+                      <button type="button" key={key} aria-pressed={server === key}
+                        className={styles.segmentBtn} onClick={() => setServer(key)}>
+                        {key === 'all' ? copy.all : key === 'gacha' ? translateUiText('Gacha', currentLocale) : 'MMO'}
+                      </button>
+                    ))}
+                  </SegmentedGroup>
+                </div>
+                <div className={styles.switchGroup} role="group" aria-label={copy.tableView}>
+                  <span className={styles.groupLabel}>{copy.tableView}</span>
+                  <SegmentedGroup className={styles.segmentedGroup}>
+                    {(['compact', 'full'] as const).map(key => (
+                      <button type="button" key={key} aria-pressed={density === key}
+                        className={styles.segmentBtn} onClick={() => setDensity(key)}>
+                        {key === 'compact' ? copy.compact : copy.fullTable}
+                      </button>
+                    ))}
+                  </SegmentedGroup>
+                </div>
+                {mode === 'calculator' && (
+                  <div className={styles.switchGroup} role="group" aria-label={copy.purpose}>
+                    <span className={styles.groupLabel}>{copy.purpose}</span>
+                    <SegmentedGroup className={styles.segmentedGroup}>
+                      {(['all', 'attack', 'defense'] as const).map(key => (
+                        <button type="button" key={key} aria-pressed={purpose === key}
+                          className={styles.segmentBtn} onClick={() => {
+                            if (key === purpose) return;
+                            setPurpose(key);
+                            setMainFilter('all');
+                            setSubFilter('all');
+                          }}>
+                          {copy[key]}
+                        </button>
+                      ))}
+                    </SegmentedGroup>
+                  </div>
+                )}
+              </>
+            )}
           </div>
-          </div>
-
-          {/* Element Filter Pills */}
           <div className={styles.controlGroup}>
-          <span className={styles.groupLabel}>{copy.renameStatus}</span>
-          <div className={styles.filterPills} role="group" aria-label={copy.renameStatus}>
-            {(
-              [
-                ['all', copy.all],
-                ['renamed', copy.renamedOnly],
-                ['unrenamed', copy.unrenamedOnly],
-              ] as const
-            ).map(([key, label]) => (
-              <FilterChip
-                key={key}
-                value={key}
-                variant={key === 'all' ? 'all' : 'default'}
-                active={renameFilter === key}
-                onClick={() => setRenameFilter(key)}
-              >
-                {label}
-              </FilterChip>
-            ))}
-          </div>
-          </div>
-
-          <div className={styles.controlGroup}>
-          <span className={styles.groupLabel}>{copy.elementCategory}</span>
-          <div className={styles.filterPills} role="group" aria-label={copy.elementCategory}>
-            {(
-              [
-                ['all', copy.elemAll],
-                ['final', copy.elemFinal],
-                ['phys', copy.elemPhys],
-                ['fire', copy.elemFire],
-                ['ice', copy.elemIce],
-                ['volt', copy.elemVolt],
-                ['super', copy.elemSuper],
-              ] as const
-            ).map(([key, label]) => (
-              <FilterChip
-                key={key}
-                value={key}
-                variant={
-                  key === 'all'
-                    ? 'all'
-                    : key === 'final'
-                      ? 'final'
+            <span className={styles.groupLabel}>{copy.elementCategory}</span>
+            <div className={styles.filterPills} role="group" aria-label={copy.elementCategory}>
+              {(
+                [
+                  ['all', copy.elemAll],
+                  ['final', copy.elemFinal],
+                  ['phys', copy.elemPhys],
+                  ['fire', copy.elemFire],
+                  ['ice', copy.elemIce],
+                  ['volt', copy.elemVolt],
+                  ['super', copy.elemSuper],
+                ] as const
+              ).map(([key, label]) => (
+                <FilterChip
+                  key={key}
+                  value={key}
+                  variant={
+                    key === 'all'
+                      ? 'all'
+                      : key === 'final'
+                        ? 'final'
+                        : key === 'fire'
+                          ? 'flame'
+                          : key === 'ice'
+                            ? 'frost'
+                            : key === 'volt'
+                              ? 'volt'
+                              : key === 'phys'
+                                ? 'phys'
+                                : key === 'super'
+                                  ? 'altered'
+                                  : 'default'
+                  }
+                  active={elementFilter === key}
+                  icon={
+                    key === 'final'
+                      ? <span aria-hidden="true">☆</span>
                       : key === 'fire'
-                        ? 'flame'
+                        ? '/datamine/shared/assets/icons/elements/elem_fire.webp'
                         : key === 'ice'
-                          ? 'frost'
+                          ? '/datamine/shared/assets/icons/elements/elem_frost.webp'
                           : key === 'volt'
-                            ? 'volt'
+                            ? '/datamine/shared/assets/icons/elements/elem_volt.webp'
                             : key === 'phys'
-                              ? 'phys'
+                              ? '/datamine/shared/assets/icons/elements/elem_phys.webp'
                               : key === 'super'
-                                ? 'altered'
-                                : 'default'
-                }
-                active={elementFilter === key}
-                icon={
-                  key === 'final'
-                    ? <span aria-hidden="true">☆</span>
-                    : key === 'fire'
-                      ? '/datamine/shared/assets/icons/elements/elem_fire.webp'
-                      : key === 'ice'
-                        ? '/datamine/shared/assets/icons/elements/elem_frost.webp'
-                        : key === 'volt'
-                          ? '/datamine/shared/assets/icons/elements/elem_volt.webp'
-                          : key === 'phys'
-                            ? '/datamine/shared/assets/icons/elements/elem_phys.webp'
-                            : key === 'super'
-                              ? '/datamine/shared/assets/icons/elements/elem_altered.webp'
-                              : undefined
-                }
-                onClick={() => setElementFilter(key)}
-              >
-                {label}
-              </FilterChip>
-            ))}
-          </div>
-          </div>
+                                ? '/datamine/shared/assets/icons/elements/elem_altered.webp'
+                                : undefined
+                  }
+                  onClick={() => setElementFilter(key)}
+                >
+                  {label}
+                </FilterChip>
+              ))}
+            </div>
           </div>
 
           <div className={styles.toolbarActions}>
             <div className={styles.controlGroup}>
-              <span className={styles.groupLabel}>{copy.tableScale}</span>
+              <span className={styles.groupLabel}>{copy.tableScale}<span className={styles.pinchHint}> · {copy.pinchHint}</span></span>
               <div className={styles.zoomGroup} role="group" aria-label={copy.tableScale}>
                 <button type="button" className={styles.actionBtn} onClick={handleZoomOut} title={copy.zoomOut} aria-label={copy.zoomOut}>−</button>
                 <button type="button" className={styles.actionBtn} onClick={handleZoomReset} title={copy.zoomResetTitle}>{Math.round(scale * 100)}%</button>
@@ -922,14 +602,13 @@ export function MultypeView({
             </div>
 
             <div className={styles.exportActions}>
-              <button type="button" className={`${styles.actionBtn} ${styles.actionBtnPrimary}`} onClick={() => exportMultypeJson(viewModel, mode)} title={copy.exportJsonAria}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
-                <span>{copy.exportJson}</span>
-              </button>
-              <button type="button" className={`${styles.actionBtn} ${styles.actionBtnPrimary}`} onClick={() => exportMultypeTableToPng(viewModel, palette)} title={copy.exportTableImage}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg>
-                <span>PNG</span>
-              </button>
+              <Tooltip portal dismissOnAction align="end" content={copy.exportJsonAria}>
+                <button type="button" className={`${styles.actionBtn} ${styles.actionBtnPrimary}`} onClick={() => exportMultypeJson(viewModel, mode)}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+                  <span>{copy.exportJson}</span>
+                </button>
+              </Tooltip>
+              <PngExportButton model={viewModel} mode={mode} icons={icons} copy={copy} locale={currentLocale} />
             </div>
           </div>
         </div>
@@ -941,7 +620,8 @@ export function MultypeView({
             <CatalogSearch
               value={search}
               onChange={setSearch}
-              placeholder={copy.searchPlaceholder}
+              debounceMs={130}
+              placeholder={mode === 'datamined' ? copy.rawSearch : copy.searchPlaceholder}
             />
           </div>
 
@@ -951,12 +631,12 @@ export function MultypeView({
               label=""
               ariaLabel={copy.main}
               value={mainFilter}
-              onChange={setMainFilter}
+              onChange={value => { setMainFilter(value); setSubFilter('all'); }}
               options={[
                 { value: 'all', label: copy.allMain },
                 ...viewModel.mainOptions.map((key) => ({
                   value: key,
-                  label: isRu ? CATEGORY_LABELS_RU[key] || key : translateUiText(baseData.renames.mainRenames?.[key] || key, currentLocale),
+                  label: mode === 'datamined' ? key : categoryLabel(key, currentLocale, baseData.renames),
                 })),
               ]}
             />
@@ -971,13 +651,15 @@ export function MultypeView({
               onChange={setSubFilter}
               options={[
                 { value: 'all', label: copy.allSub },
-                ...viewModel.subOptions.map((key) => ({ value: key, label: key })),
+                ...viewModel.subOptions.map((key) => ({
+                  value: key,
+                  label: mode === 'datamined' ? key : attributeLabel(mainFilter, key, currentLocale, baseData.renames),
+                })),
               ]}
             />
           </div>
-
+          <button type="button" className={styles.actionBtn} onClick={handleResetFilters}>{copy.resetFilters}</button>
         </div>
-
       </div>
 
       {copyNotice && (
@@ -990,10 +672,12 @@ export function MultypeView({
       <div
         className={styles.tableContainer}
         id="table"
+        aria-busy={currentLocale !== activeLocale}
+        role="region"
+        tabIndex={0}
+        aria-label={copy.currentFilteredTable}
         ref={tableContainerRef}
-        data-multype-palette={palette}
         onScroll={() => {
-          cleanupWheel();
           tooltipRef.current?.hide();
         }}
       >
@@ -1010,134 +694,64 @@ export function MultypeView({
             </button>
           </div>
         ) : (
-          <div
-            className={styles.tableInner}
-            ref={tableInnerRef}
-            style={{ transform: `scale(${scale})` }}
-          >
-            {viewModel.groups.map((group) => (
+          <MultypeGrid
+            groups={viewModel.groups}
+            columnLabel={copy.subColumns}
+            onScaleChange={setScale}
+            scale={scale}
+            handleMainHeaderPointerEnter={handleMainHeaderPointerEnter}
+            handleMainHeaderPointerMove={handleMainHeaderPointerMove}
+            handleSubHeaderPointerEnter={handleSubHeaderPointerEnter}
+            handleCellPointerLeave={handleCellPointerLeave}
+            renderCell={(val, main, sub) => (
               <div
-                key={group.mainKey}
-                className={styles.mainColumn}
-                style={{ borderColor: group.accentLine }}
-              >
-                {/* Main Header */}
-                <div
-                  className={styles.mainHeader}
-                  style={{
-                    backgroundColor: palette === 'light' ? 'rgba(16, 13, 20, 0.95)' : group.accentWash,
-                    borderColor: group.accentLine,
-                    boxShadow: `inset 0 3px 0 0 ${group.accent}`,
-                  }}
-                  onPointerEnter={(e) =>
-                    handleMainHeaderPointerEnter(
-                      group.displayLabel ||
-                        (group.mainKey === 'NoModule'
-                          ? copy.generalCategory
-                          : group.mainKey),
-                      e
-                    )
+                key={val.sourceKey ?? val.primaryValueKey}
+                className={`${styles.valueCard} ${
+                  val.sources ? styles.valueCardRenamed : ''
+                }`}
+                onPointerEnter={(e) => handleCellPointerEnter(val, e)}
+                onPointerLeave={handleCellPointerLeave}
+                onClick={(e) => void handleCellActivate(val, {main, sub}, e)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    void handleCellActivate(val, {main, sub});
                   }
-                  onPointerMove={handleMainHeaderPointerMove}
-                  onPointerLeave={handleCellPointerLeave}
-                >
-                  <div
-                    className={styles.mainHeaderTitle}
-                    style={{ color: palette === 'light' ? '#f5f0f8' : group.accent }}
-                  >
-                    {group.displayLabel}
-                  </div>
-                  <div className={styles.mainHeaderMeta}>
-                    {group.subColumns.length} {copy.subColumns}
-                  </div>
-                </div>
-
-                {/* Sub Columns Grid */}
-                <div className={styles.subGrid}>
-                  {group.subColumns.map((sub) => (
-                    <div
-                      key={sub.subKey}
-                      className={styles.subColumn}
-                      style={{
-                        backgroundColor: palette === 'light' ? sub.surface.accentSoft : undefined,
-                        borderColor: sub.surface.accentLine,
-                      }}
-                    >
-                      {/* Sub Header */}
-                      <div
-                        className={styles.subHeader}
-                        style={{
-                          backgroundColor: sub.surface.accentPanel,
-                          borderColor: sub.surface.accentLine,
-                          color: sub.surface.accentInk,
-                        }}
-                      >
-                        <span
-                          onPointerEnter={(e) => handleSubHeaderPointerEnter(sub.displayLabel, e)}
-                          onPointerLeave={handleCellPointerLeave}
-                        >
-                          {sub.displayLabel}
-                        </span>
-                        <span className={styles.subHeaderCount}>
-                          ({sub.values.length})
-                        </span>
-                      </div>
-
-                      {/* Values List */}
-                      <div className={styles.valueList}>
-                        {sub.values.map((val) => (
-                          <div
-                            key={val.primaryValueKey}
-                            className={`${styles.valueCard} ${
-                              mode === 'ai-guess' && val.hasRename
-                                ? styles.valueCardAiManual
-                                : val.hasRename || (
-                                mode === 'ai-guess' &&
-                                Boolean(val.aiGuessLabel) &&
-                                val.aiGuessLabel !== val.originalLabel
-                              ) ? styles.valueCardRenamed : ''
-                            }`}
-                            onPointerEnter={(e) => handleCellPointerEnter(val, e)}
-                            onPointerLeave={handleCellPointerLeave}
-                            onClick={(e) => void handleCopyOriginal(val, e)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                void handleCopyOriginal(val);
-                              }
-                            }}
-                            onFocus={e => tooltipRef.current?.show(val, e.currentTarget.getBoundingClientRect(), mode === 'ai-guess')}
-                            onBlur={handleCellPointerLeave}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={[copy.copyOriginalAria.replace('{key}', val.originalLabel),
-                              mode === 'ai-guess' && val.tiedCandidates.length ? copy.tiedMatches : '',
-                            ].filter(Boolean).join('. ')}
-                          >
-                            <span className={styles.valueLabel}>
-                              {val.displayLabel}
-                            </span>
-                            {mode === 'ai-guess' && val.tiedCandidates.length > 0 && (
-                              <span className={styles.dedupeBadge} title={copy.tiedMatches}>?</span>
-                            )}
-                            {val.allValueKeys.length > 1 && (
-                              <span className={styles.dedupeBadge}>
-                                x{val.allValueKeys.length}
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                }}
+                onFocus={e => {
+                  tooltipRef.current?.show(val, e.currentTarget.getBoundingClientRect());
+                }}
+                aria-haspopup={val.sourceKey ? 'dialog' : undefined}
+                onBlur={handleCellPointerLeave}
+                role="button"
+                tabIndex={0}
+                aria-label={[buffFileLabel(val.displayLabel), val.effectDetails, val.sources ? undefined : val.sourceKey ? copy.unlinked : copy.copyOriginalAria.replace('{key}', val.originalLabel)].filter(Boolean).join('. ')}
+              >
+                {icons && val.sources?.[0] && <SourceIcon source={val.sources[0]} icons={icons} passive={val.sharedPassive} />}
+                <span className={styles.valueLabel} data-source={val.sourceKey ? true : undefined}>
+                  {val.sources && val.displayLabel.includes(' · ') ? <>
+                    <strong>{val.displayLabel.slice(0, val.displayLabel.indexOf(' · '))}</strong>
+                    <span>{val.sources[0].slot.startsWith('skill/')
+                      ? wrapIdentifier(val.displayLabel.slice(val.displayLabel.indexOf(' · ') + 3))
+                      : val.displayLabel.slice(val.displayLabel.indexOf(' · ') + 3)}</span>
+                  </> : val.sourceKey && !val.sources ? <>
+                    <strong>{buffFileLabel(val.displayLabel)}</strong>
+                    <span>{copy.unlinked}</span>
+                  </> : buffFileLabel(val.displayLabel)}
+                  {val.effectLabel && <span className={styles.effectLabel}>{val.effectLabel}</span>}
+                </span>
+                {mode !== 'calculator' && val.allValueKeys.length > 1 && (
+                  <span className={styles.dedupeBadge}>
+                    x{val.allValueKeys.length}
+                  </span>
+                )}
               </div>
-            ))}
-          </div>
+            )}
+          />
         )}
       </div>
 
-      <MultypeHoverTooltip ref={tooltipRef} locale={currentLocale} />
+      <MultypeHoverTooltip key={currentLocale} ref={tooltipRef} locale={currentLocale} icons={icons} fileTips={mode === 'linked' ? fileTips : undefined} />
     </div>
   );
 }

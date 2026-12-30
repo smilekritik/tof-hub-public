@@ -18,11 +18,16 @@ for (const locale of ["en", "ru"] as const) {
           : "Multype guide | ToF Hub",
       );
       const example = page.locator('[data-example-key="couant"]');
+      const lesson = page.locator('#tables');
+      const outcomes = lesson.locator('[aria-live] b');
+      await expect(outcomes).toHaveText(["120", "121", "110"]);
+      await lesson.getByRole("combobox", { name: "B" }).selectOption("20");
+      await expect(outcomes).toHaveText(["130", "132", "120"]);
       await expect(async () => {
         await example.click();
         await expect(example).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
       }).toPass();
-      await expect(page.locator("[data-pair-sub-name]")).toHaveText(locale === "ru" ? "ОБЫЧНАЯ" : "Normal");
+      await expect(page.locator("[data-pair-sub-name]")).toHaveText(locale === "ru" ? "Нормал" : "Normal");
       await expect(page.locator("[data-pair-datamined-values]")).toHaveText(
         "Buff_Artifact_SSR012_DamageUp",
       );
@@ -42,7 +47,15 @@ for (const locale of ["en", "ru"] as const) {
       await link.press("Enter");
       await expect(page).toHaveURL(/#simplified$/);
       await expect(page.locator("#simplified h2")).toBeInViewport();
+      await expect(page.locator("#simplified")).toContainText(
+        locale === "ru" ? "Fusion заменяет обе части тяжёлой раны" : "Fusion replaces both parts of Grievous",
+      );
       await expect(link).toHaveAttribute("aria-current", "location");
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      const current = toc.locator('a[aria-current="location"]');
+      await expect(current).toHaveAttribute("href", "#disclaimer");
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await expect(current).toHaveAttribute("href", "#overview");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
