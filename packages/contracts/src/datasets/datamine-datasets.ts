@@ -37,6 +37,34 @@ export const FceIndexDatasetSchema = z.object({
   bosses: z.array(FceIndexBossRawSchema),
 }).passthrough();
 
+const forecastImage = z.string().regex(/^\/game-assets\/webp\/(?:[\w-]+\/)+[\w.-]+\.webp$/);
+export const FceForecastSchema = z.object({
+  baseOrder: z.int().positive(),
+  baseBoss: z.string(),
+  bosses: z.array(z.object({
+    slug: z.string().regex(/^cn-[a-z0-9-]+$/), order: z.int().positive(),
+    boss_id: z.string(), boss_num: z.int(), name: z.string(), name_ru: z.string(),
+    art: z.union([forecastImage, z.literal('')]), preview: z.union([forecastImage, z.literal('')]),
+    mechanics: z.array(z.object({index: z.string(), html: z.string()})),
+    forecast: z.enum(['cn', 'translated']),
+  })),
+});
+export type FceForecast = z.infer<typeof FceForecastSchema>;
+
+const raidId = z.string().regex(/^Team8P_\d+$/);
+const raidCopy = z.object({en: z.string(), ru: z.string(), 'zh-CN': z.string()});
+export const RaidForecastSchema = z.object({
+  baseId: raidId, baseIndex: z.int().positive(), baseBossIds: z.array(z.string()).min(1),
+  raids: z.array(z.object({
+    id: raidId, index: z.int().positive(), title: raidCopy,
+    bosses: z.array(raidCopy).min(1),
+    thumbnail: forecastImage.nullable(), art: forecastImage.nullable(),
+    mechanics: z.array(z.object({index: z.int(), text: raidCopy, icon: forecastImage.nullable()})),
+    translated: z.boolean(),
+  })).min(1).max(10),
+});
+export type RaidForecast = z.infer<typeof RaidForecastSchema>;
+
 export const FceBossDetailDatasetSchema = z.object({
   slug: z.string(),
   order: z.number().int().optional(),
@@ -90,6 +118,51 @@ export const OowCurrentSummaryDatasetSchema = z.object({
   mmoCurrentSeason: OowSeasonSummaryRawSchema.optional(),
   buffs: z.record(z.string(), z.unknown()).optional(),
 }).passthrough();
+
+// Deliberately separate from confirmed shards and the season history.
+export const OowForecastSchema = z.object({
+  season: z.int().positive(),
+  baseSeason: z.int().positive(),
+  baseEndDate: z.iso.date(),
+  cnSeason: z.int().positive(),
+  effectSlots: z.record(z.string(), z.string()).default({}),
+  relatedEffects: z.record(z.string(), z.string()).default({}),
+  startDate: z.iso.date(),
+  endDate: z.iso.date(),
+  floors: z.array(z.object({
+    floor: z.int().positive(),
+    sourceFloor: z.int().positive(),
+    dropBuffs: z.array(z.string()).default([]),
+    stageMutators: z.array(z.string()).default([]),
+    baseMaxHp: z.int().positive(),
+    mobCount: z.int().positive(),
+    effectiveHp: z.int().positive(),
+    maxHp: z.int().positive(),
+    totalHp: z.int().positive(),
+    maxMobEffectiveHp: z.int().positive(),
+    resistPercent: z.number(),
+    enemies: z.array(z.object({
+      wave: z.int().positive(),
+      mob: z.int().positive(),
+      floor: z.int().positive(),
+      key: z.string(),
+      enemyKind: z.enum(['boss', 'elite', 'normal']),
+      inherentBuffs: z.array(z.string()).default([]),
+      combinedHp: z.int().positive(),
+      effectiveHp: z.int().positive(),
+      resistanceInfo: z.object({resistPercent: z.number()}),
+      count: z.int().positive(),
+      codeName: z.string(),
+      nameEn: z.string(),
+      nameRu: z.string(),
+      image: z.string().nullish(),
+      lineupPortraitThumb: z.string().nullish(),
+      imageThumb: z.string().nullable().optional(),
+      hp: z.int().positive(),
+    })).nonempty(),
+  })).nonempty(),
+});
+export type OowForecast = z.infer<typeof OowForecastSchema>;
 
 export const OowEnemyRawSchema = z.object({
   wave: z.number().int().optional(),
@@ -161,6 +234,11 @@ export const BygoneDatasetSchema = z.object({
   generatedAt: z.string().optional(),
   totalFloors: z.number().int().nonnegative(),
   floors: z.array(BygoneFloorRawSchema),
+  forecast: z.array(z.object({
+    floor: z.int().positive(),
+    hp_buff_stacks: z.int().positive(),
+    weakness: z.array(z.record(z.string(), z.unknown())).length(2),
+  })).optional(),
   monsterPools: z.array(z.record(z.string(), z.unknown())).optional(),
 }).passthrough();
 
@@ -186,6 +264,18 @@ export const SeqStageRawSchema = z.object({
   portrait: z.string().nullable().optional(),
   mechanics: z.union([z.string(), z.array(z.string())]).nullable().optional(),
 }).passthrough();
+
+export const SeqForecastSchema = z.object({
+  baseStage: z.int().positive(), baseMaxHealth: z.number().positive(),
+  ratio: z.number().positive(), sampleFrom: z.int().positive(),
+  stages: z.array(z.object({
+    stage: z.int().positive(), enemyCode: z.string(), codename: z.string(),
+    enemyNameEn: z.string().nullable(), enemyNameRu: z.string().nullable(),
+    portrait: forecastImage.nullable(), maxHealth: z.int().positive(), cnMaxHealth: z.number().positive(),
+    forecast: z.literal(true),
+  })),
+});
+export type SeqForecast = z.infer<typeof SeqForecastSchema>;
 
 export const SeqCacheDatasetSchema = z.object({
   meta: z.record(z.string(), z.unknown()).optional(),

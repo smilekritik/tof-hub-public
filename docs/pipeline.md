@@ -312,3 +312,7 @@ No generator invents a missing value or infers a schedule from artwork.
 | Corrupt update | Keep the previous deployment, regenerate and validate before applying. |
 
 Fixture tests cover packaging and contracts. Only a real export proves coverage of a new game update.
+
+## Optional encounter previews
+
+After installing a matching export, run `pnpm exec tsx tools/patch-exporter/scripts/prepare-forecasts.ts` to cache optional CN inputs under `ignore/forecasts`. The downloads share a bounded network window. For separate refreshes use `pnpm exec tsx tools/patch-exporter/scripts/oow-forecast.ts --refresh` or `pnpm exec tsx tools/patch-exporter/scripts/encounter-forecast.ts --refresh`. Translation uses the optional DEEPL_AUTH_KEY environment variable on Windows. Keep credentials out of the repository. Rebuild runtime data after changing inputs. Bygone works from Global data alone. See [Multype](game-data/multype.md) for the calculator inputs.

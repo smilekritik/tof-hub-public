@@ -1,5 +1,5 @@
 {
-  "_note": "Editorial translations of the two hand-added index-0 mechanic lines that have no game string (the game's Boss_hum_<n>_<k>_des keys start at 2). `{name}` is replaced with the boss name of the same culture. Everything else comes from the game's own localization (scripts/lib/fce-localization.cjs).",
+  "_note": "Editorial translations of red notes from the curated EN/RU cards, by boss slug and mechanic index. {name} is the localized boss name. Game prose stays separate.",
   "nan-yin": {
     "0": {
       "de": "Hat 50 % Basis-Schadensreduktion. Nach 5 Paraden wird sie für 1 Min. deaktiviert.",
@@ -11,6 +11,39 @@
       "pt": "Possui 50% de redução de DANO base. Após realizar 5 aparos, ela é desativada por 1 min.",
       "th": "มีการลดความเสียหายพื้นฐาน 50% เมื่อป้องกันสวนสำเร็จ 5 ครั้ง จะปิดใช้งานเป็นเวลา 1 นาที",
       "zh-CN": "自带50%基础减伤。完成5次招架后，减伤失效1分钟。"
+    },
+    "2": {
+      "de": "Ausgewählt wird das Aggro-Ziel.",
+      "es": "Elige al objetivo que tiene la amenaza.",
+      "fr": "La cible choisie est celle qui a l’aggro.",
+      "id": "Target yang dipilih adalah pemegang aggro.",
+      "ja": "選ばれるのはヘイト対象。",
+      "ko": "선택 대상은 어그로를 가진 플레이어입니다.",
+      "pt": "O alvo escolhido é quem tem o aggro.",
+      "th": "เลือกเป้าหมายที่ดึงความสนใจอยู่",
+      "zh-CN": "选中的目标为当前仇恨目标。"
+    },
+    "3": {
+      "de": "Zusätzlich 40 % Schadensreduktion. Nach 5 Paraden verliert sie 20 % ihrer max. LP.",
+      "es": "Reducción de daño adicional del 40 %. Tras 5 paradas, pierde un 20 % de sus PS máx.",
+      "fr": "Réduction des dégâts supplémentaire de 40 %. Après 5 parades, elle perd 20 % de ses PV max.",
+      "id": "Pengurangan DMG tambahan 40%. Setelah 5 parry, ia kehilangan 20% HP maks.",
+      "ja": "被ダメージをさらに40%軽減。5回パリィすると最大HPの20%を失う。",
+      "ko": "피해가 추가로 40% 감소합니다. 5회 패링하면 최대 HP의 20%를 잃습니다.",
+      "pt": "Redução de dano adicional de 40%. Após 5 aparos, ela perde 20% do HP máx.",
+      "th": "ลดดาเมจเพิ่มอีก 40% เมื่อปัดป้องครบ 5 ครั้ง เธอจะเสีย 20% ของ HP สูงสุด",
+      "zh-CN": "额外减伤40%。完成5次招架后，她会损失最大生命值的20%。"
+    },
+    "4": {
+      "de": "Entfernt Hyperkörper nur einmal beim Treffer, nicht fortlaufend über 10 Sek.",
+      "es": "Elimina el hipercuerpo una sola vez al impactar, sin repetir el efecto durante 10 s.",
+      "fr": "Retire l’hypercorps une seule fois à l’impact, sans répéter l’effet pendant 10 s.",
+      "id": "Hyperbody hanya dihapus sekali saat terkena serangan, bukan terus-menerus selama 10 dtk.",
+      "ja": "不屈を解除するのは命中時の一度だけ。10秒間解除し続けるわけではない。",
+      "ko": "적중 시 한 번만 제거합니다. 10초 동안 계속 제거하지는 않습니다.",
+      "pt": "Remove o hipercorpo uma única vez ao acertar, sem repetir o efeito por 10 s.",
+      "th": "ลบไฮเปอร์บอดี้ครั้งเดียวเมื่อโจมตีโดน ไม่ได้ลบต่อเนื่องนาน 10 วินาที",
+      "zh-CN": "仅在命中时移除一次霸体，并非持续移除10秒。"
     }
   },
   "gu-chen": {
@@ -24,6 +57,263 @@
       "pt": "Após um contra-ataque de Phantasia bem-sucedido, {name} perde 9% do PV máx.",
       "th": "หลังจากสวนกลับด้วยแฟนตาเซียสำเร็จ {name} จะสูญเสีย HP สูงสุด 9%",
       "zh-CN": "成功触发幻象反击后，{name}损失9%最大生命值。"
+    },
+    "2": {
+      "de": "Wird alle 10 Sek. für 1 Sek. unverwundbar.",
+      "es": "Se vuelve invulnerable durante 1 s cada 10 s.",
+      "fr": "Devient invulnérable pendant 1 s toutes les 10 s.",
+      "id": "Menjadi kebal selama 1 dtk setiap 10 dtk.",
+      "ja": "10秒ごとに1秒間無敵になる。",
+      "ko": "10초마다 1초 동안 무적 상태가 됩니다.",
+      "pt": "Fica invulnerável por 1 s a cada 10 s.",
+      "th": "เป็นอมตะ 1 วินาทีทุก 10 วินาที",
+      "zh-CN": "每10秒获得1秒无敌。"
+    }
+  },
+  "chaos-armor": {
+    "2": {
+      "de": "Je 20 % verlorene LP steigt die Schadensreduktion um 20 %.",
+      "es": "Por cada 20 % de PS perdidos, la reducción de daño aumenta un 20 %.",
+      "fr": "Chaque tranche de 20 % de PV perdus augmente la réduction des dégâts de 20 %.",
+      "id": "Setiap kehilangan 20% HP, pengurangan DMG naik 20%.",
+      "ja": "HPが20%減るごとに被ダメージ軽減率が20%上昇。",
+      "ko": "HP가 20% 감소할 때마다 피해 감소율이 20% 증가합니다.",
+      "pt": "A cada 20% de HP perdido, a redução de dano aumenta em 20%.",
+      "th": "ทุกครั้งที่เสีย HP 20% อัตราลดดาเมจจะเพิ่มขึ้น 20%",
+      "zh-CN": "每损失20%生命值，减伤提高20%。"
+    }
+  },
+  "iron-tomb": {
+    "2": {
+      "de": "Alle 20 Sek. wird die Schadensreduktion aus dem gesamten LP-Verlust neu berechnet. Für die ersten 20 % gibt es je 1 % verlorene LP 0,25 % Reduktion, danach 0,5 %.",
+      "es": "Cada 20 s se recalcula la reducción de daño según los PS perdidos en total. Hasta el 20 %, cada 1 % perdido otorga un 0,25 % de reducción. A partir de ahí, un 0,5 %.",
+      "fr": "Toutes les 20 s, la réduction des dégâts est recalculée selon le total de PV perdus. Chaque 1 % perdu donne 0,25 % de réduction sur les 20 premiers %, puis 0,5 %.",
+      "id": "Setiap 20 dtk, pengurangan DMG dihitung dari total HP yang hilang. Tiap 1% HP yang hilang memberi 0,25% pengurangan untuk 20% pertama, lalu 0,5%.",
+      "ja": "20秒ごとに失ったHPの合計で被ダメージ軽減率を再計算。最初の20%まではHPを1%失うごとに0.25%、以降は0.5%上昇。",
+      "ko": "20초마다 잃은 HP 총량에 따라 피해 감소율을 다시 계산합니다. 처음 20%까지는 HP를 1% 잃을 때마다 0.25%씩, 이후에는 0.5%씩 증가합니다.",
+      "pt": "A cada 20 s, a redução de dano é recalculada pelo total de HP perdido. Cada 1% perdido concede 0,25% de redução nos primeiros 20% e 0,5% depois disso.",
+      "th": "คำนวณอัตราลดดาเมจใหม่ทุก 20 วินาทีตาม HP ที่เสียไปทั้งหมด ช่วง 20% แรก ทุก 1% ของ HP ที่เสียไปจะเพิ่มการลดดาเมจ 0.25% หลังจากนั้นเพิ่ม 0.5%",
+      "zh-CN": "每20秒按累计损失的生命值重新计算减伤。前20%内每损失1%生命值，减伤提高0.25%，之后每损失1%提高0.5%。"
+    },
+    "3": {
+      "de": "Verursachter Schaden −50 %.",
+      "es": "Daño infligido −50 %.",
+      "fr": "Dégâts infligés −50 %.",
+      "id": "DMG yang diberikan −50%.",
+      "ja": "与ダメージ−50%。",
+      "ko": "가하는 피해가 50% 감소합니다.",
+      "pt": "Dano causado −50%.",
+      "th": "ดาเมจที่ทำได้ลดลง 50%",
+      "zh-CN": "造成的伤害降低50%。"
+    }
+  },
+  "sweetie": {
+    "4": {
+      "de": "Jeder Spieler erleidet 10 % des Schadens der anderen. Dieser Schaden ignoriert Resistenzen und Schadensreduktion (außer Asukas).",
+      "es": "Cada jugador recibe el 10 % del daño que sufren los demás. Este daño ignora las resistencias y la reducción de daño, salvo la de Asuka.",
+      "fr": "Chaque joueur subit 10 % des dégâts reçus par les autres. Ces dégâts ignorent les résistances et la réduction des dégâts, sauf celle d’Asuka.",
+      "id": "Setiap pemain menerima 10% DMG yang diterima pemain lain. DMG ini mengabaikan resistansi dan pengurangan DMG, kecuali milik Asuka.",
+      "ja": "他のプレイヤーが受けたダメージの10%を各自が受ける。このダメージは耐性とダメージ軽減を無視する（アスカの軽減を除く）。",
+      "ko": "각 플레이어는 다른 플레이어가 받은 피해의 10%를 받습니다. 이 피해는 내성과 피해 감소 효과를 무시합니다(아스카의 피해 감소 제외).",
+      "pt": "Cada jogador recebe 10% do dano sofrido pelos demais. Esse dano ignora resistências e redução de dano, exceto a de Asuka.",
+      "th": "ผู้เล่นแต่ละคนรับดาเมจ 10% ของดาเมจที่ผู้เล่นคนอื่นได้รับ ดาเมจนี้ไม่สนค่าต้านทานและการลดดาเมจ ยกเว้นการลดดาเมจของอาสึกะ",
+      "zh-CN": "每名玩家承受其他玩家所受伤害的10%。该伤害无视抗性和减伤效果（明日香的减伤除外）。"
+    }
+  },
+  "merbelle": {
+    "2": {
+      "de": "Zusätzlich 60 % Schadensreduktion.",
+      "es": "Reducción de daño adicional del 60 %.",
+      "fr": "Réduction des dégâts supplémentaire de 60 %.",
+      "id": "Pengurangan DMG tambahan 60%.",
+      "ja": "被ダメージをさらに60%軽減。",
+      "ko": "피해가 추가로 60% 감소합니다.",
+      "pt": "Redução de dano adicional de 60%.",
+      "th": "ลดดาเมจเพิ่มอีก 60%",
+      "zh-CN": "额外减伤60%。"
+    }
+  },
+  "frost-bot": {
+    "1": {
+      "de": "Pro Kugel 20 % Schadensreduktion, maximal 90 %.",
+      "es": "Cada esfera reduce el daño un 20 %, hasta un 90 %.",
+      "fr": "Chaque orbe réduit les dégâts de 20 %, jusqu’à 90 %.",
+      "id": "Setiap bola mengurangi DMG sebesar 20%, maks. 90%.",
+      "ja": "球1個につき被ダメージを20%軽減。上限90%。",
+      "ko": "구체 하나당 피해가 20%씩, 최대 90%까지 감소합니다.",
+      "pt": "Cada esfera reduz o dano em 20%, até 90%.",
+      "th": "ลดดาเมจ 20% ต่อลูก สูงสุด 90%",
+      "zh-CN": "每颗球提供20%减伤，上限90%。"
+    },
+    "2": {
+      "de": "Regeneriert alle 2 Sek. 0,5 % der max. LP.",
+      "es": "Recupera un 0,5 % de los PS máx. cada 2 s.",
+      "fr": "Récupère 0,5 % des PV max toutes les 2 s.",
+      "id": "Memulihkan 0,5% HP maks. setiap 2 dtk.",
+      "ja": "2秒ごとに最大HPの0.5%を回復。",
+      "ko": "2초마다 최대 HP의 0.5%를 회복합니다.",
+      "pt": "Recupera 0,5% do HP máx. a cada 2 s.",
+      "th": "ฟื้นฟู 0.5% ของ HP สูงสุดทุก 2 วินาที",
+      "zh-CN": "每2秒恢复最大生命值的0.5%。"
+    }
+  },
+  "minotaur": {
+    "1": {
+      "de": "Erleidet 80 % weniger Schaden vom aktuellen Aggro-Ziel.",
+      "es": "Recibe un 80 % menos de daño del objetivo que tiene la amenaza.",
+      "fr": "Les dégâts infligés par la cible de l’aggro sont réduits de 80 %.",
+      "id": "DMG dari target aggro berkurang 80%.",
+      "ja": "ヘイト対象から受けるダメージを80%軽減。",
+      "ko": "어그로 대상에게 받는 피해가 80% 감소합니다.",
+      "pt": "Recebe 80% menos dano do alvo de aggro.",
+      "th": "ลดดาเมจที่ได้รับจากเป้าหมายที่ดึงความสนใจอยู่ 80%",
+      "zh-CN": "受到仇恨目标的伤害降低80%。"
+    }
+  },
+  "rudolph": {
+    "2": {
+      "de": "Erleidet von vorne 60 % weniger Schaden.",
+      "es": "Recibe un 60 % menos de daño frontal.",
+      "fr": "Dégâts reçus de face réduits de 60 %.",
+      "id": "DMG dari depan berkurang 60%.",
+      "ja": "正面からの被ダメージを60%軽減。",
+      "ko": "정면에서 받는 피해가 60% 감소합니다.",
+      "pt": "Recebe 60% menos dano pela frente.",
+      "th": "ลดดาเมจที่ได้รับจากด้านหน้า 60%",
+      "zh-CN": "受到的正面伤害降低60%。"
+    }
+  },
+  "sobek": {
+    "1": {
+      "de": "Wer die Aggro hat, verliert 100 % Krit-Rate.",
+      "es": "La probabilidad de crítico del objetivo que tiene la amenaza se reduce un 100 %.",
+      "fr": "Le taux de critique de la cible de l’aggro baisse de 100 %.",
+      "id": "Crit Rate target aggro turun 100%.",
+      "ja": "ヘイト対象の会心率が100%低下。",
+      "ko": "어그로 대상의 치명타율이 100% 감소합니다.",
+      "pt": "A taxa de crítico do alvo de aggro cai em 100%.",
+      "th": "อัตราคริติคอลของผู้ที่ดึงความสนใจอยู่ลดลง 100%",
+      "zh-CN": "仇恨目标的暴击率降低100%。"
+    },
+    "4": {
+      "de": "Wird immun gegen Kontrolleffekte.",
+      "es": "Se vuelve inmune a los efectos de control.",
+      "fr": "Devient insensible aux effets de contrôle.",
+      "id": "Menjadi kebal terhadap efek kontrol.",
+      "ja": "制御効果を無効化。",
+      "ko": "제어 효과에 면역이 됩니다.",
+      "pt": "Torna-se imune a efeitos de controle.",
+      "th": "ได้รับภูมิคุ้มกันต่อเอฟเฟกต์ควบคุม",
+      "zh-CN": "免疫控制效果。"
+    }
+  },
+  "singer": {
+    "4": {
+      "de": "Der Debuff senkt den Basis-ANG um 30 % (Coco-Matrix).",
+      "es": "La desventaja reduce el ATQ base un 30 % (matriz de Coco).",
+      "fr": "Le malus réduit l’ATQ de base de 30 % (matrice de Coco).",
+      "id": "Debuff mengurangi ATK dasar sebesar 30% (matriks Coco).",
+      "ja": "デバフで基礎攻撃力が30%低下（ココリッタのボリション）。",
+      "ko": "디버프로 기본 공격력이 30% 감소합니다(코코리터 칩).",
+      "pt": "O efeito negativo reduz o ATQ base em 30% (matriz da Coco).",
+      "th": "ดีบัฟลด ATK พื้นฐาน 30% (เมทริกซ์โคโค)",
+      "zh-CN": "减益使基础攻击降低30%（可可丽特意志）。"
+    }
+  },
+  "hyena-mech": {
+    "1": {
+      "de": "Bei 5 Stapeln heilt ein Treffer 5 % der max. LP. Dem letzten Treffer auszuweichen verhindert die Heilung.",
+      "es": "Con 5 acumulaciones, recupera un 5 % de sus PS máx. al acertar. Esquivar el último golpe evita la curación.",
+      "fr": "À 5 cumuls, toucher une cible rend 5 % des PV max. Esquiver le dernier coup empêche le soin.",
+      "id": "Pada 5 stack, serangan yang mengenai target memulihkan 5% HP maks. Hindari serangan terakhir untuk mencegah pemulihan.",
+      "ja": "5スタック時、攻撃が命中すると最大HPの5%を回復。最後の一撃を回避すれば回復を防げる。",
+      "ko": "5중첩 상태에서 공격이 적중하면 최대 HP의 5%를 회복합니다. 마지막 공격을 피하면 회복을 막을 수 있습니다.",
+      "pt": "Com 5 acúmulos, recupera 5% do HP máx. ao acertar um alvo. Esquivar do último golpe impede a cura.",
+      "th": "เมื่อครบ 5 สแต็ก หากโจมตีโดนจะฟื้นฟู 5% ของ HP สูงสุด หลบการโจมตีครั้งสุดท้ายเพื่อป้องกันการฟื้นฟู",
+      "zh-CN": "叠满5层后，命中目标会恢复最大生命值的5%。躲开最后一击即可阻止回血。"
+    },
+    "3": {
+      "de": "Entfernt LP-Schild und Hyperkörper einmalig. Der Effekt hält keine 10 Sek. an.",
+      "es": "Elimina el escudo de PS y el hipercuerpo una sola vez, sin repetir el efecto durante 10 s.",
+      "fr": "Retire le bouclier de PV et l’hypercorps une seule fois, sans répéter l’effet pendant 10 s.",
+      "id": "Perisai HP dan hyperbody hanya dihapus sekali, bukan terus-menerus selama 10 dtk.",
+      "ja": "HPシールドと不屈を解除するのは一度だけ。10秒間解除し続けるわけではない。",
+      "ko": "HP 실드와 상태 이상 면역을 한 번만 제거합니다. 10초 동안 계속 제거하지는 않습니다.",
+      "pt": "Remove o escudo de HP e o hipercorpo uma única vez, sem repetir o efeito por 10 s.",
+      "th": "ลบโล่ HP และไฮเปอร์บอดี้เพียงครั้งเดียว ไม่ได้ลบต่อเนื่องนาน 10 วินาที",
+      "zh-CN": "仅移除一次生命护盾和霸体，并非持续移除10秒。"
+    }
+  },
+  "asurada": {
+    "1": {
+      "de": "Alle 5 Sek. kommt ein Stapel mit 10 % Schadensreduktion hinzu, maximal 8 Stapel.",
+      "es": "Cada 5 s obtiene una acumulación de reducción de daño del 10 %, hasta 8 acumulaciones.",
+      "fr": "Gagne une charge de 10 % de réduction des dégâts toutes les 5 s, jusqu’à 8 charges.",
+      "id": "Mendapat 1 stack pengurangan DMG sebesar 10% setiap 5 dtk, maks. 8 stack.",
+      "ja": "5秒ごとに被ダメージ軽減10%を1スタック獲得。最大8スタック。",
+      "ko": "5초마다 피해 감소 10% 효과를 1중첩씩, 최대 8중첩까지 얻습니다.",
+      "pt": "A cada 5 s, ganha um acúmulo de 10% de redução de dano, até 8 acúmulos.",
+      "th": "ทุก 5 วินาทีจะได้รับการลดดาเมจ 10% 1 สแต็ก สูงสุด 8 สแต็ก",
+      "zh-CN": "每5秒获得1层10%减伤，最多8层。"
+    },
+    "2": {
+      "de": "Max. LP sinken pro Stapel um 10 %.",
+      "es": "Los PS máx. se reducen un 10 % por acumulación.",
+      "fr": "PV max réduits de 10 % par cumul.",
+      "id": "HP maks. berkurang 10% per stack.",
+      "ja": "1スタックごとに最大HPが10%低下。",
+      "ko": "중첩당 최대 HP가 10% 감소합니다.",
+      "pt": "O HP máx. cai 10% por acúmulo.",
+      "th": "HP สูงสุดลดลง 10% ต่อสแต็ก",
+      "zh-CN": "每层降低10%生命上限。"
+    },
+    "4": {
+      "de": "Pro Stapel erleidet der Spieler jede Sekunde Schaden in Höhe von 3 % seiner max. LP.",
+      "es": "Cada acumulación inflige por segundo un 3 % de los PS máx. del jugador como daño.",
+      "fr": "Chaque cumul inflige par seconde des dégâts équivalant à 3 % des PV max du joueur.",
+      "id": "Setiap stack memberikan DMG sebesar 3% HP maks. pemain per detik.",
+      "ja": "1スタックにつき毎秒プレイヤーの最大HPの3%分のダメージ。",
+      "ko": "중첩당 매초 플레이어 최대 HP의 3%만큼 피해를 줍니다.",
+      "pt": "Cada acúmulo causa por segundo dano equivalente a 3% do HP máx. do jogador.",
+      "th": "แต่ละสแต็กสร้างดาเมจ 3% ของ HP สูงสุดของผู้เล่นทุกวินาที",
+      "zh-CN": "每层每秒造成玩家最大生命值3%的伤害。"
+    }
+  },
+  "hive-mother": {
+    "1": {
+      "de": "Zusätzlich 50 % Krit-Resistenz. Nach Schildbruch entfällt dieser Bonus für 1 Min.",
+      "es": "Resistencia al crítico adicional del 50 %. Al romper el escudo, desaparece durante 1 min.",
+      "fr": "Résistance aux critiques supplémentaire de 50 %. Ce bonus disparaît pendant 1 min après la rupture du bouclier.",
+      "id": "Tambahan 50% resistansi Crit. Bonus hilang selama 1 menit setelah perisai pecah.",
+      "ja": "会心抵抗がさらに50%上昇。シールドブレイク後1分間は無効。",
+      "ko": "치명타 저항이 추가로 50% 증가합니다. 실드 파괴 후 1분 동안 이 효과가 사라집니다.",
+      "pt": "Resistência a crítico adicional de 50%. O bônus desaparece por 1 min após a quebra do escudo.",
+      "th": "ต้านทานคริติคอลเพิ่มอีก 50% เอฟเฟกต์นี้จะหายไป 1 นาทีหลังโล่แตก",
+      "zh-CN": "额外增加50%暴击抵抗。破盾后该效果移除1分钟。"
+    }
+  },
+  "franken": {
+    "4": {
+      "de": "Bei aktivem Schild zusätzlich 84,5 % Schadensreduktion.",
+      "es": "Reducción de daño adicional del 84,5 % mientras tenga escudo.",
+      "fr": "Réduction des dégâts supplémentaire de 84,5 % tant que le bouclier est actif.",
+      "id": "Pengurangan DMG tambahan 84,5% selama perisai aktif.",
+      "ja": "シールド展開中、被ダメージをさらに84.5%軽減。",
+      "ko": "실드 유지 중 피해가 추가로 84.5% 감소합니다.",
+      "pt": "Redução de dano adicional de 84,5% enquanto o escudo estiver ativo.",
+      "th": "ขณะมีโล่ ลดดาเมจเพิ่มอีก 84.5%",
+      "zh-CN": "护盾存在时额外减伤84.5%。"
+    },
+    "1": {
+      "de": "(1-3-5-7)",
+      "es": "(1-3-5-7)",
+      "fr": "(1-3-5-7)",
+      "id": "(1-3-5-7)",
+      "ja": "(1-3-5-7)",
+      "ko": "(1-3-5-7)",
+      "pt": "(1-3-5-7)",
+      "th": "(1-3-5-7)",
+      "zh-CN": "(1-3-5-7)"
     }
   }
 }

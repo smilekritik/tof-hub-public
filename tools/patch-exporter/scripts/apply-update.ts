@@ -1,4 +1,9 @@
+import {collectArchiveEntries} from '../src/archive';
+import {forEachDiskBatch} from '../src/disk-batches';
+import { withGameDataLock } from '../src/game-data-lock';
 import {readSimulacraSnapshot, updateSimulacraHistory} from './simulacra-history';
+import {encounterForecasts} from './encounter-forecast';
+import {updateOowForecast} from './oow-forecast';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,13 +53,13 @@ async function latestRelease(): Promise<string> {
   const currentDir = path.join(repoRoot, publicDir);
   checkCatalog(readCatalog(currentDir), readCatalog(path.join(release, publicDir), currentDir),
     process.argv.includes('--allow-catalog-removals'));
-  const packed = await hashTree(path.join(release, publicDir), 8);
+  const packed = await hashTree(path.join(release, publicDir), 2);
   if (Object.keys(packed).length !== target.packed) throw new Error('Incomplete update folder. Wait for export to finish.');
   const deleted = new Set(target.deleted ?? []);
   const retained = new Set(Object.keys(target.files).map(fileKey));
   if (retained.size !== Object.keys(target.files).length) throw new Error('Conflicting file names in update.');
   const needed = new Set([...deleted, ...Object.keys(target.files).filter(name => !packed[name])].map(fileKey));
-  const current = await hashTree(currentDir, 8, (done, total) => {
+  const current = await hashTree(currentDir, 2, (done, total) => {
     if (done % 5000 === 0 || done === total) console.log(`Checking project files: ${done}/${total}`);
   }, name => needed.has(fileKey(name)));
   const actual = new Map(Object.keys(current).map(name => [fileKey(name), current[name]]));
@@ -82,7 +87,7 @@ async function latestRelease(): Promise<string> {
   return release;
 }
 
-function apply(release: string, local: boolean) {
+async function apply(release: string, local: boolean) {
   const fromFolder = fs.statSync(release).isDirectory();
   let manifestPath: string;
   if (fromFolder) {
@@ -93,7 +98,17 @@ function apply(release: string, local: boolean) {
     for (const name of entries) {
       const source = path.join(release, name);
       if (name === MANIFEST_NAME || !fs.existsSync(source)) continue;
-      fs.cpSync(source, path.join(repoRoot, name), { recursive: true, force: true });
+      if (local && name === 'apps/web/public') {
+        const entries = collectArchiveEntries(source);
+        await forEachDiskBatch(entries, 1, async entry => {
+          const from = entry.source;
+          const target = path.join(repoRoot, name, entry.name);
+          await fs.promises.mkdir(path.dirname(target), {recursive:true});
+          await fs.promises.copyFile(from, target);
+        });
+      } else {
+        fs.cpSync(source, path.join(repoRoot, name), { recursive: true, force: true });
+      }
     }
   } else {
     // Windows 10+ ships bsdtar, which reads ZIP (including ZIP64).
@@ -138,12 +153,18 @@ async function main() {
   const dataRoot = path.join(repoRoot, 'apps/web/public/game-data');
   const before = readSimulacraSnapshot(dataRoot);
   const previous = readCosmeticJournal(dataRoot);
-  apply(release, local);
+  await apply(release, local);
   updateCosmeticJournal(dataRoot, previous);
   updateSimulacraHistory(dataRoot, before);
+  try {
+    updateOowForecast(dataRoot, localDeploy);
+  } catch (error) {
+    console.warn('[OoW] Optional forecast failed:', error instanceof Error ? error.message : error);
+  }
+  await encounterForecasts(false);
 }
 
-main().catch(error => {
+withGameDataLock(main).catch(error => {
   console.error('[ERROR]', error.message);
   process.exitCode = 1;
 });

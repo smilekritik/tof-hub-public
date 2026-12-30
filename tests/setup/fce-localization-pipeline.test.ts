@@ -52,7 +52,11 @@ it('preserves generated locale and phase data when a patch has no raw inputs', (
   fs.writeFileSync(publishedIndex, JSON.stringify({bosses: [{slug: 'laurent', boss_id: 'boss_hum_084', boss_num: 84, ladder_key: 'BorderWar_D128', ladder_level: 100}]}));
   const cachedLocale = {de: {name: 'Zwischengespeicherter Name', mechanics: [{index: '1', html: 'Zwischengespeicherter Text'}]}};
   fs.writeFileSync(output, JSON.stringify({schemaVersion: 1,
-    standard: [{slug: 'chaos-armor', boss_id: 'boss_hum_046', ladder_key: 'BorderWar_D', l10n: cachedLocale, last_phase: cachedPhase}],
+    standard: [{slug: 'chaos-armor', boss_id: 'boss_hum_046', ladder_key: 'BorderWar_D', l10n: cachedLocale, last_phase: cachedPhase},
+      {slug: 'sweetie', boss_id: 'boss_hum_020', l10n: {ko: {mechanics: [
+        {index: '4', html: '원문 <span class="fce-card__text-accent">old</span>'},
+      ]}}},
+    ],
     mmo: [{slug: 'cached-mmo', encounter: 'border-war'}, {slug: 'oow-entry', encounter: 'oow'}],
   }));
 
@@ -70,6 +74,13 @@ it('preserves generated locale and phase data when a patch has no raw inputs', (
     boss_num: 84, ladder_key: 'BorderWar_D128', ladder_level: 100,
   });
   expect(card.l10n).toEqual(cachedLocale);
+  const sweetie = generated.standard.find((entry: {slug: string}) => entry.slug === 'sweetie');
+  const note = sweetie.l10n.ko.mechanics.find((row: {index: string}) => row.index === '4').html;
+  expect(note).toContain('원문');
+  expect(note).toContain('10%');
+  expect(note).toContain('아스카');
+  expect(note).not.toContain('old');
+  expect(note.match(/fce-card__text-accent/g)).toHaveLength(1);
   expect(card.last_phase).toEqual(cachedPhase);
   expect(generated.mmo).toEqual([{slug: 'cached-mmo', encounter: 'border-war'}]);
 });

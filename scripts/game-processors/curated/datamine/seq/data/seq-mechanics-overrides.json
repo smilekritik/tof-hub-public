@@ -1,4 +1,9 @@
 {
+  "forecastDefense": 7500,
+  "combatTime": {
+    "referenceSeconds": 150,
+    "lostSecondsByStage": { "38": 40 }
+  },
   "stages": {
     "1": {
       "enemyCode": "boss_hum_001",
