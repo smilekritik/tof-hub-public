@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import ImageCopier from './image-copier';
 import { createLocalizationResolver, cleanHtmlTags } from './localization-resolver';
+import correctionData from '../curated/info/simulacra/data/resonance-corrections.json';
 
 function readJsonFile(filePath) {
   if (!fs.existsSync(filePath)) return null;
@@ -306,6 +307,18 @@ const ART_FOCAL_MAP = {
 };
 
 
+const resonanceCorrections = new Map(Object.entries(correctionData));
+
+// Match the exact raw row for this weapon only. Prefer the normal key if a later
+// export contains both spellings, and keep the original ID for localization.
+function resonanceAlias(weaponKey: string, rows: Record<string, unknown>) {
+  const correction = resonanceCorrections.get(weaponKey.toLowerCase());
+  if (!correction) return undefined;
+  const keys = new Set(Object.keys(rows).map(k => k.toLowerCase()));
+  const alias = correction.alias.toLowerCase();
+  return keys.has(alias) && !keys.has(correction.canonical.toLowerCase()) ? alias : undefined;
+}
+
 function resolveElements(weaponKey, weaponRowOrItemActor = '', geTipsRows = {}) {
   let pri = 'Physical';
   let weaponRow = null;
@@ -335,6 +348,12 @@ function resolveElements(weaponKey, weaponRowOrItemActor = '', geTipsRows = {}) 
 
   if (pri === 'Altered') {
     return { primary: pri, secondary: null };
+  }
+
+  // Apply the Gacha correction before creating the reaction and Fusion passives.
+  const correction = resonanceCorrections.get(weaponKey.toLowerCase());
+  if (correction && pri === correction.primary) {
+    return { primary: pri, secondary: correction.secondary };
   }
 
   // Resolve secondary element from authoritative GameplayEffectTipsDataTable resonance buffs
@@ -1087,49 +1106,70 @@ function resolveAdvancementText(locResolver, effectKey, star, locale, rarity = '
   return locale === 'ru' ? adv.desc_ru : adv.desc_en;
 }
 
-function resolveMatrixPiece(locResolver, matrixRow, effectKey, suitId, pieceIndex, locale) {
-  const pieceNum = pieceIndex === 0 ? 1 : 2;
-  const suitIdBare = suitId ? suitId.replace(/^suit_/i, '') : '';
-  const keyCandidates = [
-    `MatrixSuit_${suitIdBare}_des${pieceNum}_OS`,
-    `MatrixSuit_${suitIdBare}_des${pieceNum}`,
-    `Buff_Matrix_${suitIdBare}_level${pieceNum}_des_OS`,
-    `Buff_Matrix_${suitIdBare}_level${pieceNum}_des`,
-    `MatrixSuit_${suitId}_des${pieceNum}_OS`,
-    `MatrixSuit_${suitId}_des${pieceNum}`
-  ];
+// MatrixSuitArray is a list of recommendations. The matrix processor already
+// resolves the signature carrier independently of the list order.
+export function signatureSuits(suits) {
+  const byWeapon = new Map<string, any>();
+  for (const suit of suits) for (const carrier of suit.carriers ?? []) {
+    if (!carrier.weapon_id) continue;
+    const key = carrier.weapon_id.toLowerCase();
+    if (byWeapon.has(key) && byWeapon.get(key)?.id !== suit.id) byWeapon.set(key, null);
+    else byWeapon.set(key, suit);
+  }
+  return byWeapon;
+}
 
-  // 1. Direct FText lookup from matrixRow.SuitUnactivateDetailList if present
-  if (matrixRow && matrixRow.SuitUnactivateDetailList && matrixRow.SuitUnactivateDetailList[pieceIndex]) {
-    const ftext = matrixRow.SuitUnactivateDetailList[pieceIndex];
-    const res = locResolver.resolve(ftext, { locale });
-    const status = res?.provenance?.status || res?.strategy;
-    const isResolved = status === 'resolved' || status === 'exact_namespace_key' || status === 'case_variant_namespace_key';
-    if (isResolved && res?.text && res.text !== ftext.Key && res.text !== `${ftext.TableId}.${ftext.Key}`) {
-      return cleanHtmlTags(res.text);
+export function simulacraMatrix(matchedSuit, suitId) {
+  const sets = {};
+  for (const effect of matchedSuit?.effects ?? []) {
+    const count = Number(effect.count ?? effect.piece_count ?? effect.piece);
+    if (![2, 3, 4].includes(count)) continue;
+    sets['set' + count] = {
+      desc_en: cleanHtmlTags(effect.text_en || ''),
+      desc_ru: cleanHtmlTags(effect.text_ru || effect.text_en || ''),
+      template_en: effect.template_en || null,
+      template_ru: effect.template_ru || null,
+      stars: effect.stars || [],
+      values: effect.values || []
+    };
+  }
+  const matrixPieces = Array.isArray(matchedSuit?.pieces) ? matchedSuit.pieces.map(p => ({
+    slot: p.slot,
+    slot_name_en: p.slot_name_en || (p.slot === 1 ? 'Mind' : p.slot === 2 ? 'Memory' : p.slot === 3 ? 'Belief' : 'Emotion'),
+    slot_name_ru: p.slot_name_ru || (p.slot === 1 ? 'Разум' : p.slot === 2 ? 'Память' : p.slot === 3 ? 'Вера' : 'Эмоция'),
+    name_en: p.name_en || '',
+    name_ru: p.name_ru || '',
+    description_en: p.description_en || '',
+    description_ru: p.description_ru || '',
+    icon: p.icon_thumb || p.icon || ''
+  })) : [];
+
+  return {
+    suit_id: suitId,
+    suit_name_en: matchedSuit?.name_en || '',
+    suit_name_ru: matchedSuit?.name_ru || '',
+    chip_icon: matchedSuit?.icon_thumb || matchedSuit?.icon || null,
+    suit_icon: matchedSuit?.media?.suit_icon?.fullUrl || matchedSuit?.suit_portrait || null,
+    suit_icon_asset: matchedSuit?.media?.suit_icon?.assetRef || null,
+    remould_icon: matchedSuit?.media?.remould_art?.fullUrl || matchedSuit?.remould_icon || null,
+    remould_icon_asset: matchedSuit?.media?.remould_art?.assetRef || null,
+    pieces: matrixPieces,
+    ...sets
+  };
+}
+
+// The Overseas ability uses _OS, while the localized success branch may
+// use the game's spelling "Sucess". Keep _New to avoid picking an old skill.
+export function equippedDischarge(list: string[], lookup: (key: string) => unknown) {
+  for (const id of list) {
+    if (!/ChangeSkill_New_OS$/i.test(id)) continue;
+    const stem = id.replace(/_OS$/i, '');
+    for (const suffix of ['_Success', '_Sucess']) {
+      const text = stem + suffix;
+      if (lookup(text + '_name') && lookup(text + '_des'))
+        return { id, text, family: stem.replace(/_New$/i, '') };
     }
   }
-
-  // 2. Lookup across character's namespaces by suitId
-  const namespaces = [
-    `${effectKey}Des_Oversea`,
-    `${effectKey}Des`,
-    `${effectKey}_Oversea`,
-    `${effectKey}`
-  ];
-
-  for (const ns of namespaces) {
-    for (const key of keyCandidates) {
-      const res = locResolver.resolve({ TableId: ns, Key: key }, { locale });
-      const status = res?.provenance?.status || res?.strategy;
-      const isResolved = status === 'resolved' || status === 'exact_namespace_key' || status === 'case_variant_namespace_key';
-      if (isResolved && res?.text && res.text !== key && res.text !== `${ns}.${key}`) {
-        return cleanHtmlTags(res.text);
-      }
-    }
-  }
-
-  return null;
 }
 
 function formatVal(v) {
@@ -3517,6 +3557,7 @@ function buildSimulacraDataset() {
     }
   }
 
+  const signatures = signatureSuits(matrixSuitsMap.values());
   const targetSlugArg = process.argv.find((arg) => arg.startsWith('--target-slug=') || arg.startsWith('--target-char='));
   const targetSlug = targetSlugArg ? targetSlugArg.split('=')[1].toLowerCase().trim() : null;
 
@@ -3952,64 +3993,11 @@ function buildSimulacraDataset() {
       });
     }
 
-    // Matrix Set Effects (2pc / 4pc)
-    const suitId = wRow.MatrixSuitArray?.[0]?.MatrixSuitName || '';
-    const matrixRow = matrixRows[suitId] || matrixRows[suitId.replace(/^suit_/i, 'Suit_')] || matrixRows[suitId.replace(/^suit_/i, 'suit_')] || Object.entries(matrixRows).find(([k]) => k.toLowerCase() === suitId.toLowerCase())?.[1] || null;
+    const signature = signatures.get(wKeyLower);
+    const suitId = signature?.id || wRow.MatrixSuitArray?.[0]?.MatrixSuitName || '';
+    const matrixRow = matrixRows[suitId] || Object.entries(matrixRows).find(([k]) => k.toLowerCase() === suitId.toLowerCase())?.[1];
     const rawMatrixIconRef = matrixRow?.SuitIcon?.AssetPathName || matrixRow?.SuitRemouldIcon?.AssetPathName || matrixRow?.SuitIconTemp?.AssetPathName || '';
-
-    // Check pre-computed matrix dataset for complete star scaling and resolved tokens
-    const matchedSuit = suitId ? matrixSuitsMap.get(suitId.toLowerCase()) : null;
-    const effect2 = matchedSuit?.effects?.find(e => e.count === 2 || e.piece === 2 || e.piece === '2');
-    const effect4 = matchedSuit?.effects?.find(e => e.count === 4 || e.piece === 4 || e.piece === '4');
-
-    const rawSet2En = resolveMatrixPiece(locResolver, matrixRow, effectKey, suitId, 0, 'en');
-    const rawSet2Ru = resolveMatrixPiece(locResolver, matrixRow, effectKey, suitId, 0, 'ru');
-    const set2En = effect2?.text_en || rawSet2En || '2-Piece Set: Increases damage and attack power.';
-    const set2Ru = effect2?.text_ru || rawSet2Ru || (rawSet2En || '2 предмета: Повышает урон и силу атаки.');
-
-    const rawSet4En = resolveMatrixPiece(locResolver, matrixRow, effectKey, suitId, 1, 'en');
-    const rawSet4Ru = resolveMatrixPiece(locResolver, matrixRow, effectKey, suitId, 1, 'ru');
-    const set4En = effect4?.text_en || rawSet4En || '4-Piece Set: Grants elemental damage bonuses and resonance boosts.';
-    const set4Ru = effect4?.text_ru || rawSet4Ru || (rawSet4En || '4 предмета: Дает бонусы к стихийному урону и резонансу.');
-
-    const matrixPieces = Array.isArray(matchedSuit?.pieces) ? matchedSuit.pieces.map(p => ({
-      slot: p.slot,
-      slot_name_en: p.slot_name_en || (p.slot === 1 ? 'Mind' : p.slot === 2 ? 'Memory' : p.slot === 3 ? 'Belief' : 'Emotion'),
-      slot_name_ru: p.slot_name_ru || (p.slot === 1 ? 'Разум' : p.slot === 2 ? 'Память' : p.slot === 3 ? 'Вера' : 'Эмоция'),
-      name_en: p.name_en || '',
-      name_ru: p.name_ru || '',
-      description_en: p.description_en || '',
-      description_ru: p.description_ru || '',
-      icon: p.icon_thumb || p.icon || ''
-    })) : [];
-
-    const matrix = {
-      suit_id: suitId,
-      suit_name_en: matchedSuit?.name_en || `${cNameEn} Matrix Set`,
-      suit_name_ru: matchedSuit?.name_ru || `Комплект матриц: ${cNameRu}`,
-      chip_icon: matchedSuit?.icon_thumb || matchedSuit?.icon || null,
-      suit_icon: matchedSuit?.media?.suit_icon?.fullUrl || matchedSuit?.suit_portrait || null,
-      suit_icon_asset: matchedSuit?.media?.suit_icon?.assetRef || null,
-      remould_icon: matchedSuit?.media?.remould_art?.fullUrl || matchedSuit?.remould_icon || null,
-      remould_icon_asset: matchedSuit?.media?.remould_art?.assetRef || null,
-      pieces: matrixPieces,
-      set2: {
-        desc_en: cleanHtmlTags(set2En),
-        desc_ru: cleanHtmlTags(set2Ru),
-        template_en: effect2?.template_en || null,
-        template_ru: effect2?.template_ru || null,
-        stars: effect2?.stars || [],
-        values: effect2?.values || []
-      },
-      set4: {
-        desc_en: cleanHtmlTags(set4En),
-        desc_ru: cleanHtmlTags(set4Ru),
-        template_en: effect4?.template_en || null,
-        template_ru: effect4?.template_ru || null,
-        stars: effect4?.stars || [],
-        values: effect4?.values || []
-      }
-    };
+    const matrix = simulacraMatrix(signature ?? matrixSuitsMap.get(suitId.toLowerCase()), suitId);
 
     // Variable Complete Skill Graph (Entity-Linked Graph Resolution: Active Skills from WeaponSkillList, Passives from GameplayEffectTipsDataTable)
     let discoveredSkills = [];
@@ -4167,6 +4155,7 @@ function buildSimulacraDataset() {
       }
     }
 
+    const equipped = equippedDischarge(weaponSkillList, lookupActiveText);
     // 2. Process ACTIVE SKILLS
     for (const actionBase of candidateActiveBases) {
       if (/(?:_fail|fail$)/i.test(actionBase)) continue;
@@ -4176,6 +4165,9 @@ function buildSimulacraDataset() {
       if (rarityLower === 'ssr' && /_(?:sr|r)(?:$|_)/i.test(actionBase) && !/star|res/i.test(actionBase)) continue;
       if (rarityLower === 'sr' && /_ssr(?:$|_)/i.test(actionBase)) continue;
 
+      if (equipped && actionBase !== equipped.id &&
+          actionBase.toLowerCase().startsWith(equipped.family.toLowerCase() + '_')) continue;
+      const branch = equipped?.id === actionBase ? equipped.text : actionBase;
       const actionBaseLower = actionBase.toLowerCase();
       const baseNorm = actionBase
         .replace(/powear/i, 'Power')
@@ -4205,7 +4197,7 @@ function buildSimulacraDataset() {
       }
 
       const nameKeys = [
-        actionBase + '_name',
+        branch + '_name',
         actionBase + '_Name',
         'Name_' + actionBase,
         baseNorm + '_name',
@@ -4232,7 +4224,7 @@ function buildSimulacraDataset() {
       }
 
       const desKeys = [
-        actionBase + '_des_OS', actionBase + '_des', actionBase + '_Des', actionBase + '_des1', actionBase + 'Des',
+        branch + '_des_OS', branch + '_des', actionBase + '_Des', actionBase + '_des1', actionBase + 'Des',
         actionBase + '_name_des', baseNorm + '_name_des',
         actionBase + '_OS', actionBase + '_os',
         baseNorm + '_des_OS', baseNorm + '_des', baseNorm + '_Des',
@@ -4477,6 +4469,7 @@ function buildSimulacraDataset() {
       `actor_ge_buff_${effectKeyLower}_`
     ];
 
+    const alias = resonanceAlias(wKey, geTipsRows);
     for (const [rowKey, geRow] of Object.entries(geTipsRows)) {
       const rkLower = rowKey.toLowerCase();
       if (isExcludedByVariant(rkLower)) continue;
@@ -4500,7 +4493,7 @@ function buildSimulacraDataset() {
         continue;
       }
 
-      let matches = geIdentityPrefixes.some(pfx => rkLower.startsWith(pfx));
+      let matches = rkLower === alias || geIdentityPrefixes.some(pfx => rkLower.startsWith(pfx));
       if (!matches && weaponSkillList.length > 0) {
         matches = weaponSkillList.some(ga => rkLower.startsWith(ga.toLowerCase()));
       }
@@ -5893,6 +5886,7 @@ export {
   RawArchiveReader,
   inferElement,
   resolveElements,
+  resonanceAlias,
   inferResonance,
   resolveWeaponRole,
   extractWeaponFamily,

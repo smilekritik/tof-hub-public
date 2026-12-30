@@ -1,9 +1,9 @@
 'use client';
 
+import { RouteLoading } from '@/components/site-shell/route-loading';
 import React from 'react';
 import {
   CatalogControls,
-  LoadingState,
   FilterGroup,
   FilterChip,
   EntityGrid,
@@ -50,7 +50,7 @@ export const MatricesCatalogView: React.FC<MatricesCatalogViewProps> = ({
   });
 
   if (isLoading && !effectiveData) {
-    return <LoadingState fullPage message={catalog.strings.loading} />;
+    return <RouteLoading />;
   }
 
   return (
@@ -156,8 +156,6 @@ export const MatricesCatalogView: React.FC<MatricesCatalogViewProps> = ({
               </Button>
             ) : undefined
           }
-          loading={isLoading && !effectiveData}
-          skeletonCount={12}
         >
           {catalog.filteredItems.map((item) => (
             <MatrixCardItem

@@ -85,6 +85,7 @@ export interface SimulacraStrings {
   matrixSlotsLabel: string;
   noMatrixSet: string;
   pieceSet2: string;
+  pieceSet3: string;
   pieceSet4: string;
 
   // Skills Compendium

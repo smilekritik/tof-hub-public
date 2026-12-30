@@ -6,6 +6,9 @@ import { translateUiText, type Locale } from "@tof-hub/i18n";
 import type { SimulacraStrings } from "../types";
 import { formatRichText } from "../utils/format-rich-text";
 import type { SimulacraKeywordMatcher } from "../utils/keyword-links";
+import { localeText } from "@/lib/i18n/text";
+import { synesthesiaStages } from "../synesthesia";
+import { BuffHintsContext } from "../utils/buff-hints";
 import styles from "../simulacra.module.css";
 
 interface SimulacraAdvancementsSectionProps {
@@ -36,6 +39,7 @@ export const SimulacraAdvancementsSection: React.FC<SimulacraAdvancementsSection
   strings,
   keywordMatcher,
 }) => {
+  const withBuffHints = React.useContext(BuffHintsContext);
   const isRu = locale === "ru";
   const isMmo = character.server_mode === "mmo" || character.edition === "mmo";
   const rawAdvancements = Array.isArray(character.advancements)
@@ -44,9 +48,60 @@ export const SimulacraAdvancementsSection: React.FC<SimulacraAdvancementsSection
       ? (character.weapon as any).advancements
       : [];
 
+  const stages = synesthesiaStages(character);
+  const stageTitle = localeText(locale)("Synesthesia", "Синтез");
   const hasFillers = isMmo && rawAdvancements.some(isFillerAdvancement);
   const [showAll, setShowAll] = useState(false);
+  // Mount a normally hidden MMO step before the detail view scrolls to the hash.
+  React.useLayoutEffect(() => {
+    if (!hasFillers) return;
+    const hash = window.location.hash;
+    if (rawAdvancements.some((row: {star?: number}) => hash === "#advancement-" + row.star && isFillerAdvancement(row))) {
+      setShowAll(true);
+    }
+  }, [hasFillers, rawAdvancements]);
 
+  function advancement(
+    star: number,
+    title: string,
+    description: string,
+    isFiller = false,
+    isStage = false,
+  ) {
+    const anchor = isStage ? "synesthesia-" + star : "advancement-" + star;
+    return (
+      <details
+        key={anchor}
+        className={`${styles.simAdvItem} ${isFiller ? styles.simAdvItemFiller : ""}`}
+        id={anchor}
+        data-panel-anchor={anchor}
+        open
+      >
+        <summary className={styles.simAdvSummary}>
+          <div className={styles.simAdvHeader}>
+            <div
+              className={styles.simAdvStar}
+              data-synesthesia={isStage}
+              title={(isStage ? "S" : "★") + star}
+            >
+              <span className={styles.simAdvStarIcon}>{isStage ? "S" : "★"}</span>
+              <span className={styles.simAdvStarNum}>{star}</span>
+            </div>
+            <span className={styles.simAdvTitle}>{title}</span>
+          </div>
+          <span className={styles.simAdvArrow} aria-hidden="true">
+            ▸
+          </span>
+        </summary>
+        <div className={styles.simAdvBody}>
+          <div
+            className={styles.simAdvDesc}
+            dangerouslySetInnerHTML={{ __html: withBuffHints(formatRichText(description, keywordMatcher), isStage ? "" : `weapon/${character.id}/A${star}`) }}
+          />
+        </div>
+      </details>
+    );
+  }
   return (
     <details
       className={`${styles.simSection} ${styles.simAdvSection}`}
@@ -99,9 +154,11 @@ export const SimulacraAdvancementsSection: React.FC<SimulacraAdvancementsSection
                 advName = translateUiText(advName, locale);
               }
 
-              const rawDesc = adv.rich || (isRu
-                ? adv.desc_ru || adv.description_ru || adv.desc || adv.description || adv.desc_en
-                : adv.desc_en || adv.description);
+              const rawDesc =
+                adv.rich ||
+                (isRu
+                  ? adv.desc_ru || adv.description_ru || adv.desc || adv.description || adv.desc_en
+                  : adv.desc_en || adv.description);
               const advDesc = rawDesc && rawDesc.trim() !== "" ? rawDesc : strings.noAdvDesc;
 
               const isFiller = isFillerAdvancement(adv);
@@ -109,35 +166,11 @@ export const SimulacraAdvancementsSection: React.FC<SimulacraAdvancementsSection
                 return null;
               }
 
-              return (
-                <details
-                  key={star}
-                  className={`${styles.simAdvItem} ${isFiller ? styles.simAdvItemFiller : ""}`}
-                  id={`advancement-${star}`}
-                  data-panel-anchor={`advancement-${star}`}
-                  open
-                >
-                  <summary className={styles.simAdvSummary}>
-                    <div className={styles.simAdvHeader}>
-                      <div className={styles.simAdvStar} title={`★${star}`}>
-                        <span className={styles.simAdvStarIcon}>★</span>
-                        <span className={styles.simAdvStarNum}>{star}</span>
-                      </div>
-                      <span className={styles.simAdvTitle}>{advName}</span>
-                    </div>
-                    <span className={styles.simAdvArrow} aria-hidden="true">
-                      ▸
-                    </span>
-                  </summary>
-                  <div className={styles.simAdvBody}>
-                    <div
-                      className={styles.simAdvDesc}
-                      dangerouslySetInnerHTML={{ __html: formatRichText(advDesc, keywordMatcher) }}
-                    />
-                  </div>
-                </details>
-              );
+              return advancement(star, advName, advDesc, isFiller);
             })}
+            {stages.map((row) =>
+              advancement(row.stage, stageTitle, isRu ? row.ru : row.en, false, true),
+            )}
           </div>
         ) : (
           <p className={styles.simEmptyNote}>{strings.noAdvDesc}</p>

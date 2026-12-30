@@ -74,6 +74,7 @@ export const SIMULACRA_STRINGS_EN: SimulacraStrings = {
   matrixSlotsLabel: 'Matrix Slots',
   noMatrixSet: 'No matrix set associated.',
   pieceSet2: '✦ 2-Piece Set',
+  pieceSet3: '✦ 3-Piece Set',
   pieceSet4: '✦ 4-Piece Set',
 
   // Skills Compendium
@@ -268,6 +269,7 @@ export const SIMULACRA_STRINGS_RU: SimulacraStrings = {
   matrixSlotsLabel: 'Слоты матриц',
   noMatrixSet: 'Набор матриц не привязан.',
   pieceSet2: '✦ Комплект из 2 предметов',
+  pieceSet3: '✦ Комплект из 3 предметов',
   pieceSet4: '✦ Комплект из 4 предметов',
 
   // Skills Compendium

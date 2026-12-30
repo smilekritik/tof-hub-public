@@ -1,7 +1,7 @@
 'use client';
 import { translateUiText } from '@tof-hub/i18n';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CatalogControls,
   FilterGroup,
@@ -12,7 +12,7 @@ import {
 import { gameAsset } from '@tof-hub/game-assets';
 import { useI18n } from '@/lib/i18n';
 import { useSimulacraData } from '@/lib/game-data-client';
-import { LoadingState } from '@/components/site-shell';
+import { RouteLoading } from '@/components/site-shell/route-loading';
 import type { Locale } from '@tof-hub/i18n';
 import type { SimulacraDatasetItemRaw } from '@tof-hub/contracts';
 import type { SimulacraCatalogViewProps } from './types';
@@ -59,6 +59,15 @@ export const SimulacraCatalogView: React.FC<SimulacraCatalogViewProps> = ({
   const [detailLoadError, setDetailLoadError] = useState(false);
   const [detailRetryToken, setDetailRetryToken] = useState(0);
   const selectedSummary = catalog.selectedCharacter;
+  const previousId = useRef(selectedSummary?.id);
+
+  // Keep the visitor's position if they scrolled the server-rendered page before hydration.
+  useEffect(() => {
+    if (selectedSummary?.id && previousId.current !== selectedSummary.id) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    previousId.current = selectedSummary?.id;
+  }, [selectedSummary?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,19 +130,12 @@ export const SimulacraCatalogView: React.FC<SimulacraCatalogViewProps> = ({
 
   const selectedCharacter = detailData || selectedSummary;
 
-  if (catalog.isModeLoading) {
-    return (
-      <main id="main-content" className="simulacra-main">
-        <LoadingState
-          message={catalog.strings.loadingMmo}
-          fullPage
-        />
-      </main>
-    );
+  if (catalog.isModeLoading || (isLoading && !effectiveData) || (selectedSummary && detailLoading)) {
+    return <RouteLoading />;
   }
 
   // If a character is selected, render the full Detail View
-  if (selectedCharacter && !detailLoading) {
+  if (selectedCharacter) {
     const modeRoster = catalog.serverMode === 'mmo'
       ? effectiveData?.mmo || []
       : effectiveData?.gacha || effectiveData?.items || [];
@@ -161,19 +163,6 @@ export const SimulacraCatalogView: React.FC<SimulacraCatalogViewProps> = ({
               ? { onRetry: () => setDetailRetryToken((token) => token + 1) }
               : undefined
           }
-        />
-      </main>
-    );
-  }
-
-  if (selectedSummary && detailLoading) {
-    return (
-      <main id="main-content" className="simulacra-main">
-        <LoadingState
-          message={catalog.strings.loadingDetail}
-          submessage={catalog.strings.loadingDetailHint}
-          variant="spinner"
-          fullPage
         />
       </main>
     );
@@ -286,8 +275,6 @@ export const SimulacraCatalogView: React.FC<SimulacraCatalogViewProps> = ({
               </Button>
             ) : undefined
           }
-          loading={isLoading && !effectiveData}
-          skeletonCount={12}
         >
           {catalog.filteredItems.map((item) => (
             <SimulacraCardItem

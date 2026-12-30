@@ -5,7 +5,7 @@
 
 import type { SimulacraKeywordMatcher } from "./keyword-links";
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -108,7 +108,7 @@ export function formatRichText(
 
   const tagged = /<(shuzhi|blue|red|orange|purple|green)>([^<]*?)<\/(?:\1)?>/gi;
   const plain = (value: string) => escapeHtml(value).replace(
-    /(\b\d+(?:[.,]\d+)?%?(?:\/\d+(?:[.,]\d+)?%*)*(?:s(?![a-zA-Z])|\u0441(?![\u0430-\u044f\u0410-\u042f]))?)/gi,
+    /(\b\d+(?:[.,]\d+)?(?:[ \u00a0\u202f]*%)?(?:\/\d+(?:[.,]\d+)?%*)*(?:s(?![a-zA-Z])|\u0441(?![\u0430-\u044f\u0410-\u042f]))?)/gi,
     '<span class="sim-num-hl">$1</span>',
   );
   let result = "";
@@ -163,8 +163,7 @@ export function formatMatrixEffectHtml(
         return `<span class="${className}">${escapeHtml(part)}</span>`;
       })
       .join('<span class="sim-matrix-num--dim sim-matrix-num--slash">/</span>');
-    const safeRange = escapeHtml(parts.join("/"));
-    return `<span class="sim-matrix-tier-range" data-range="${safeRange}" title="${safeRange}">${rendered}</span>`;
+    return `<span class="sim-matrix-tier-range">${rendered}</span>`;
   };
 
   const number = (value: string) => value.includes("/")

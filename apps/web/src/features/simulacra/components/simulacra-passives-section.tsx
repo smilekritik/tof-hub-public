@@ -8,6 +8,7 @@ import type { SimulacraStrings } from "../types";
 import { getCleanPassives } from "../utils/skill-scaling";
 import { formatRichText } from "../utils/format-rich-text";
 import type { SimulacraKeywordMatcher } from "../utils/keyword-links";
+import { BuffHintsContext } from "../utils/buff-hints";
 import styles from "../simulacra.module.css";
 
 interface SimulacraPassivesSectionProps {
@@ -23,6 +24,7 @@ export const SimulacraPassivesSection: React.FC<SimulacraPassivesSectionProps> =
   strings,
   keywordMatcher,
 }) => {
+  const withBuffHints = React.useContext(BuffHintsContext);
   const isRu = locale === "ru";
   const passives = getCleanPassives(character, locale);
 
@@ -86,7 +88,7 @@ export const SimulacraPassivesSection: React.FC<SimulacraPassivesSectionProps> =
                   <div className={styles.simPassiveBody}>
                     <div
                       className={styles.simPassiveDesc}
-                      dangerouslySetInnerHTML={{ __html: formatRichText(desc, keywordMatcher) }}
+                      dangerouslySetInnerHTML={{ __html: withBuffHints(formatRichText(desc, keywordMatcher), p.buffKey ?? `weapon/${character.id}/skill/${p.id}`) }}
                     />
                   </div>
                 </details>

@@ -99,6 +99,8 @@ export function normalizeMatricesDataset(legacySourceDir: string): DatasetNormal
     const effectsRu: any[] = [];
     if (Array.isArray(raw.effects)) {
       for (const eff of raw.effects) {
+        const pieceCount = Number(eff.count ?? eff.piece_count ?? eff.pieces);
+        if (!Number.isInteger(pieceCount) || pieceCount < 1) continue;
         const starsCore: any[] = [];
         const starsEn: any[] = [];
         const starsRu: any[] = [];
@@ -128,7 +130,7 @@ export function normalizeMatricesDataset(legacySourceDir: string): DatasetNormal
         }
 
         effectsCore.push({
-          piece_count: Number(eff.piece_count || eff.pieces || 2),
+          piece_count: pieceCount,
           buff_id: eff.buff_id || null,
           stars: starsCore,
         });
@@ -137,7 +139,7 @@ export function normalizeMatricesDataset(legacySourceDir: string): DatasetNormal
         const effDescs = extractLocalizedStrings(eff, "desc");
 
         effectsEn.push({
-          piece_count: Number(eff.piece_count || eff.pieces || 2),
+          piece_count: pieceCount,
           name: effNames.en,
           description: effDescs.en,
           ...coloredDescription(eff.segments_en),
@@ -145,7 +147,7 @@ export function normalizeMatricesDataset(legacySourceDir: string): DatasetNormal
         });
 
         effectsRu.push({
-          piece_count: Number(eff.piece_count || eff.pieces || 2),
+          piece_count: pieceCount,
           name: effNames.ru,
           description: effDescs.ru,
           ...coloredDescription(eff.segments_ru),

@@ -1,0 +1,78 @@
+{
+  "lin": [
+    {
+      "stage": 1,
+      "key": "Fan_Superpower_Sensuality_level1_des",
+      "en": "Increase Lin's epiphyllum multiplier to 75%, and its damage is increased to 150% in Origin of War.",
+      "ru": "Увеличивает множитель филлокактуса Линь до 75%, а его урон увеличивается до 150% в Истоках войны."
+    },
+    {
+      "stage": 2,
+      "key": "Fan_Superpower_Sensuality_level2_des",
+      "en": "Increase all elemental damage by 3%. (Takes effect without deployment)",
+      "ru": "Увеличивает весь стихийный урон на 3%. (Не нужно накладывать)"
+    },
+    {
+      "stage": 3,
+      "key": "Fan_Superpower_Sensuality_level3_des",
+      "en": "Moonlight Realm's duration is extended to 30 seconds, and it is extended to 60 seconds in Raids.",
+      "ru": "Длительность Лунного царства увеличивается до 30 секунд, а в рейдах - до 60 секунд."
+    },
+    {
+      "stage": 4,
+      "key": "Fan_Superpower_Sensuality_level4_des",
+      "en": "Equipping Lin within Moonlight Realm releases a special epiphyllum every second on the locked-on target, dealing damage equal to 3,000% of altered ATK plus 50% of the Wanderer's Max HP plus 1,500% of the sum of all the Wanderer's resistance types plus 6,000% of Crit. This damage is doubled in Bygone Phantasm and Boundless Realm. (This damage is not affected by any damage boost effects except from titan equipment's rare stats, and won't trigger additional attack effects.)",
+      "ru": "Экипировка Линь в Лунном царстве каждую секунду вызывает специальный филлокактус на фиксированной цели, нанося урон, равный 3000% от измененной АТК плюс 50% от макс. ОЗ странника плюс 1500% от суммы показателей всех типов сопротивления странника плюс 6000% от Крит. удара. Этот урон удваивается в Фантоме прошлого и Бесконечных владениях. (На этот урон не влияют никакие усиления урона, кроме редких параметров титанового снаряжения, и он не запускает дополнительные эффекты атаки.)"
+    },
+    {
+      "stage": 5,
+      "key": "Fan_Superpower_Sensuality_level5_des",
+      "en": "Increase all elemental damage by 4%. (Takes effect without deployment)",
+      "ru": "Увеличивает весь стихийный урон на 4%. (Не нужно накладывать)"
+    },
+    {
+      "stage": 6,
+      "key": "Fan_Superpower_Sensuality_level6_des",
+      "en": "The Wanderer's 23% Attack buff while in Moonlight Realm also applies to all teammates. This effect does not stack.",
+      "ru": "23%-ный бафф атаки странника в Лунном царстве также применяется ко всем товарищам по команде. Этот эффект не накапливается."
+    }
+  ],
+  "fiona": [
+    {
+      "stage": 1,
+      "key": "Queen_Superpower_Sensuality_Level1_Des",
+      "en": "Increases Fiona's discharge multiplier to 4,000%, and it goes up to 8,000% of the original value in Bygone Phantasm, Origin of War, and Raid.",
+      "ru": "Увеличивает множитель разрядки Фионы до 4000%, а в режимах «Фантом прошлого», «Истоки войны» и «Рейд» — до 8000% от исходного значения."
+    },
+    {
+      "stage": 2,
+      "key": "Queen_Superpower_Sensuality_Level2_Des",
+      "en": "Increase all elemental damage by 3%. (Takes effect without deployment)",
+      "ru": "Увеличивает весь стихийный урон на 3%. (Не нужно накладывать)"
+    },
+    {
+      "stage": 3,
+      "key": "Queen_Superpower_Sensuality_Level3_Des",
+      "en": "Fiona's Moonstar discharge effect: Extends the duration of the Attack/Balance effect, Fortitude Resonance's resistance boost, and Benediction Resonance's healing effect to 60 seconds.",
+      "ru": "Эффект разрядки «Луны и звезд» Фионы: увеличивает длительность эффектов атаки/баланса, усиления сопротивления Резонанса силы духа и исцеления Резонанса посвящения до 60 секунд."
+    },
+    {
+      "stage": 4,
+      "key": "Queen_Superpower_Sensuality_Level4_Des",
+      "en": "Using Fiona's discharge skill grants 1 extra elemental crystal and increases final damage by 5% for 60 seconds.",
+      "ru": "Использование навыка разрядки Фионы дает 1 дополнительный стихийный кристалл и увеличивает конечный урон на 5% на 60 секунд."
+    },
+    {
+      "stage": 5,
+      "key": "Queen_Superpower_Sensuality_Level5_Des",
+      "en": "Increase all elemental damage by 3%. (Takes effect without deployment)",
+      "ru": "Увеличивает весь стихийный урон на 3%. (Не нужно накладывать)"
+    },
+    {
+      "stage": 6,
+      "key": "Queen_Superpower_Sensuality_Level6_Des",
+      "en": "Increases elemental crystal limit by 1.",
+      "ru": "Увеличивает лимит стихийных кристаллов на 1."
+    }
+  ]
+}

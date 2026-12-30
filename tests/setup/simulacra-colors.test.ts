@@ -10,6 +10,7 @@ it("keeps the selected matrix tier independent of a colored warning", () => {
   const root = document.createElement("div");
   root.innerHTML = formatMatrixEffectHtml(segmentsToHtml(segments), 1);
   expect(root.querySelector(".sim-matrix-num--lit")?.textContent).toBe("25%");
+  expect(root.querySelector(".sim-matrix-num--lit")?.closest("[title]")).toBeNull();
   expect(root.querySelector('[data-game-color="red"]')?.textContent).toBe("Limit & cap");
   expect(root.querySelector('[data-game-color="green"]')?.textContent).toBe("OK");
   expect(formatMatrixEffectHtml("&lt;img src=x&gt;", 0)).not.toContain("<img");

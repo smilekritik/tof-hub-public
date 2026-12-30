@@ -77,6 +77,7 @@ test('Food search rarity remains usable on desktop and narrow EN/RU screens',asy
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
       await rarity.locator('button[data-val="SR"]').click();
       await expect(rarity.locator('button[data-val="SR"]')).toHaveAttribute('aria-pressed','true');
+      await expect(page).toHaveURL(/[?&]rarity=SR(?:&|$)/);
       await search.fill('Chocolate');
       await search.press('Enter');
       await expect(search).toHaveValue('Chocolate');
@@ -125,7 +126,7 @@ test.describe('Info Navigation: Hub -> Section -> Detail', () => {
       }).toPass({ timeout: 30000 });
       const preview = sections.getByRole('tabpanel').locator(`article[data-hub-card="${route.split('/').at(-1)}"]`);
       await expect(preview).toBeVisible();
-      await expect(preview.getByRole('heading', { level: 2 })).toBeVisible();
+      await expect(preview.locator(':scope > header').getByRole('heading', { level: 2 })).toBeVisible();
       await expect(preview.locator('footer').locator(`a[href^="${route}/"]`).last()).toBeVisible();
     }
   });
@@ -180,17 +181,22 @@ test.describe('Info Navigation: Hub -> Section -> Detail', () => {
   });
 
   test('navigates to matrices catalog and opens/closes detail modal', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/info/matrices');
     await page.waitForLoadState('domcontentloaded');
 
     const matrixCards = page.locator('[id^="matrix-card-"]');
     await expect(matrixCards.first()).toBeVisible({ timeout: 15000 });
+    await expect.poll(() => matrixCards.evaluateAll(cards => {
+      const top = cards[0]?.getBoundingClientRect().top;
+      return cards.filter(card => card.getBoundingClientRect().top === top).length;
+    })).toBe(2);
 
     // Click the first matrix card
     await matrixCards.first().click();
 
     // Detail modal dialog appears
-    const dialog = page.locator('[role="dialog"]');
+    const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 10000 });
 
     // Close modal via Escape key
@@ -298,16 +304,14 @@ test.describe('Language Switching & Cookie Persistence', () => {
 
     // Verify localized heading
     const heading = page.getByRole('heading', { level: 1 });
-    await expect(heading).toContainText('Энциклопедия Tower of Fantasy');
+    await expect(heading).toHaveText('База знаний');
 
     // 3. Reload page and assert Russian persistence
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
 
     await expect(langTrigger).toContainText('RU');
-    await expect(heading).toContainText(
-      'Энциклопедия Tower of Fantasy'
-    );
+    await expect(heading).toHaveText('База знаний');
 
     // 4. Navigate to /info/simulacra and verify Russian copy persists
     await page.goto('/info/simulacra');
@@ -427,6 +431,41 @@ test.describe('Responsive Viewports & Adaptive Shell', () => {
   });
 });
 
+test('Simulacra links only the matching buff percentages and follows matrix rank', async ({page}) => {
+  const response = await page.goto('/info/simulacra/?server=gacha&char=nemesisbs');
+  const initial = await response!.text();
+  expect(initial.includes('data-hint="Nemesis → Final damage"')).toBe(true);
+  expect(initial.includes('ModuleExtraType_Nemesis</code>')).toBe(true);
+  const first = page.locator('#advancement-1 .sim-num-hl[data-hint]');
+  await expect(first).toHaveText(['10%']);
+  await first.hover();
+  const hint = page.locator('[data-hint-popup]');
+  await expect(hint).toHaveText('Passive weapon effects → Final damage');
+  await page.keyboard.press('Escape');
+  await expect(hint).toBeHidden();
+  await expect(page.locator('#sim-back-btn')).toBeVisible();
+  const third = page.locator('#advancement-3 .sim-num-hl[data-hint]');
+  await expect(third).toHaveText(['30%', '2%', '2%']);
+  await expect(third.first()).toHaveAttribute('data-hint', 'No module → Personal ignore');
+  for (const bonus of [third.nth(1), third.nth(2)]) {
+    await bonus.hover();
+    await expect(hint).toHaveText('Nemesis → Final damage');
+    await expect(bonus).toHaveAttribute('aria-describedby', /.+/);
+  }
+  const matrix = page.locator('#matrix-set4');
+  const bonus = matrix.locator('[data-hint*="Final damage"]');
+  await expect(bonus).toHaveText('17%');
+  await matrix.getByRole('button').first().click();
+  await expect(bonus).toHaveText('5%');
+  await bonus.focus();
+  await expect(hint).toHaveText('Matrices → Final damage · Elemental damage');
+  await expect(hint.locator('img')).toHaveCount(0);
+  const altered = page.locator('#trait-4000 [data-hint*="Altered"]');
+  await altered.hover();
+  await expect(hint).toHaveText('Traits → Elemental damage · Altered');
+  await expect.poll(() => hint.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+});
+
 test('captures reference states as review artifacts', async ({ page }, testInfo) => {
   for (const [name, url] of [
     ['catalog', '/info/simulacra/?server=gacha'],
@@ -470,6 +509,16 @@ test('Arts keeps tracked additions first in continuous 16:9 rows and shows New o
   await page.goto('/info/arts/');
   const cards = page.locator('.arts-catalog-page article');
   await expect(cards.first()).toBeVisible();
+  // Reach the end of the additions through the catalog's incremental loading.
+  const loadAdditions = async () => {
+    await expect.poll(async () => {
+      const count = await cards.count();
+      if (count <= added.length) await cards.last().scrollIntoViewIfNeeded();
+      return count;
+    }, {timeout: 20000}).toBeGreaterThan(added.length);
+    await cards.first().scrollIntoViewIfNeeded();
+  };
+  await loadAdditions();
   const first = await cards.evaluateAll((elements, count) => elements.slice(0, count).map(element => element.getAttribute('aria-label')), added.length);
   expect(first.sort()).toEqual(titles);
   const layout = await cards.evaluateAll(elements => elements.map(element => {
@@ -495,6 +544,7 @@ test('Arts keeps tracked additions first in continuous 16:9 rows and shows New o
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/info/arts/?cat=new');
   await expect(page.locator('.arts-catalog-page button[data-val="new"]')).toHaveCount(0);
+  await loadAdditions();
   await expect(cards.nth(added.length)).toBeVisible();
   await expect(cards.first().getByText('New', {exact: true})).toBeVisible();
   await context.addCookies([{name: 'tof_locale', value: 'ru', url: baseURL!}]);

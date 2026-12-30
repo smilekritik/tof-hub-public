@@ -5,6 +5,7 @@ import { translateUiText } from '@tof-hub/i18n';
 import { Button, Lightbox } from "@tof-hub/ui";
 import type { SimulacraDetailViewProps } from "../types";
 import { SimulacraDetailNav } from "./simulacra-detail-nav";
+import { BuffHintsContext, useBuffHints } from "../utils/buff-hints";
 import { SimulacraHeroCard } from "./simulacra-hero-card";
 import { SimulacraAdvancementsSection } from "./simulacra-advancements-section";
 import { SimulacraTraitsSection } from "./simulacra-traits-section";
@@ -32,6 +33,7 @@ export const SimulacraDetailView: React.FC<SimulacraDetailViewProps> = ({
 }) => {
   const isMmo =
     serverMode === "mmo" || character.server_mode === "mmo" || character.edition === "mmo";
+  const buffHints = useBuffHints(locale, !isMmo && !detailLoadError);
   const keywordMatcher = useMemo(() => createSimulacraKeywordMatcher(character), [character]);
   const [weaponLevel, setWeaponLevel] = useState(200);
 
@@ -116,25 +118,23 @@ export const SimulacraDetailView: React.FC<SimulacraDetailViewProps> = ({
     setLightboxState((prev) => ({ ...prev, isOpen: false }));
   };
 
-  // Scroll to top whenever character changes
   useEffect(() => {
     setWeaponLevel(200);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
   }, [character.id]);
 
   // Global Escape key handler when Lightbox is NOT open -> Back to Catalog
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !lightboxState.isOpen) {
+        if (document.querySelector(".sim-num-hl[data-hint][aria-describedby]")) return;
         e.preventDefault();
         onBack();
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    // Check for a visible hint before the document HintLayer dismisses it.
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [lightboxState.isOpen, onBack]);
 
   useEffect(() => {
@@ -202,6 +202,7 @@ export const SimulacraDetailView: React.FC<SimulacraDetailViewProps> = ({
 
       {/* 2. 3-Column Compact Profile Layout */}
       <div className={`${styles.simDetailColumns} ${isMmo ? styles.simDetailColumnsMmo : ""}`}>
+        <BuffHintsContext.Provider value={buffHints}>
         {detailLoadError && (
           <section className={styles.simDetailError} role="alert">
             <div>
@@ -302,6 +303,7 @@ export const SimulacraDetailView: React.FC<SimulacraDetailViewProps> = ({
         </div>
           </>
         )}
+        </BuffHintsContext.Provider>
       </div>
 
       {!detailLoadError && (

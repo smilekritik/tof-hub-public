@@ -1,0 +1,9 @@
+.description :global(.sim-num-hl[data-hint]) {
+  cursor: help;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 0.1875rem;
+}
+.description :global(.sim-num-hl[data-hint]:is(:hover, :focus-visible)) {
+  text-decoration-color: currentColor;
+  text-decoration-style: solid;
+}

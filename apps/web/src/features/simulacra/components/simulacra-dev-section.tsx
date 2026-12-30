@@ -1,5 +1,12 @@
 "use client";
 
+import { attributeLabel, buffAttributeRows, categoryLabel } from "../../datamine/multype/multype-labels";
+import { MULTYPE_COPY } from "../../datamine/multype/multype-copy";
+import { buffSlot } from "../../datamine/multype/buff-source";
+import { localeText } from "@/lib/i18n/text";
+import { synesthesiaStages } from "../synesthesia";
+import buffIndex from "../../../../public/game-data/runtime/simulacra-buffs.json";
+import synthesisSources from "../generated/synesthesia-sources.json";
 import React, { useMemo, useState } from "react";
 import type { SimulacraDatasetItemRaw } from "@tof-hub/contracts";
 import { translateUiText, type Locale } from "@tof-hub/i18n";
@@ -53,6 +60,7 @@ type DevCategory =
   | "coefficients"
   | "advancements"
   | "curves"
+  | "synesthesia"
   | "skills";
 
 function flattenSkills(character: SimulacraDatasetItemRaw): any[] {
@@ -255,6 +263,10 @@ const PetDevDataSection: React.FC<{
   );
 };
 
+function BuffLabel({ label, original }: { label: string; original: string }) {
+  return <>{label}<code className={styles.buffOriginal}>{original}</code></>;
+}
+
 export const SimulacraDevSection: React.FC<SimulacraDevSectionProps> = ({
   character,
   locale,
@@ -267,6 +279,15 @@ export const SimulacraDevSection: React.FC<SimulacraDevSectionProps> = ({
   const baseStats = character.base_stats as any;
   const matrixObj = (character.matrix || {}) as any;
   const [selectedCategory, setSelectedCategory] = useState<DevCategory>("all");
+
+  const sourceKind = isMmo ? 'simulacra/mmo' : 'simulacra/gacha';
+  const stages = synesthesiaStages(character);
+  const stageTitle = localeText(locale)("Synesthesia", "Синтез");
+  const stageLinks = synthesisSources.links.filter(({owner}) => owner.kind === sourceKind && owner.id === character.id);
+  const multypeHref = '/datamine/multype/?q=' + encodeURIComponent(sourceKind + ':' + character.id);
+  const sourceRows: Record<string, Record<string, Record<string, string[]>>> = buffIndex.sources;
+  const slots = sourceRows[sourceKind + ':' + character.id] ?? {};
+  const groups = Object.entries(slots).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }));
 
   const skills = useMemo(() => flattenSkills(character), [character]);
   const skillsWithParams = skills.filter(
@@ -335,6 +356,7 @@ export const SimulacraDevSection: React.FC<SimulacraDevSectionProps> = ({
     advancements: advancementMultipliers.length,
     curves: skillsWithParams.length,
     skills: skills.length,
+    synesthesia: stages.length,
   };
   devCounts.all = Object.entries(devCounts)
     .filter(([key]) => key !== "all")
@@ -352,6 +374,7 @@ export const SimulacraDevSection: React.FC<SimulacraDevSectionProps> = ({
     ["advancements", strings.devCatAdvancements],
     ["curves", strings.devCatCurves],
     ["skills", strings.devCatSkills],
+    ["synesthesia", stageTitle],
   ];
 
   return (
@@ -370,6 +393,43 @@ export const SimulacraDevSection: React.FC<SimulacraDevSectionProps> = ({
         </summary>
 
         <div className={styles.simDevContent}>
+          {selectedCategory === "all" && groups.length > 0 && (
+            <div className={styles.simDevGroup}>
+              <h4 className={styles.simDevGroupTitle}>
+                <a href={multypeHref} className={styles.buffLink}>
+                  {MULTYPE_COPY[locale].sources} <small>{buffIndex.gameVersion}</small> <span aria-hidden="true">↗</span>
+                </a>
+              </h4>
+              <div className={styles.buffRows}>
+                {groups.map(([slot, categories]) => (
+                  <div key={slot} className={styles.buffRow}>
+                    <div className={styles.buffSlot}>
+                      <strong data-kind={/^S\d+$/.test(slot) ? "synesthesia" : slot.split('/')[0]}>{buffSlot(slot, locale)}</strong>
+                      {/^S\d+$/.test(slot) && <a className={styles.buffLink} href={"#synesthesia-" + slot.slice(1)}>{stageTitle} ↗</a>}
+                      {slot.startsWith("skill/") && <code>{slot.slice(6)}</code>}
+                    </div>
+                    <div className={styles.buffModules}>
+                      {buffAttributeRows(Object.entries(categories)).map(({module, family, attributes}) => (
+                        <div key={module + ':' + family} className={styles.buffModule}>
+                          <div className={styles.buffCategory}>
+                            <BuffLabel label={categoryLabel(module, locale)} original={module} />
+                          </div>
+                          <span aria-hidden="true">→</span>
+                          <div className={styles.buffAttributes}>
+                            {attributes.map(attribute => (
+                              <a key={attribute} href={multypeHref + '&main=' + encodeURIComponent(module) + '&sub=' + encodeURIComponent(attribute)}>
+                                <BuffLabel label={attributeLabel(module, attribute, locale)} original={attribute} />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <DataWarningBanner character={character} locale={locale} strings={strings} />
           <div className={styles.simDevDisclaimer}>
             <span className={styles.simDisclaimerIcon} aria-hidden="true">
@@ -662,6 +722,35 @@ export const SimulacraDevSection: React.FC<SimulacraDevSectionProps> = ({
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+          {stages.length > 0 && (
+            <div className={styles.simDevGroup} hidden={!isVisible("synesthesia")} id="dev-synesthesia">
+              <h4 className={styles.simDevGroupTitle}>{stageTitle} ({stages.length})</h4>
+              <SourceList strings={strings} entries={[{
+                path: synthesisSources.paths[locale === "ru" ? "ru" : "en"],
+                label: synthesisSources.namespace,
+              }]} />
+              <div className={styles.buffRows}>
+                {stages.map(({stage, key}) => {
+                  const slot = "S" + stage;
+                  return (
+                    <div className={styles.buffRow} key={key}>
+                      <div className={styles.buffSlot}>
+                        <a href={"#synesthesia-" + stage}><strong data-kind="synesthesia">{slot} ↗</strong></a>
+                      </div>
+                      <div className={styles.simDevSourcesInfo}>
+                        <code className={styles.simDevSourcesPath}>{key}</code>
+                        {stageLinks.filter(({owner}) => owner.slot === slot).map(({file, trigger}) => (
+                          <span className={styles.simDevSourcesLabel} key={file}>
+                            {trigger && trigger.slice(6) + " → "}{file}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

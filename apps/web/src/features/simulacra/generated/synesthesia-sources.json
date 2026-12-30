@@ -1,0 +1,146 @@
+{
+  "namespace": "WeaponSensualityDes_Overseas",
+  "paths": {
+    "en": "Hotta/Content/Localization/Game/en/Game.json",
+    "ru": "Hotta/Content/Localization/Game/ru/Game.json"
+  },
+  "links": [
+    {
+      "file": "Buff_Fan_FriendDMGUp_Sensuality_Level6_OverSea.json",
+      "module": "NoModule",
+      "attributes": [
+        "FireAtkMult",
+        "IceAtkMult",
+        "PhyAtkMult",
+        "ThunderAtkMult"
+      ],
+      "owner": {
+        "kind": "simulacra/gacha",
+        "id": "lin",
+        "name": "Lin",
+        "ru": "Линь",
+        "slot": "S6"
+      }
+    },
+    {
+      "file": "Buff_FinalDmgUp_Sensuality_lv4.json",
+      "trigger": "skill/GA_FPlayerQueenChangeSkill",
+      "module": "ModuleExtraType_WeaponActive",
+      "attributes": [
+        "FinalDamageExtraUpMult"
+      ],
+      "owner": {
+        "kind": "simulacra/gacha",
+        "id": "fiona",
+        "name": "Fiona",
+        "ru": "Фиона",
+        "slot": "S4",
+        "depth": 2
+      }
+    },
+    {
+      "file": "Buff_MarkPhy_SSR_Level3_1.json",
+      "module": "ModuleExtraType_WeaponPassive",
+      "attributes": [
+        "FinalDamageExtraUpMult"
+      ],
+      "owner": {
+        "kind": "simulacra/gacha",
+        "id": "make",
+        "slot": "A3",
+        "name": "Marc",
+        "ru": "Марк"
+      },
+      "hint": {
+        "stat": "final",
+        "pct": 35
+      }
+    },
+    {
+      "file": "GE_NanYinSkill_IgnoreShield.json",
+      "module": "NoModule",
+      "attributes": [
+        "FireDefIgnoreMult",
+        "IceDefIgnoreMult",
+        "PhyDefIgnoreMult",
+        "SuperpowerDefIgnoreMult",
+        "ThunderDefIgnoreMult"
+      ],
+      "owner": {
+        "kind": "simulacra/gacha",
+        "id": "nan-yin",
+        "slot": "A5",
+        "name": "Nan Yin",
+        "ru": "Нань Инь"
+      },
+      "hint": {
+        "stat": "ignore",
+        "pct": 30
+      }
+    },
+    {
+      "file": "Buff_StavesThu_SR_Level6_2.json",
+      "module": "ModuleExtraType_WeaponPassive",
+      "attributes": [
+        "FinalDamageBeExtraDownMult"
+      ],
+      "owner": {
+        "kind": "simulacra/gacha",
+        "id": "pepper",
+        "slot": "A6",
+        "name": "Pepper",
+        "ru": "Пеппер"
+      },
+      "hint": {
+        "stat": "incomingDamage",
+        "pct": 60
+      }
+    },
+    {
+      "file": "Buff_GreyFox_SSR_FinDamUp_Level3.json",
+      "module": "ModuleExtraType_WeaponPassive",
+      "attributes": [
+        "FinalDamageExtraUpMult"
+      ],
+      "owner": {
+        "kind": "simulacra/gacha",
+        "id": "greyfox",
+        "slot": "A3",
+        "name": "Gray Fox",
+        "ru": "Серая Лиса"
+      }
+    },
+    {
+      "file": "Buff_Stab_Skill02DamageUp.json",
+      "module": "ModuleExtraType_WeaponPassive",
+      "attributes": [
+        "FinalDamageExtraUpMult"
+      ],
+      "owner": {
+        "kind": "simulacra/gacha",
+        "id": "stabdagger",
+        "slot": "skill/GA_FPlayerStabDaggerSkill_Skill02",
+        "name": "Aster",
+        "ru": "Астер"
+      }
+    },
+    {
+      "file": "Actor_GE_Buff_StavesIce_SSR_Level6_2_OS.json",
+      "module": "ModuleExtraType_WeaponPassive",
+      "attributes": [
+        "FireAtkExtraUpMult",
+        "IceAtkExtraUpMult",
+        "PhyAtkExtraUpMult",
+        "SuperpowerAtkExtraUpMult",
+        "ThunderAtkExtraUpMult"
+      ],
+      "owner": {
+        "kind": "simulacra/gacha",
+        "id": "kekelite",
+        "slot": "A6",
+        "name": "Cocoritter",
+        "ru": "Коко Риттер"
+      }
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 import type { SimulacraDatasetItemRaw } from '@tof-hub/contracts';
 import { normalizeElement } from '@tof-hub/game-domain';
+import { translateUiText, type Locale } from '@tof-hub/i18n';
+import { fillText, localeText } from '@/lib/i18n/text';
+import buffIndex from '../../../../public/game-data/runtime/simulacra-buffs.json';
 import { MMO_REACTION_PASSIVES_DATA, REACTION_PASSIVES_DATA } from '../constants';
 import { normalizeSkillFormulaSpacing } from './format-rich-text';
 
@@ -253,7 +256,7 @@ export function getCleanSkills(data: SimulacraDatasetItemRaw): any[] {
   return rawList.filter((s) => !isDiscardableSkill(s));
 }
 
-export function getCleanPassives(data: SimulacraDatasetItemRaw, _lang = 'en'): any[] {
+export function getCleanPassives(data: SimulacraDatasetItemRaw, locale: Locale = 'en'): any[] {
   if (!data) return [];
   const isMmo = data.server_mode === 'mmo' || data.edition === 'mmo';
 
@@ -317,5 +320,20 @@ export function getCleanPassives(data: SimulacraDatasetItemRaw, _lang = 'en'): a
     }
   }
 
+  if (!isMmo) {
+    const rows = buffIndex.passives[data.id as keyof typeof buffIndex.passives];
+    for (const row of rows ?? []) {
+      if (list.some(skill => skill.id === row.id)) continue;
+      const role = row.role[locale === 'zh-Hans' || locale === 'zh-Hans-SG' ? 'zh-CN' : locale] || row.role.en;
+      const element = translateUiText(row.element, locale);
+      const name = [role, element, '+' + row.pct + '%'].join(' · ');
+      const description = locale === 'en' ? row.en : locale === 'ru' ? row.ru :
+        fillText(localeText(locale)('While {0} is active, the team gains {1}% {2} ATK.'), [role, row.pct, element]);
+      list.push({
+        id: row.id, buffKey: row.key, icon: row.icon,
+        category: 'Passive', type: 'Passive', name, description,
+      });
+    }
+  }
   return list;
 }

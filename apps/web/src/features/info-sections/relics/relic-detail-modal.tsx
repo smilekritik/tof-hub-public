@@ -4,7 +4,7 @@ import { translateUiText } from '@tof-hub/i18n';
 import React, { useState } from "react";
 import { Modal, GameBadge as Badge } from "@tof-hub/ui";
 import { gameAssetPng, gameAssetWebp } from "@tof-hub/game-assets";
-import { RichTextDisplay } from "../common/format-rich-text";
+import { BuffDescription } from "../common/buff-description";
 import { InfoLightbox } from "../common/info-lightbox";
 import { copyText } from "@/lib/clipboard";
 import { MmoTag } from "../common/mmo-tag";
@@ -193,7 +193,8 @@ export const RelicDetailModal: React.FC<RelicDetailModalProps> = ({
                   <span>✦</span> {strings.baseDescription}
                 </h4>
               </div>
-              <RichTextDisplay text={desc} className="text-sm text-[#e5e7eb] leading-relaxed" />
+              <BuffDescription locale={locale} source={isMmo ? undefined : `relic/${relic.id}/initial`}
+                text={desc} className="text-sm text-[#e5e7eb] leading-relaxed" />
             </div>
           )}
 
@@ -231,7 +232,8 @@ export const RelicDetailModal: React.FC<RelicDetailModalProps> = ({
                             />{" "}
                           </>
                         )}
-                        <RichTextDisplay text={starText} className="inline" />
+                        <BuffDescription locale={locale} source={isMmo ? undefined : `relic/${relic.id}/star/${starNum}`}
+                          text={starText} className="inline" />
                       </div>
                     </div>
                   );

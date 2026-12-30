@@ -1,10 +1,10 @@
 'use client';
+import { RouteLoading } from '@/components/site-shell/route-loading';
 import { translateUiText } from '@tof-hub/i18n';
 
 import React from 'react';
 import {
   CatalogControls,
-  LoadingState,
   FilterGroup,
   FilterChip,
   EntityGrid,
@@ -59,11 +59,11 @@ export const RelicsCatalogView: React.FC<RelicsCatalogViewProps> = ({
   const detail = useRuntimeDetail(catalog.selectedRelic,currentLocale);
 
   if (isLoading && !effectiveData) {
-    return <LoadingState fullPage message={catalog.strings.loading} />;
+    return <RouteLoading />;
   }
 
   if (catalog.isModeLoading) {
-    return <LoadingState fullPage message={catalog.strings.loadingMmo} />;
+    return <RouteLoading />;
   }
 
   return (
@@ -173,8 +173,6 @@ export const RelicsCatalogView: React.FC<RelicsCatalogViewProps> = ({
               </Button>
             ) : undefined
           }
-          loading={isLoading && !effectiveData}
-          skeletonCount={12}
         >
           {catalog.filteredItems.map((item) => (
             <RelicCardItem

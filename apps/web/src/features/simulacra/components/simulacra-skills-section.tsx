@@ -15,6 +15,7 @@ import { resolveSkillIconUrl } from "../utils/character-assets";
 import { formatRichText } from "../utils/format-rich-text";
 import { localizeComboStep } from "../utils/labels";
 import type { SimulacraKeywordMatcher } from "../utils/keyword-links";
+import { BuffHintsContext } from "../utils/buff-hints";
 import styles from "../simulacra.module.css";
 
 interface SimulacraSkillsSectionProps {
@@ -142,6 +143,7 @@ export const SimulacraSkillsSection: React.FC<SimulacraSkillsSectionProps> = ({
   onLevelChange,
   keywordMatcher,
 }) => {
+  const withBuffHints = React.useContext(BuffHintsContext);
   const isRu = locale === "ru";
   const allSkills = useMemo(() => getCleanSkills(character), [character]);
 
@@ -521,7 +523,7 @@ export const SimulacraSkillsSection: React.FC<SimulacraSkillsSectionProps> = ({
 
                     <div
                       className={styles.simSkillCardDesc}
-                      dangerouslySetInnerHTML={{ __html: formatRichText(desc, keywordMatcher) }}
+                      dangerouslySetInnerHTML={{ __html: withBuffHints(formatRichText(desc, keywordMatcher), `weapon/${character.id}/skill/${sId}`) }}
                     />
                   </div>
                 </div>

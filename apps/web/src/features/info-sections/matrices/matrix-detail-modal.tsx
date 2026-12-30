@@ -12,7 +12,7 @@ import {
   getDualElementIconPath,
   ROLE_FILTER_OPTIONS,
 } from "./constants";
-import { RichTextDisplay } from "../common/format-rich-text";
+import { BuffDescription } from "../common/buff-description";
 import { InfoLightbox } from "../common/info-lightbox";
 import type { MatrixDetailModalProps } from "./types";
 import styles from "./matrices.module.css";
@@ -330,20 +330,16 @@ export const MatrixDetailModal: React.FC<MatrixDetailModalProps> = ({
                         <span>✦</span> {effectTitle}
                       </h4>
                     </div>
-                    <RichTextDisplay
-                      links={
-                        charSlug
-                          ? [weaponName, charName]
-                              .filter(Boolean)
-                              .map((label) => ({
-                                label,
-                                href: `/info/simulacra/?server=gacha&char=${encodeURIComponent(charSlug)}`,
-                              }))
-                          : []
-                      }
+                    <BuffDescription
+                      locale={locale}
+                      source={`matrix/${matrix.id}/${pieceCount}pc/${selectedStar}`}
+                      className={styles.effectText}
                       rank={selectedStar}
                       text={effectText}
-                      className={styles.effectText}
+                      links={charSlug ? [weaponName, charName].filter(Boolean).map(label => ({
+                        label,
+                        href: `/info/simulacra/?server=gacha&char=${encodeURIComponent(charSlug)}`,
+                      })) : []}
                     />
                   </div>
                 );

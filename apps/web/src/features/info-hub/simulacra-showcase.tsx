@@ -130,13 +130,11 @@ export function SimulacraShowcase({
   useEffect(() => {
     const el = area.current;
     if (!el) return;
-    const measure = () =>
-      setBudget(
-        Math.max(
-          18,
-          el.clientHeight - (window.innerWidth <= 600 ? 37 : window.innerHeight <= 780 ? 54 : 69),
-        ),
-      );
+    const measure = () => {
+      const unit = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+      const reserve = window.innerWidth <= 600 ? 37 : window.innerHeight <= 780 ? 54 : 69;
+      setBudget(Math.max(18 * unit, el.clientHeight - reserve * unit));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);

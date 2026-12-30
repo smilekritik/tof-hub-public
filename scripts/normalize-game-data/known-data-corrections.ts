@@ -1,3 +1,7 @@
+import corrections from "../game-processors/curated/info/simulacra/data/resonance-corrections.json";
+
+const hipper = corrections.commodore_thu;
+
 export interface KnownDataWarning {
   id: string;
   severity: "warning";
@@ -51,9 +55,9 @@ export function correctKnownSimulacraElements(
   ).toLowerCase();
 
   return {
-    element: "Volt",
-    element_secondary: "Frost",
-    warning: currentSecondary === "frost" ? null : HIPPER_WARNING,
+    element: hipper.primary,
+    element_secondary: hipper.secondary,
+    warning: currentSecondary === hipper.secondary.toLowerCase() ? null : HIPPER_WARNING,
   };
 }
 
@@ -62,5 +66,5 @@ export function correctKnownCarrierElements(carrier: any): {
   element_secondary: string;
 } | null {
   if (!isHipperGachaRecord(carrier, false)) return null;
-  return { element: "Volt", element_secondary: "Frost" };
+  return { element: hipper.primary, element_secondary: hipper.secondary };
 }

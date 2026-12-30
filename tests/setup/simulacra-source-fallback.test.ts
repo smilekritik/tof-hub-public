@@ -2,7 +2,34 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, expect, it} from 'vitest';
-import {findTraitRow, loadSimulacraLocalization} from '../../scripts/game-processors/processors/build-simulacra';
+import {equippedDischarge, findTraitRow, loadSimulacraLocalization, resolveElements, resonanceAlias, signatureSuits, simulacraMatrix} from '../../scripts/game-processors/processors/build-simulacra';
+
+it('uses the signature carrier and emits only the thresholds provided by the matrix table', () => {
+  const suit = {id:'sr', carriers:[{weapon_id:'Staff'}], effects:[{count:3, text_en:'Bonus', stars:[{star:0}]}]};
+  const match = signatureSuits([suit]).get('staff');
+  const result = simulacraMatrix(match, match.id);
+  expect(result).toMatchObject({suit_id:'sr',set3:{desc_en:'Bonus',stars:[{star:0}]}});
+  expect(result).not.toHaveProperty('set2');
+  expect(result).not.toHaveProperty('set4');
+});
+
+it('requires both localized keys for the equipped Overseas discharge branch', () => {
+  const id = 'GA_FPlayerCannonChangeSkill_New_OS';
+  const text = 'GA_FPlayerCannonChangeSkill_New_Sucess';
+  expect(equippedDischarge([id], key => key === text + '_name')).toBeUndefined();
+  expect(equippedDischarge([id], key => key.startsWith(text + '_'))).toMatchObject({id,text});
+});
+import {correctKnownSimulacraElements} from '../../scripts/normalize-game-data/known-data-corrections';
+
+it('resolves Hipper before generating Gacha passives and keeps the original resonance key', () => {
+  const raw = {Buff_Commodre_Thunder_Resonance: {}, Buff_Commodore_Ice_Resonance: {}};
+  const row = {WeaponTypeData: {WeaponElementType: 'Thunder'}};
+  expect(resolveElements('Commodore_Thu', row, raw)).toEqual({primary: 'Volt', secondary: 'Frost'});
+  expect(resonanceAlias('Commodore_Thu', raw)).toBe('buff_commodre_thunder_resonance');
+  expect(resonanceAlias('Other_Thu', raw)).toBeUndefined();
+  expect(resonanceAlias('Commodore_Thu', {...raw, Buff_Commodore_Thunder_Resonance: {}})).toBeUndefined();
+  expect(correctKnownSimulacraElements({id: 'ciper'}, {}, true)).toBeNull();
+});
 
 const root = path.resolve('ignore/harly-localization-audit/tests');
 afterEach(() => fs.rmSync(root, {recursive: true, force: true}));

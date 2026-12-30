@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { RouteLoading } from '@/components/site-shell/route-loading';
 import Link from "next/link";
 import { gameAsset } from "@tof-hub/game-assets";
 import { Badge } from "@tof-hub/ui";
@@ -622,6 +623,8 @@ export const SimulacraChangelogView: React.FC<SimulacraChangelogViewProps> = ({
     </div>
   );
 
+  if (!effectiveData && historyLoading) return <RouteLoading />;
+
   return (
     <main id="main-content" className={`${styles.changelogFeed} editorial-page`}>
       <h1 className="sr-only">{strings.title}</h1>
@@ -658,7 +661,7 @@ export const SimulacraChangelogView: React.FC<SimulacraChangelogViewProps> = ({
       {/* Empty State */}
       {sortedPatches.length === 0 ? (
         <div className={styles.changelogEmptyState}>
-          <p className={styles.changelogEmptyText} aria-live="polite">{effectiveData ? strings.noChanges : historyLoading ? text('Loading history…', 'Загружаем историю…') : text('History unavailable', 'История недоступна')}</p>
+          <p className={styles.changelogEmptyText} aria-live="polite">{effectiveData ? strings.noChanges : text('History unavailable', 'История недоступна')}</p>
         </div>
       ) : (
         /* Patch Blocks Feed */

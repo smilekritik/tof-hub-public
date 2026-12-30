@@ -6,6 +6,7 @@ import type { Locale } from "@tof-hub/i18n";
 import type { SimulacraStrings } from "../types";
 import { formatRichText } from "../utils/format-rich-text";
 import { equippedTraitMatcher, type SimulacraKeywordMatcher } from "../utils/keyword-links";
+import { BuffHintsContext } from "../utils/buff-hints";
 import styles from "../simulacra.module.css";
 
 interface SimulacraTraitsSectionProps {
@@ -23,6 +24,7 @@ export const SimulacraTraitsSection: React.FC<SimulacraTraitsSectionProps> = ({
   strings,
   keywordMatcher,
 }) => {
+  const withBuffHints = React.useContext(BuffHintsContext);
   const isRu = locale === "ru";
   const traits = Array.isArray(character.traits) ? character.traits : [];
 
@@ -88,7 +90,7 @@ export const SimulacraTraitsSection: React.FC<SimulacraTraitsSectionProps> = ({
                   </div>
                   <div
                     className={styles.simTraitDesc}
-                    dangerouslySetInnerHTML={{ __html: formatRichText(desc, matcher) }}
+                    dangerouslySetInnerHTML={{ __html: withBuffHints(formatRichText(desc, matcher), `trait/${character.id}/trait/${affinity}`) }}
                   />
                 </div>
               );

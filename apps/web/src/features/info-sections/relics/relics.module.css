@@ -348,8 +348,6 @@
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(0.5rem);
   z-index: 700 !important;
-  top: 3.375rem !important;
-  height: calc(100dvh - 3.375rem) !important;
   box-sizing: border-box;
   overflow-y: auto;
 }
@@ -358,7 +356,7 @@
   position: relative;
   width: 100%;
   max-width: 42.5rem;
-  max-height: calc(100dvh - 4.375rem);
+  max-height: 100%;
   margin: auto;
   min-width: 0;
   overflow-x: hidden;
@@ -731,7 +729,6 @@
   .relicDetailModal {
     width: calc(100vw - 1rem);
     max-width: calc(100vw - 1rem);
-    max-height: calc(100dvh - 4.375rem);
   }
 
   .relicModalHeader,

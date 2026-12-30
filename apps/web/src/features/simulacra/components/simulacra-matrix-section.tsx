@@ -10,6 +10,7 @@ import type { SimulacraStrings } from "../types";
 import { MATRIX_SLOTS_DEF } from "../constants";
 import { formatMatrixEffectHtml } from "../utils/format-rich-text";
 import type { SimulacraKeywordMatcher } from "../utils/keyword-links";
+import { BuffHintsContext } from "../utils/buff-hints";
 import styles from "../simulacra.module.css";
 
 interface SimulacraMatrixSectionProps {
@@ -27,6 +28,7 @@ export const SimulacraMatrixSection: React.FC<SimulacraMatrixSectionProps> = ({
   onOpenLightbox,
   keywordMatcher,
 }) => {
+  const withBuffHints = React.useContext(BuffHintsContext);
   const isRu = locale === "ru";
   const matrixObj = (character.matrix || {}) as any;
   const suitId = character.matrix_suit_id || matrixObj.suit_id;
@@ -34,10 +36,7 @@ export const SimulacraMatrixSection: React.FC<SimulacraMatrixSectionProps> = ({
     ? matrixObj.suit_name_ru || matrixObj.name_ru || matrixObj.suit_name_en || matrixObj.name_en
     : matrixObj.suit_name_en || matrixObj.name_en;
 
-  const [activeStars, setActiveStars] = useState<{ set2: number; set4: number }>({
-    set2: 3,
-    set4: 3,
-  });
+  const [activeStars, setActiveStars] = useState<Record<string, number>>({});
 
   if (!suitId && !character.has_matrices && !matrixObj.pieces && !matrixObj.set2) {
     return null;
@@ -69,7 +68,6 @@ export const SimulacraMatrixSection: React.FC<SimulacraMatrixSectionProps> = ({
         <div className={styles.simSectionTitleLeft}>
           <span className={styles.simSectionTitle}>
             {strings.sectionMatrix}
-            {matrixName ? ` — ${matrixName}` : ""}
           </span>
         </div>
         <span className={styles.simSectionArrow} aria-hidden="true">
@@ -177,22 +175,20 @@ export const SimulacraMatrixSection: React.FC<SimulacraMatrixSectionProps> = ({
           </div>
         </div>
 
-        {/* 2-Piece & 4-Piece Set Effect Cards */}
         <div className={styles.simMatrixCards}>
-          {(["set2", "set4"] as const).map((pieceKey) => {
+          {(["set2", "set3", "set4"] as const).map((pieceKey) => {
             const piece = matrixObj[pieceKey];
             if (!piece) return null;
 
-            const pieceTitle = pieceKey === "set2" ? strings.pieceSet2 : strings.pieceSet4;
-            const activeStar = activeStars[pieceKey];
+            const pieceTitle = {set2: strings.pieceSet2, set3: strings.pieceSet3, set4: strings.pieceSet4}[pieceKey];
+            const stars: number[] = (piece.stars ?? []).map((s: {star: number}) => s.star);
+            const activeStar = stars.includes(activeStars[pieceKey])
+              ? activeStars[pieceKey] : stars.at(-1);
 
             // Resolve effect description for activeStar
             let starDesc = "";
-            if (Array.isArray(piece.stars)) {
-              const starObj =
-                piece.stars.find((s: any) => s.star === activeStar) ||
-                piece.stars[3] ||
-                piece.stars[0];
+            if (stars.length) {
+              const starObj = piece.stars.find((s: {star: number}) => s.star === activeStar);
               starDesc = isRu
                 ? starObj?.html_ru ||
                   starObj?.html_en ||
@@ -207,6 +203,7 @@ export const SimulacraMatrixSection: React.FC<SimulacraMatrixSectionProps> = ({
                 : piece.desc_en || piece.description;
             }
 
+            if (!starDesc) return null;
             return (
               <div
                 key={pieceKey}
@@ -217,15 +214,16 @@ export const SimulacraMatrixSection: React.FC<SimulacraMatrixSectionProps> = ({
                 <div className={styles.simMatrixCardHeader}>
                   <MatrixSetBadge className={styles.simMatrixCardBadge}>{pieceTitle}</MatrixSetBadge>
 
-                  <div
+                  {stars.length > 1 && <div
                     className={styles.simMatrixStarSelector}
                     role="group"
                     aria-label={fillText(localeText(locale)('{0} star tier'), [pieceTitle])}
                   >
-                    {[0, 1, 2, 3].map((st) => (
+                    {stars.map((st) => (
                       <button
                         key={st}
                         type="button"
+                        aria-pressed={st === activeStar}
                         className={`${styles.simMatrixStarBtn} ${
                           activeStar === st ? styles.simMatrixStarBtnActive : ""
                         }`}
@@ -234,13 +232,13 @@ export const SimulacraMatrixSection: React.FC<SimulacraMatrixSectionProps> = ({
                         ★{st}
                       </button>
                     ))}
-                  </div>
+                  </div>}
                 </div>
 
                 <div
                   className={styles.simMatrixCardDesc}
                   dangerouslySetInnerHTML={{
-                    __html: formatMatrixEffectHtml(starDesc, activeStar, keywordMatcher),
+                    __html: withBuffHints(formatMatrixEffectHtml(starDesc, activeStar, keywordMatcher), `matrix/${suitId}/${pieceKey.slice(3)}pc/${activeStar}`),
                   }}
                 />
               </div>

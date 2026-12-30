@@ -2,6 +2,7 @@ import { exportCpu } from './export-cpu';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
+import {discoverSynesthesia} from './synesthesia-discovery';
 import path from 'node:path';
 import {
   exportMediaAssets,
@@ -785,6 +786,7 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
   const reportsDir = path.join(options.outDir, 'pre-release');
   fs.mkdirSync(publicDir, { recursive: true });
   fs.mkdirSync(reportsDir, { recursive: true });
+  await discoverSynesthesia(options.rawDir,reportsDir);
   // Only include evidence from this export, even when generators are skipped or partial.
   fs.rmSync(path.join(reportsDir, 'raid-parameter-discovery.json'), { force: true });
   if (!steps.has('normalize')) {

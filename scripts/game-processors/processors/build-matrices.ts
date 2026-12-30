@@ -912,7 +912,8 @@ function buildMatricesDataset() {
         curveMetas.push(meta);
       }
 
-      const count = (detailList.length === 1 && quality !== 'SSR') ? 3 : (i === 0 ? 2 : 4);
+      const count = Number(matrixSuitDataByBase[suitIdLower]?.[0]?.Buffs?.[i]?.SuitCount);
+      if (!Number.isInteger(count) || count < 1) continue;
 
       // Interpolate values into EN and RU templates with typed segments
       const segsEn = interpolateSegments(parseRichTextSegments(rawTemplateEn), resolvedValues);
