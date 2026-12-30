@@ -1,7 +1,7 @@
 {
   "heading": {
-    "en": "Raid nickname history",
-    "ru": "История никнеймов в рейдах"
+    "en": "Raid nicknames and game versions",
+    "ru": "Ники в рейдах и версии игры"
   },
   "changes": [
     {
@@ -15,6 +15,19 @@
       "text": {
         "en": "A player’s raid card now groups names from leaderboards and public profiles. When a run has no date, the card shows an estimate based on the season.",
         "ru": "В карточке игрока собраны ники из рейдовых рейтингов и открытого профиля. Если дата прохождения неизвестна, указана примерная дата по сезону."
+      }
+    },
+    {
+      "section": "Site",
+      "tag": "FIX",
+      "href": "/",
+      "topic": {
+        "en": "Game versions",
+        "ru": "Версии игры"
+      },
+      "text": {
+        "en": "If a version check fails, the home page keeps the last confirmed version and its history visible and flags the delayed check.",
+        "ru": "Если проверка задерживается, на главной остаются последняя подтверждённая версия и её история с пометкой о задержке."
       }
     }
   ]

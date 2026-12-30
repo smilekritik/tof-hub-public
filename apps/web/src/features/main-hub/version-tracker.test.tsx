@@ -49,7 +49,7 @@ it.each([
   expect(buttons().map(button => button.querySelector('strong')?.textContent)).toEqual(Array(8).fill('—'));
   expect(screen.queryByText(/^9\.8\./)).toBeNull();
 });
-it('shows only current checks under partial failure; valid history opens, missing history does not', async () => {
+it('marks last confirmed versions when checks fail or expire and omits unconfirmed versions', async () => {
   const response = live();
   response.branches[0].error = true;
   response.branches.splice(1, 1);
@@ -59,12 +59,13 @@ it('shows only current checks under partial failure; valid history opens, missin
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok(response)));
   render(<VersionTracker locale="en" />);
   await waitFor(() => expect(status()).toBe('Source unavailable'));
-  expect(buttons().map(button => button.querySelector('strong')?.textContent)).toEqual(['—','—','9.8.2','—','—','9.8.5','9.8.6','9.8.7']);
+  expect(buttons().map(button => button.querySelector('strong')?.textContent)).toEqual(['9.8.0','—','9.8.2','9.8.3','—','9.8.5','9.8.6','9.8.7']);
+  expect(screen.getAllByText('Check overdue')).toHaveLength(2);
   expect(buttons()[5].disabled).toBe(true);
   fireEvent.click(buttons()[2]);
   expect(within(screen.getByRole('dialog')).getByRole('row', {name: /^9\.8\.2 /})).toBeTruthy();
 });
-it('clears values and open history after a failed refresh and recovers with the next real check', async () => {
+it('keeps confirmed values and open history after a failed refresh and recovers with the next real check', async () => {
   vi.useFakeTimers();
   const fetch = vi.fn().mockResolvedValueOnce(ok(live())).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(ok(live()));
   vi.stubGlobal('fetch', fetch);
@@ -74,13 +75,12 @@ it('clears values and open history after a failed refresh and recovers with the 
   fireEvent.click(buttons()[0]);
   expect(screen.getByRole('dialog')).toBeTruthy();
   await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
-  expect(status()).toBe('The tracker is currently unavailable.');
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(buttons().every(button => button.disabled)).toBe(true);
+  expect(status()).toBe('Check overdue');
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(buttons()[0].textContent).toContain('9.8.0');
   await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
   expect(status()).toBe('Checked every 10 minutes');
-  expect(buttons().some(button => button.disabled)).toBe(false);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('dialog')).toBeTruthy();
 });
 
 it('retains unknown branch placeholders when the standalone monitor supplies only two live clients', async () => {

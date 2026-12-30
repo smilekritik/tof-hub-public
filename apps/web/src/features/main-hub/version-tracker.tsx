@@ -17,9 +17,8 @@ export function versionAge(changedAt: string | null, now: number) {
 
 // The monitor polls every ten minutes; a check more than two cycles old is not current.
 const maxCheckAge = 20 * 60_000;
-function verified(branch: TrackerData['branches'][number], now: number) {
-  return !!branch.checkedAt && !!branch.changedAt && !!branch.version?.trim() && !branch.error
-    && now - Date.parse(branch.checkedAt) <= maxCheckAge;
+function confirmed(branch: TrackerData['branches'][number]) {
+  return !!branch.checkedAt && !!branch.changedAt && !!branch.version?.trim();
 }
 
 export function VersionTracker({locale, initial}: {locale: Locale; initial?: VersionTrackerSeed | null}) {
@@ -28,6 +27,7 @@ export function VersionTracker({locale, initial}: {locale: Locale; initial?: Ver
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const closeHistory = useCallback(() => setSelectedId(null), []);
   const [data, setData] = useState<TrackerData | null>(seed?.data ?? null);
+  const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(initial === undefined);
   const [now, setNow] = useState<number | null>(seed?.capturedAt ?? null);
   useEffect(() => {
@@ -42,12 +42,14 @@ export function VersionTracker({locale, initial}: {locale: Locale; initial?: Ver
         if (!response.ok) throw new Error('Tracker unavailable');
         const parsed = versionTrackerSchema.parse(await response.json());
         if (!controller.signal.aborted) {
-          const current = parsed.mode === 'live' ? parsed : null;
+          if (parsed.mode !== 'live') throw new Error('No live observations');
+          const current = parsed;
+          setOffline(false);
           setData(current);
-          setSelectedId(id => current?.branches.some(branch => branch.id === id && verified(branch, Date.now())) ? id : null);
+          setSelectedId(id => current.branches.some(branch => branch.id === id && confirmed(branch)) ? id : null);
         }
       } catch {
-        if (!controller.signal.aborted) { setData(null); setSelectedId(null); }
+        if (!controller.signal.aborted) setOffline(true);
       }
       finally { running = false; if (!controller.signal.aborted) setLoading(false); }
     };
@@ -55,9 +57,10 @@ export function VersionTracker({locale, initial}: {locale: Locale; initial?: Ver
     else {
       // Render the same timestamp on SSR and hydration. A missing server seed is
       // an unavailable observation, never a reason to substitute archive values.
+      setOffline(false);
       setData(seed?.data ?? null);
       setNow(seed?.capturedAt ?? null);
-      setSelectedId(id => seed?.data.branches.some(branch => branch.id === id && verified(branch, seed.capturedAt)) ? id : null);
+      setSelectedId(id => seed?.data.branches.some(branch => branch.id === id && confirmed(branch)) ? id : null);
       setLoading(false);
     }
     const timer = setInterval(() => void refresh(), 60_000);
@@ -78,7 +81,9 @@ export function VersionTracker({locale, initial}: {locale: Locale; initial?: Ver
     group: group as keyof typeof roster,
     rows: Object.entries(labels).map(([id, label]) => {
       const source = branches.get(id);
-      return {id, label, branch: source && now !== null && verified(source, now) ? source : null};
+      const branch = source && confirmed(source) ? source : null;
+      const stale = !!branch && (offline || branch.error || now === null || now - Date.parse(branch.checkedAt!) > maxCheckAge);
+      return {id, label, branch, stale};
     }),
   }));
   const rows = groups.flatMap(group => group.rows);
@@ -86,21 +91,21 @@ export function VersionTracker({locale, initial}: {locale: Locale; initial?: Ver
   const selected = rows.find(row => row.id === selectedId && row.branch?.history.length)?.branch;
 
   return <section className={styles.tracker} aria-labelledby="version-tracker-title">
-    <div className={styles.trackerHeader}><h2 id="version-tracker-title">{copy.tracker}</h2><p role="status" className={styles.monitorStatus}>{loading ? copy.loading : !count ? copy.empty : count < rows.length ? copy.failed : copy.live}</p></div>
+    <div className={styles.trackerHeader}><h2 id="version-tracker-title">{copy.tracker}</h2><p role="status" className={styles.monitorStatus}>{loading ? copy.loading : !count ? copy.empty : count < rows.length ? copy.failed : rows.some(row => row.stale) ? copy.stale : copy.live}</p></div>
     <div className={styles.branches}>
       {groups.map(({group, rows}) => (
         <div key={group} className={styles.branchGroup} role="group" aria-label={copy.versionGroups[group]} data-version-group={group}>
           <p className={styles.groupTitle}>{copy.versionGroups[group]}</p>
-          {rows.map(({id, label, branch}) => {
+          {rows.map(({id, label, branch, stale}) => {
             const hasHistory = !!branch?.history.length;
             const days = branch && now !== null ? versionAge(branch.changedAt, now) : null;
-            const fresh = days === 0 && now !== null && branch?.changedAt != null && Date.parse(branch.changedAt) <= now;
+            const fresh = !stale && days === 0 && now !== null && branch?.changedAt != null && Date.parse(branch.changedAt) <= now;
             const age = Math.min(days ?? 0, 30) / 30;
             const last = branch?.history.find(event => event.observedAt === branch.changedAt);
             return <div key={id} className={styles.branch}>
-              <button type="button" className={styles.branchButton} disabled={!hasHistory} onClick={() => setSelectedId(id)} aria-haspopup={hasHistory ? 'dialog' : undefined} data-hint={fresh ? copy.freshUpdate : undefined} aria-label={branch ? `${label} · ${branch.version}${hasHistory ? ` · ${copy.history}` : ''}${fresh ? ` · ${copy.freshUpdate}` : ''}` : `${label} · ${loading ? copy.loading : copy.failed}`}>
+              <button type="button" className={styles.branchButton} disabled={!hasHistory} onClick={() => setSelectedId(id)} aria-haspopup={hasHistory ? 'dialog' : undefined} data-hint={stale && branch?.checkedAt ? copy.checked + ' · ' + date(branch.checkedAt, true) + ' UTC' : fresh ? copy.freshUpdate : undefined} aria-label={branch ? `${label} · ${branch.version}${stale ? ' · ' + copy.stale : ''}${hasHistory ? ` · ${copy.history}` : ''}${fresh ? ` · ${copy.freshUpdate}` : ''}` : `${label} · ${loading ? copy.loading : copy.failed}`}>
                 <span className={styles.branchTop}><span>{label}</span><span className={styles.versionValue}><strong>{branch?.version ?? '—'}</strong>{hasHistory ? <span aria-hidden="true">›</span> : null}</span></span>
-                <span className={styles.branchMeta}><span className={styles.branchDate}>{branch?.changedAt ? <time dateTime={branch.changedAt}>{date(branch.changedAt)}</time> : '—'}{fresh ? <span className={styles.branchFresh} data-hint-anchor aria-hidden="true">✦</span> : null}</span><span>{relative(branch?.changedAt ?? null, last?.precision)}</span></span>
+                <span className={styles.branchMeta}><span className={styles.branchDate}>{branch?.changedAt ? <time dateTime={branch.changedAt}>{date(branch.changedAt)}</time> : '—'}{fresh ? <span className={styles.branchFresh} data-hint-anchor aria-hidden="true">✦</span> : null}</span><span>{stale ? copy.stale : relative(branch?.changedAt ?? null, last?.precision)}</span></span>
                 <span className={styles.bar} aria-hidden="true">{days !== null ? <span style={{'--age-width': `${Math.max(2, age * 100)}%`, '--age-color': `hsl(${155 - age * 125} 48% 62%)`} as CSSProperties} /> : null}</span>
               </button>
               {last?.precision === 'day' ? <span className="sr-only">{copy.dayOnly}</span> : null}
