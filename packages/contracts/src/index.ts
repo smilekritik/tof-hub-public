@@ -12,6 +12,7 @@ export * from './queue';
 export * from './notifications';
 export * from './sanitize-error';
 export * from './build-profiles';
+export * from './multiplier-share';
 export * from './build-profile-directory';
 export * from './capture-session';
 export * from './version-tracker';

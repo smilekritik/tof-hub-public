@@ -12,6 +12,7 @@ import { displayLinks } from "../src/multype-display";
 import { analyze, supplement } from "../src/multype-analysis";
 import { conditionIndex, elementEvidence } from "../src/multype-conditions";
 import { calculatorCatalog, matchesBuffAttribute } from "../src/multype-calculator";
+import { contentCatalog } from "../src/multype-content";
 import {
   addSynesthesia,
   synesthesiaDescriptions,
@@ -253,6 +254,7 @@ if (process.argv[2] === "--web") {
   const build = read(
     fs.existsSync(stagedBuild) ? stagedBuild : "apps/web/public/game-data/build-page.json",
   );
+  db.content = contentCatalog(dataRoot, root, snapshot, read(curated + "content-effects.json"), build.weapons);
   const options = build.weapons as {
     id: string;
     resonances?: { id: string; element: string; attackPercent?: number }[];
@@ -353,6 +355,12 @@ if (process.argv[2] === "--web") {
     defaultsFile,
     JSON.stringify(
       {
+        weaponMark: {
+          name: build.weaponMark.name,
+          icon: build.weaponMark.icon,
+          simulacrumId: build.weaponMark.simulacrumId,
+          allMarksMinAdvancement: build.weaponMark.rules.allMarksMinAdvancement,
+        },
         skills: notes.presetSkills,
         modes: notes.presetModes,
         forms: Object.fromEntries(

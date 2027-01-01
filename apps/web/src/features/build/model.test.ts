@@ -1,3 +1,4 @@
+import { availableWeapons } from './weapon-pool';
 import {BuildCaptureSchema} from '@tof-hub/contracts';
 import {rollValueQuality,rollValueGradeLabels,formatStatMaximum} from './presentation';
 import titanBoots from './__fixtures__/titan-boots.json';
@@ -783,6 +784,16 @@ it('sums displayed base, per-level enhancement and every unlocked milestone from
     expect(gearBaseStats(gear,catalog)).not.toEqual(titan);
     gear.equipped=false;expect(gearBaseStats(gear,catalog)).toEqual([]);
   }
+});
+
+it('excludes the other equipped weapons and their MMO copies from Gacha choices', () => {
+  const draft = emptyDraft(catalog);
+  const [first, second] = catalog.weapons;
+  selectBuildWeapon(draft, 0, first.id, catalog);
+  selectBuildWeapon(draft, 1, second.id, catalog);
+  const choices = availableWeapons(catalog.weapons, draft.weapons, 0, 'gacha');
+  expect(choices.some(item => item.id === first.id)).toBe(true);
+  expect(choices.some(item => item.weaponId === second.weaponId || item.id.endsWith('-mmo'))).toBe(false);
 });
 
 it('uses maximum levels on selection and preserves existing custom levels',()=>{

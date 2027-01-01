@@ -1,0 +1,55 @@
+{
+  "heading": {"en": "Build imports and saved teams", "ru": "Импорт сборок и сохранённые команды"},
+  "changes": [
+    {
+      "section": "Tools",
+      "tag": "FIX",
+      "href": "/tools/multiplier/",
+      "topic": {"en": "Loadout imports", "ru": "Импорт сборок"},
+      "text": {
+        "en": "ME shows where your latest personal build came from. Check the source in Player stats after import. To load the demo, use Import beside the player’s name. Switching weapons keeps the mark from Build or the Comp preset on its original target.",
+        "ru": "Кнопка импорта личной сборки показывает её источник. После загрузки он виден в характеристиках игрока. Демо можно выбрать через «Импорт» рядом с именем. При смене оружия метка из Build или пресета Comp остаётся на выбранной цели."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/comp/",
+      "topic": {"en": "Saved teams", "ru": "Мои составы"},
+      "text": {
+        "en": "Save teams under your own names in Comp, then reopen, rename, update or delete them. Teams and custom images stay in this browser.",
+        "ru": "В Comp можно сохранять составы под своими названиями, открывать, переименовывать, обновлять и удалять их. Составы и загруженные изображения хранятся в этом браузере."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/comp/",
+      "topic": {"en": "Squad and raid images", "ru": "Изображения отряда и рейда"},
+      "text": {
+        "en": "PNG exports now match the Comp table, including role colors, player links and weapon marks. Choose a width from 3840 down to 1280 px and see the estimated file size before downloading.",
+        "ru": "Экспорт в PNG сохраняет вид таблицы Comp, включая цвета ролей, связи игроков и метки оружия. Перед скачиванием можно выбрать ширину от 3840 до 1280 пикселей и увидеть примерный размер файла."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/multiplier/",
+      "topic": {"en": "Damage gain", "ru": "Прирост урона"},
+      "text": {
+        "en": "Expand a buff to compare its listed bonus with the actual damage gain after other effects. A dash means the starting damage was zero. In Other, use Weak Point Enabler to activate the equipped bonus for one element. The zero-bonus FCE floor is no longer listed as a weakness.",
+        "ru": "Раскройте баф, чтобы сравнить заявленный бонус с приростом урона с учётом других эффектов. При нулевом исходном уроне показан прочерк. В разделе «Другое» Weak Point с экипировки можно включить для выбранной стихии. Этаж FCE с нулевым бонусом убран из списка уязвимостей."
+      }
+    },
+    {
+      "section": "Ranking",
+      "tag": "FIX",
+      "href": "/tools/",
+      "topic": {"en": "Ranking updates", "ru": "Обновление рейтинга"},
+      "text": {
+        "en": "Fixed a stall that could leave rankings out of date after a connection interruption.",
+        "ru": "Исправлено зависание, из-за которого после обрыва соединения рейтинг мог перестать обновляться."
+      }
+    }
+  ]
+}

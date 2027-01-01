@@ -1,8 +1,10 @@
 import { evaluateBuffs, MULTIPLIER_FIGHTER, type BuffCatalog, type BuffSource, type MultiplierFighter } from "@tof-hub/game-domain";
-import { buildCombatDraft, combatRates, elementTotalAttack, elementTotalDamagePercent, rollValueElement, universalAttack } from "../build/model";
+import { buildCombatDraft, combatRates, elementTotalAttack, elementTotalDamagePercent, equippedTitanLevel, rollValueElement, universalAttack } from "../build/model";
 import { CAPTURE_ELEMENT_ATTRIBUTES } from "../build/capture-attributes";
 import type { BuildCatalog, BuildDraft } from "../build/types";
 import { collect, player, type Player } from "./model";
+import { consumableRules } from "./content";
+import { TITAN_STATS } from "../titan-calculator/model";
 
 // The Build card already includes equipped percentages. Strip the matched passive
 // contributions once, before changing the loadout or resolving stronger team copies.
@@ -23,10 +25,20 @@ function sheetSources(sources: BuffSource[], draft: BuildDraft) {
 }
 
 /** Store only numeric combat inputs on each player. No file, account or inventory is retained. */
-export function playerFromBuild(id: string, name: string, saved: BuildDraft, cat: BuildCatalog, db: BuffCatalog): Player {
-  const draft = buildCombatDraft(saved, cat);
+export function playerFromBuild(id: string, name: string, saved: BuildDraft, cat: BuildCatalog, db: BuffCatalog, gear = saved.gear): Player {
+  const consumables: Record<string,string> = {};
+  const remaining = saved.consumables?.map((id,index) => {
+    const group = cat.consumables[index];
+    const item = id && group?.items.find(entry => entry.id === id);
+    if (!group || !item || !consumableRules(group.id,item,cat).length) return id;
+    consumables[group.id] = id;
+    return "";
+  });
+  // Reconcile previously materialized Build totals before adding editable sources.
+  const draft = buildCombatDraft({...saved,consumables:remaining}, cat);
   const result = player(id, draft.profile.name || name, draft);
-  const element = rollValueElement(draft, cat);
+  result.markWeaponId = saved.markWeaponId || undefined;
+  const element = rollValueElement(buildCombatDraft(saved,cat), cat);
   const native = cat.reference.titanGrowth.universalAttackElements;
   const file = draft.captureSource?.kind === "file" ? draft.captureSource.capture : undefined;
   const capture = file?.combat;
@@ -41,6 +53,7 @@ export function playerFromBuild(id: string, name: string, saved: BuildDraft, cat
   result.baseAtk = Math.max(0, ...bases) || undefined;
   result.maxHp = draft.combat.hp > 0 ? draft.combat.hp : undefined;
   const sources = sheetSources(collect(result, cat, db), draft);
+  result.content = {consumables};
   const shared = universalAttack(draft, cat);
   const universal = native.every(usable) && shared !== null && shared >= 0 ? shared : null;
   const rates = combatRates(draft, cat);
@@ -91,6 +104,8 @@ export function playerFromBuild(id: string, name: string, saved: BuildDraft, cat
     for (const variant of inherited) variant.inherited!.reference = reference;
     profiles.Altered = inherited;
   }
-  result.build = {element, profiles, partialCrit: chance === null || bonus === null};
+  result.build = {element, profiles, partialCrit: chance === null || bonus === null,
+    weakPointLevel: equippedTitanLevel(gear, TITAN_STATS.weakPoint),
+    damageBoostLevel: equippedTitanLevel(gear, TITAN_STATS.dmgBoost)};
   return result;
 }

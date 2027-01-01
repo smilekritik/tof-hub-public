@@ -25,3 +25,14 @@ export function parseSlotNumber(value: SlotValue): number | null {
   const text = value === undefined || value === null ? '' : String(value).trim();
   return /^\d+$/.test(text) ? parseInt(text, 10) : null;
 }
+
+export function isSynthesisLabel(label: string) {
+  return /^S[1-9]\d*$/.test(label);
+}
+
+/** Comp links store synthesis as the stages above six normal advancements. */
+export function formatWeaponStars(value: SlotValue, synthesis = 0) {
+  const number = parseSlotNumber(value);
+  if (number !== null && number > 6 && number <= 6 + synthesis) return 'S' + (number - 6);
+  return formatStars(value, 6);
+}

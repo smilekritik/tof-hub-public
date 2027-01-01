@@ -14,6 +14,30 @@ const cat: BuildCatalog = data("build-page");
 const db: BuffCatalog = data("multiplier");
 
 describe("Build fighter", () => {
+  it("imports Weak Point from decoded .tofbuild gear and keeps later edits from Build", async () => {
+    const {capture, digest} = structuredClone(cat.demoDraft.captureSource!);
+    const mapping = data("capture-card-map"), temporary = data("temporary-attack-effects");
+    const rare = capture.gear.find(g => g.itemId === "Helmet_red")!.stats.find(s => s.attribute === "uncommon_5")!;
+    rare.tag = "CommonWeaknessIncreaseInjury_Lv3";
+    rare.value = 3;
+    const file = draftFromCapture(capture, cat, mapping, "en", digest, temporary);
+    const imported = playerFromBuild("me", "DD", file, cat, db);
+    expect(imported.build?.weakPointLevel).toBe(3);
+    const ordinary = playerFromBuild("me", "DD", {
+      ...file, gear: file.gear.map(piece => ({ ...piece, rareLevel: 0 })),
+    }, cat, db);
+    for (const [element, profiles] of Object.entries(imported.build!.profiles)) {
+      expect(profiles[0].buildDamage).toEqual(ordinary.build!.profiles[element][0].buildDamage);
+    }
+    const stored = restoreDraft(JSON.parse(JSON.stringify(file)), cat)!;
+    stored.gear.find(g => g.rareId === "CommonWeaknessIncreaseInjury")!.rareLevel = 1;
+    const refreshed = await refreshCapturedDraft(stored, cat, "en", {mapping, temporary});
+    const edited = playerFromBuild("me", "DD", refreshed, cat, db, stored.gear);
+    expect(edited.build?.weakPointLevel).toBe(1);
+    const sources = collect(edited, cat, db, false, {mode:"fce",wave:1,weak:true,allies:0});
+    expect(sources.find(s => s.rule.requiresWeakPoint)?.rule.pct).toBe(3);
+  });
+
   it("rebuilds a stale browser capture and matches the file and Build totals by element", async () => {
     const {capture, digest} = cat.demoDraft.captureSource!;
     const mapping = data("capture-card-map"), temporary = data("temporary-attack-effects");
@@ -75,11 +99,11 @@ describe("Build fighter", () => {
     expect(out.hit.retained).toBeCloseTo(100 / 180);
     expect(out.hit.amount).toBeCloseTo(15000 * 1.2 * 1.35 * 1.2 * 100 / 180);
     expect(out.hit.perAttack).toBeCloseTo(1.2 * 1.35 * 1.2 * 100 / 180);
-    expect(out.hit.factor).toBeCloseTo(out.team);
+    expect(out.hit.factor).toBeCloseTo(out.team!);
     expect(out.alliedCuts.res).toBeCloseTo(200 / 180);
     expect(out.alliedCuts.crit).toBeCloseTo(1.35 / 1.25);
     expect(out.alliedCuts.otherTeam).toBeCloseTo(1.2);
-    expect(out.alliedCuts.factor! * out.alliedCuts.otherTeam!).toBeCloseTo(out.team);
+    expect(out.alliedCuts.factor! * out.alliedCuts.otherTeam!).toBeCloseTo(out.team!);
     const capped = calculate(sources, "me", "Frost", {}, db, 0, false, true, "general", {resistance: 30}, [{...fighter, critChance: 1.4}]);
     expect(capped.alliedCuts.factor).toBe(1);
     const own = {...sources[0]!, owner: {...sources[0]!.owner, id: "me"}, rule: {...sources[0]!.rule, pct: 10}};

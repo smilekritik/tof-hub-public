@@ -13,6 +13,29 @@ import {QueueError,queueMessage,runQueued,type QueueJob} from '../queue/client';
 export {PROFILE_ELEMENTS,PROFILE_ROLES,parseProfileSlot,profileSlot,type ProfileArt,type ProfileElement,type ProfileRole,type ProfileSummary};
 export const profileHref=(uid:string,slot?:string|null)=>`/tools/build/${encodeURIComponent(uid)}/${slot?`${slot}/`:''}`;
 
+/** Accept only Build card routes. Data is always fetched through the local profiles API. */
+export function parseBuildLink(input: string, origin: string) {
+  try {
+    const url = new URL(input.trim(), origin);
+    if (url.username || url.password ||
+        ![origin, "https://tof.smilekritik.beer"].includes(url.origin)) return null;
+    const match = /^\/tools\/build\/(\d{6,20})(?:\/([^/]+))?\/?$/.exec(url.pathname);
+    if (!match) return null;
+    const [, uid, slot] = match;
+    if (slot) {
+      const parsed = parseProfileSlot(slot);
+      if (!parsed || profileSlot(parsed.role, parsed.element) !== slot) return null;
+    }
+    return { uid, slot };
+  } catch { return null; }
+}
+
+export async function loadLinkedBuild(uid: string, slot: string | undefined, catalog: BuildCatalog, locale: BuildLocale) {
+  const resolved = slot ?? (await fetchProfiles(uid)).profiles[0]?.slot;
+  if (!resolved) throw new Error("not-found");
+  return loadProfileDraft(uid, resolved, catalog, locale);
+}
+
 /** The slot a card would be saved to: its header role and its rated element. */
 export function draftSlot(draft:BuildDraft,catalog:BuildCatalog):{role:ProfileRole;element:ProfileElement}|null {
   const element=rollValueElement(draft,catalog);

@@ -1,5 +1,6 @@
 'use client';
 
+import { restorePresetMarks } from './presets';
 import {setLinkPartner} from '@tof-hub/game-domain';
 import { Dialog } from '@tof-hub/ui';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -66,7 +67,8 @@ function readSquadStateFromUrl(): SquadState | null {
       ? window.location.hash
       : '';
 
-  return payload ? deserializeSquadState(payload) : null;
+  const state = payload ? deserializeSquadState(payload) : null;
+  return state && restorePresetMarks(state);
 }
 
 export default function CompPage() {
@@ -74,6 +76,9 @@ export default function CompPage() {
   const currentLocale = locale;
   const strings = getCompStrings(currentLocale);
   const { catalog, isLoading, error, refetch } = useCompCatalog({ locale: currentLocale });
+
+  const matrixLimit = useCallback((id?: string | null) =>
+    catalog?.advancement?.matrixStars[id?.toLowerCase() ?? ''] ?? PICKER_DEFAULTS.matrix, [catalog]);
 
   // Decode shared builds before the first client render so an MMO link never
   // briefly displays the default Standard preset while the catalog is loading.
@@ -89,7 +94,7 @@ export default function CompPage() {
     initialLinkedState ? '' : PRESET_FROST_8P.id
   );
   const [activePicker, setActivePicker] = useState<ActivePickerTarget | null>(null);
-  const [clearIndex, setClearIndex] = useState<number | null>(null);
+  const [clearIndex, setClearIndex] = useState<number | 'all' | null>(null);
   const [activePopover, setActivePopover] = useState<ActivePopoverTarget | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
   const [showToast, setShowToast] = useState(false);
@@ -170,19 +175,19 @@ export default function CompPage() {
     }
   }, [squadState, currentLocale, strings, showToastNotification]);
 
-  // Export PNG handler
-  const handleExportPng = useCallback(async () => {
-    if (!catalog) return;
+  const tableRef = useRef<HTMLElement>(null);
+  const handleExportPng = useCallback(async (width: number) => {
+    if (!tableRef.current || isExporting) return;
     setIsExporting(true);
     try {
-      const filename = await exportCompToPng(squadState, catalog, { locale: currentLocale });
+      const filename = await exportCompToPng(tableRef.current, squadState.mode, width);
       showToastNotification(strings.exportedFile.replace('{file}', filename));
     } catch (_) {
       showToastNotification(strings.exportError);
     } finally {
       setIsExporting(false);
     }
-  }, [squadState, catalog, currentLocale, strings, showToastNotification]);
+  }, [squadState.mode, isExporting, strings, showToastNotification]);
 
   // Clear whole squad handler
   const handleClearSquad = useCallback(() => {
@@ -209,6 +214,10 @@ export default function CompPage() {
     setActivePreset('');
   }, []);
 
+  const handleMark = useCallback((index: number, markId: string) => {
+    setSquadState(prev => ({ ...prev, players: prev.players.map((p, i) => i === index ? { ...p, markId } : p) }));
+    setActivePreset('');
+  }, []);
   const handlePlayerLink=useCallback((index:number,linkedId:string)=>{
     setSquadState(prev=>{
       const players=setLinkPartner(prev.players,prev.players[index].id,linkedId);
@@ -327,14 +336,15 @@ export default function CompPage() {
         } else if (type === 'weapon') {
           const weapons = [...player.weapons];
           const w = { ...weapons[slotIndex] };
+          const stage = prev.server === 'mmo' ? 0 : catalog?.advancement?.synthesis[itemId] ?? 0;
           if (chipIndex === 1) {
             delete w.skills2; delete w.mode2; delete w.element2;
-            if (w.id2 !== itemId) w.stars2 = PICKER_DEFAULTS.weapon;
+            if (w.id2 !== itemId) w.stars2 = PICKER_DEFAULTS.weapon + stage;
             w.id2 = itemId;
             w.customText2 = customText || '';
           } else {
             delete w.skills; delete w.mode; delete w.element;
-            if (w.id !== itemId) w.stars = PICKER_DEFAULTS.weapon;
+            if (w.id !== itemId) w.stars = PICKER_DEFAULTS.weapon + stage;
             w.id = itemId;
             w.customText = customText || '';
           }
@@ -347,13 +357,13 @@ export default function CompPage() {
           const w = { ...weapons[slotIndex] };
           const m = w.matrix ? { ...w.matrix } : { id: null, count: (4 as 2 | 4), stars: PICKER_DEFAULTS.matrix };
           if (chipIndex === 1) {
-            if (m.id2 !== itemId) m.stars2 = PICKER_DEFAULTS.matrix;
+            if (m.id2 !== itemId) m.stars2 = matrixLimit(itemId);
             m.id2 = itemId;
             m.count = 2;
             m.count2 = 2;
             m.customText2 = customText || '';
           } else {
-            if (m.id !== itemId) m.stars = PICKER_DEFAULTS.matrix;
+            if (m.id !== itemId) m.stars = matrixLimit(itemId);
             m.id = itemId;
             m.customText = customText || '';
           }
@@ -375,7 +385,7 @@ export default function CompPage() {
       });
       setActivePreset('');
     },
-    [activePicker]
+    [activePicker, matrixLimit, catalog]
   );
 
   // Clear slot handler from picker modal
@@ -570,6 +580,8 @@ export default function CompPage() {
       ? squadState.players[activePopover.playerIndex]?.weapons[activePopover.slotIndex]?.matrix
       : undefined;
 
+  const weaponLimit = (id?: string | null) => squadState.server === 'mmo'
+    ? 15 : 6 + (catalog.advancement?.synthesis[id ?? ''] ?? 0);
   const resolvePopoverWeaponName = (id: string | null | undefined, customText: string | undefined, fallback: string) => {
     if (!id) return customText || fallback;
     const found = (catalog?.weapons || []).find((w) => w.id === id);
@@ -591,19 +603,27 @@ export default function CompPage() {
         onModeChange={handleModeChange}
         onServerChange={handleServerChange}
         onPresetSelect={handlePresetSelect}
+        onLoad={saved => {
+          setActivePreset('');
+          setActivePopover(null);
+          setSquadState(saved);
+        }}
+        notify={showToastNotification}
         onShare={handleShareComp}
         onExportPng={handleExportPng}
-        onClear={handleClearSquad}
+        onClear={() => setClearIndex('all')}
         isExporting={isExporting}
       />
 
       {/* Main Squad Composition Table */}
       <CompTable
+        tableRef={tableRef}
         state={squadState}
         catalog={catalog}
         locale={currentLocale}
         onWeaponModeChange={handleWeaponModeChange}
         onPlayerLink={handlePlayerLink}
+        onMark={handleMark}
         onWeaponChoice={handleWeaponChoice}
         onPlayerNameChange={handlePlayerNameChange}
         onOpenRolePopover={handleOpenRolePopover}
@@ -632,14 +652,17 @@ export default function CompPage() {
           isOpen
           compact
           type="danger"
-          title={localeText(locale)('Reset all slots for {0}?', 'Очистить слоты «{0}»?').replace(
+          title={clearIndex === 'all'
+            ? localeText(locale)('Reset all players in this team?', 'Очистить всех игроков команды?')
+            : localeText(locale)('Reset all slots for {0}?', 'Очистить слоты «{0}»?').replace(
             '{0}', () => compPlayerName(squadState.players[clearIndex].name || 'Player ' + (clearIndex + 1), locale)
           )}
           cancelLabel={localeText(locale)('Cancel', 'Отмена')}
           confirmLabel={strings.clearLabel}
           onClose={() => setClearIndex(null)}
           onConfirm={() => {
-            setSquadState((prev) => clearPlayer(prev, clearIndex));
+            if (clearIndex === 'all') handleClearSquad();
+            else setSquadState((prev) => clearPlayer(prev, clearIndex));
             setClearIndex(null);
           }}
         />
@@ -687,9 +710,9 @@ export default function CompPage() {
       {activePopover?.type === 'weaponStars' && activePopover.slotIndex !== undefined && (
         <CompStarPopover
           type="weapon"
-          currentStars={
-            activePopover.chipIndex === 1 ? (popoverWeapon?.stars2 ?? 6) : (popoverWeapon?.stars ?? 6)
-          }
+          currentStars={popoverWeapon?.stars ?? 6}
+          starLimit={weaponLimit(popoverWeapon?.id)}
+          secondStarLimit={weaponLimit(popoverWeapon?.id2)}
           chipIndex={activePopover.chipIndex === 1 ? 1 : 0}
           secondStars={popoverWeapon?.id2 ? (popoverWeapon?.stars2 ?? 6) : undefined}
           chipNames={
@@ -720,6 +743,8 @@ export default function CompPage() {
         <CompStarPopover
           type="matrix"
           currentStars={popoverMatrix?.stars ?? 3}
+          starLimit={matrixLimit(popoverMatrix?.id)}
+          secondStarLimit={matrixLimit(popoverMatrix?.id2)}
           chipIndex={0}
           isSplit={Boolean(popoverMatrix?.id2)}
           secondStars={popoverMatrix?.id2 ? (popoverMatrix?.stars2 ?? 3) : undefined}

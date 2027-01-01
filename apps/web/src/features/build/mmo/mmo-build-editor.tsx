@@ -1,4 +1,5 @@
 'use client';
+import { availableWeapons } from '../weapon-pool';
 import { localized, localizedUi, translateUiText} from '@tof-hub/i18n';
 import {Button} from '@tof-hub/ui';
 import {localeText} from '@/lib/i18n/text';
@@ -47,7 +48,7 @@ export function MmoBuildEditor({draft,catalog,locale,change,section,brainfieldIn
     {(!section||section==='weapons')&&<Group title={t('Weapons')} open={!!section}><div className={styles.fields}><Field label={t('Weapon mode')}><select value={draft.weaponMode??''} onChange={e=>change(d=>{d.weaponMode=e.target.value==='fixed'||e.target.value==='regular'?e.target.value:null;})}>
       <option value="">—</option><option value="regular">{localized(catalog.labels.regularMode, locale)}</option><option value="fixed">{localized(catalog.labels.fixedMode, locale)}</option></select></Field></div>
       {draft.weapons.map((weapon,index)=><fieldset key={index} className={styles.subgroup}><legend>{t('Weapon')} {index+1}</legend><div className={styles.weaponFields}>
-        <Pick label={t('Weapon')} items={weapons} locale={locale} value={weapon.id} onChange={id=>change(d=>{d.weapons[index]={id,stars:Math.min(d.weapons[index]!.stars,mmoWeaponMaxStars(catalog,id))};})}/>
+        <Pick label={t('Weapon')} items={availableWeapons(weapons,draft.weapons,index, "mmo")} locale={locale} value={weapon.id} onChange={id=>change(d=>{d.weapons[index]={id,stars:Math.min(d.weapons[index]!.stars,mmoWeaponMaxStars(catalog,id))};})}/>
         <NumberField label={t('Advancement +N')} value={weapon.stars} max={mmoWeaponMaxStars(catalog,weapon.id)} onChange={n=>change(d=>{d.weapons[index]!.stars=n??0;})}/></div></fieldset>)}</Group>}
     {(!section||section==='gear')&&<Group title={t('Equipment')} open={!!section}>{catalog.slots.map(slot=><fieldset key={slot.id} className={styles.subgroup}><legend>{localizedUi(slot.name,locale)||slot.id}</legend><MmoGearEditor draft={draft} catalog={catalog} locale={locale} change={change} slotId={slot.id} onChoose={onChoose?kind=>onChoose(slot.id,kind):undefined}/></fieldset>)}</Group>}
     {(!section||section==='brainfield')&&<Group title={translateUiText("Brainfield", locale)} open={!!section}>{catalog.brainfield.filter((_,index)=>brainfieldIndex===undefined||index===brainfieldIndex).map(chain=><fieldset key={chain.name.en} className={styles.subgroup}><legend>{localized(chain.name, locale)}</legend><div className={styles.fields}>{chain.nodes.map(node=>

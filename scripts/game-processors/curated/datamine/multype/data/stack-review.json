@@ -298,7 +298,8 @@
         "reviewNote": {
           "ru": "Выберите число целей в зоне. 2× означает две и более.",
           "en": "Set the number of targets in the zone. 2× means two or more."
-        }
+        },
+        "encounterCondition": "perTarget"
       }
     },
     {
@@ -988,7 +989,8 @@
           "Frost"
         ],
         "event": true,
-        "group": "lyncis/A5/damage"
+        "group": "lyncis/A5/damage",
+        "position": "main"
       }
     },
     {
@@ -1005,7 +1007,8 @@
           "Flame"
         ],
         "event": true,
-        "group": "salidy/A3/damage"
+        "group": "salidy/A3/damage",
+        "encounterCondition": "multiple"
       }
     },
     {
@@ -1048,9 +1051,14 @@
       "target": "Владелец",
       "condition": "После убийства противника +9% урона на 150 с. Следующее убийство обновляет время действия.",
       "calc": {
+        "reviewNote": {
+          "en": "The wielder must land the killing blow. Each new kill refreshes the duration without adding a stack.",
+          "ru": "Владелец оружия должен сам добить противника. Следующее убийство обновляет длительность без добавления стака."
+        },
         "stat": "final",
         "event": true,
-        "group": "wrenna/A6/damage"
+        "group": "wrenna/A6/damage",
+        "encounterCondition": "afterKill"
       }
     },
     {
@@ -1218,13 +1226,13 @@
     },
     {
       "key": "weapon/liu-huo/A6",
-      "match": "Increase flame damage by an additional 20% when you are under Pinnacle state",
-      "pct": 20,
+      "match": "Increase flame damage by an additional 14% when you are under Pinnacle state",
+      "pct": 14,
       "reviewedFile": "GE_BrushSkill_UPBuff_Level6.json",
       "reviewedModule": "ModuleExtraType_WeaponPassive",
       "stat": "Стихийный урон",
       "target": "Владелец",
-      "condition": "В состоянии Pinnacle дополнительно +20% урона огнём.",
+      "condition": "В состоянии Pinnacle дополнительно +14% урона огнём.",
       "calc": {
         "stat": "elemental",
         "elements": [
@@ -1847,6 +1855,10 @@
       "target": "Владелец",
       "condition": "При активации Alpha Attack +28% урона вольтом вместо 4% на 25 с.",
       "calc": {
+        "reviewNote": {
+          "en": "The extra 15% against multiple targets applies only to S.A.S Support Strike and is excluded from the overall multiplier.",
+          "ru": "Дополнительные 15% по нескольким целям действуют только на S.A.S Support Strike и не входят в общий множитель."
+        },
         "stat": "elemental",
         "elements": [
           "Volt"
@@ -3182,12 +3194,13 @@
       "match": "debuffed targets",
       "stat": "Финальный урон",
       "target": "Владелец",
-      "condition": "По цели под отрицательным эффектом.",
+      "condition": "Оружие с набором в руках. По цели под отрицательным эффектом.",
       "test": "Сверить вклад при включении условия и при повторном наложении.",
       "calc": {
         "stat": "final",
         "allRanks": true,
         "rankSeries": true,
+        "position": "main",
         "event": true
       }
     },
@@ -3562,12 +3575,13 @@
       "match": "Stack up to 10/13/16/20",
       "stat": "Финальный урон",
       "target": "Владелец",
-      "condition": "При попадании, срок 1,5 секунды. Число стаков зависит от звёзд.",
+      "condition": "Оружие с набором в руках. При попадании, срок 1,5 секунды. Число стаков зависит от звёзд.",
       "test": "Сверить вклад при включении условия и при повторном наложении.",
       "calc": {
         "stat": "final",
         "allRanks": true,
         "rankSeries": true,
+        "position": "main",
         "event": true,
         "stackSeries": true
       },
@@ -4760,12 +4774,13 @@
       "match": "no enemies within 4 meters",
       "stat": "Финальный урон",
       "target": "Владелец",
-      "condition": "В радиусе 4 м нет врагов.",
+      "condition": "Оружие с набором в руках. В радиусе 4 м нет врагов.",
       "test": "Сверить вклад при включении условия и при повторном наложении.",
       "calc": {
         "stat": "final",
         "allRanks": true,
         "rankSeries": true,
+        "position": "main",
         "event": true
       }
     },
@@ -5457,7 +5472,8 @@
       "calc": {
         "stat": "final",
         "event": true,
-        "stacks": 2
+        "stacks": 2,
+        "encounterCondition": "perTarget"
       },
       "file": "Buff_SickleFire_SSR_Level3.json"
     },
@@ -5491,7 +5507,8 @@
         "stat": "elemental",
         "bucket": "weapon.passive.elemental",
         "event": true,
-        "stacks": 3
+        "stacks": 3,
+        "encounterCondition": "afterKill"
       }
     },
     {
@@ -7198,7 +7215,8 @@
         "team": true,
         "event": true,
         "sharedTrigger": true,
-        "stacks": 3
+        "stacks": 3,
+        "encounterCondition": "perTarget"
       }
     },
     {
@@ -7222,7 +7240,8 @@
         ],
         "event": true,
         "sharedTrigger": true,
-        "stacks": 3
+        "stacks": 3,
+        "encounterCondition": "perTarget"
       }
     },
     {
@@ -7633,6 +7652,7 @@
       "condition": "Только в физической форме, пока оружие в руках, на время навыка.",
       "calc": {
         "stat": "enemyAtk",
+        "position": "main",
         "event": true,
         "team": true,
         "weaponForm": [
@@ -7954,11 +7974,11 @@
     },
     {
       "key": "matrix/suit_SSR32/4pc/0",
-      "match": "After using In All Directions, increase all elemental damage boost by an additional 15% and gradually reduce to 10% over 25 seconds",
-      "pct": 15,
+      "match": "After using In All Directions, increase all elemental damage boost by an additional 7% and gradually reduce to 4% over 25 seconds",
+      "pct": 7,
       "stat": "Стихийный урон",
       "target": "Владелец",
-      "condition": "После In All Directions. Верхняя граница на старте, затем убывает до 10%.",
+      "condition": "После In All Directions. Верхняя граница на старте, затем убывает до 4%.",
       "calc": {
         "stat": "elemental",
         "event": true,
@@ -7968,8 +7988,8 @@
         ],
         "group": "matrix/suit_SSR32/burst",
         "reviewNote": {
-          "ru": "Пик сразу после In All Directions. Через 25 с остаётся 10%. Для дополнительной части использован тот же столбец, что у основного бонуса комплекта.",
-          "en": "Peak just after In All Directions. Decays to 10% over 25s. The extra effect is provisionally assigned to the base set’s column."
+          "ru": "Пик сразу после In All Directions. Через 25 с остаётся 4%. Для дополнительной части использован тот же столбец, что у основного бонуса комплекта.",
+          "en": "Peak just after In All Directions. Decays to 4% over 25s. The extra effect is provisionally assigned to the base set’s column."
         },
         "inferred": true,
         "defaultOff": true
@@ -8209,7 +8229,7 @@
       "pct": 20,
       "stat": "Финальный урон",
       "target": "Владелец, только атаки Evolution Cube",
-      "condition": "Не менее двух целей рядом. Только урон Куба эволюции, вручную.",
+      "condition": "Только удары Куба эволюции при двух и более целях рядом.",
       "file": "Buff_Lana_SSR_Level6_Always.json",
       "reviewedModule": "ModuleExtraType_WeaponActive",
       "modifier": {
@@ -8227,9 +8247,10 @@
         "defaultOff": true,
         "position": "main",
         "reviewNote": {
-          "en": "Only for Evolution Cube hits with at least two nearby targets. Enable manually.",
-          "ru": "Только для ударов Куба эволюции при двух и более целях рядом. Включается вручную."
-        }
+          "en": "Only Evolution Cube hits with at least two nearby targets. Select the Cube as the active weapon.",
+          "ru": "Только удары Куба эволюции при двух и более целях рядом. Выберите Куб в качестве активного оружия."
+        },
+        "encounterCondition": "multiple"
       }
     },
     {

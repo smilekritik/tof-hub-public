@@ -1,5 +1,7 @@
 export {MATRIX_DISPLAY_ORDER,matrixSetPieces,attackPercentContributions,matrixAttackPercentSources,type AttackPercentContribution,type MatrixAttackPercentSource} from './matrix-attack';
 export {weaponStatBonuses,matrixStatBonuses,matrixDisplayValue,enhancementShotBonuses} from './loadout-stats';
+import { titanRareEffect } from "./titan-effects";
+export { equippedTitanLevel, titanRareEffect } from "./titan-effects";
 import {applyConsumableStats} from './consumable-stats';
 import {reconcileWeaponUpgrade} from './weapon-upgrades';
 import {characterTitleCode} from './character-title';
@@ -74,7 +76,7 @@ export function elementDamagePercent(draft:BuildDraft,catalog:BuildCatalog,eleme
   total+=additionalDamageSources(draft,catalog).filter(source=>source.elements.includes(element)).reduce((sum,source)=>sum+source.value,0);
   return total;
 }
-export function weaponMarkBonus(draft:BuildDraft,catalog:BuildCatalog,weapon:BuildDraft['weapons'][number]) {
+export function weaponMarkBonus(draft:Pick<BuildDraft, "weapons"|"markWeaponId">,catalog:BuildCatalog,weapon:BuildDraft['weapons'][number]) {
   const owner=draft.weapons.find(w=>catalog.weapons.find(item=>item.id===w.id)?.weaponId===catalog.weaponMark.weaponId);
   const rules=catalog.weaponMark.rules;
   const all=!!owner&&owner.stars>=rules.allMarksMinAdvancement;
@@ -850,25 +852,6 @@ export function randomLoadingArtwork(catalog:BuildCatalog,random=Math.random,exc
   const alternatives=exceptId&&loading.length>1?loading.filter(art=>art.id!==exceptId):loading;
   const options=alternatives.length?alternatives:loading;
   return options[Math.min(options.length-1,Math.floor(random()*options.length))]?.id||'';
-}
-
-/** Unreal SimpleCurve: linear interpolation with constant endpoint extrapolation.
- * An unequipped/zero-level property is absent, rather than the curve's Lv. 1 value. */
-export function titanRareEffect(id:string,level:number,catalog:BuildCatalog) {
-  if(!Number.isFinite(level)||level<0)return null;
-  const item=catalog.reference.titanRare.items.find(item=>item.id===id);
-  if(!item)return null;
-  const evaluate=(curve:{level:number;value:number}[])=>{
-    if(!curve?.length)return null;
-    if(level===0)return 0;
-    if(level<=curve[0].level)return curve[0].value;
-    const upper=curve.findIndex(point=>point.level>=level);
-    if(upper===-1)return curve.at(-1)!.value;
-    const a=curve[upper-1],b=curve[upper];
-    return a.value+(b.value-a.value)*(level-a.level)/(b.level-a.level);
-  };
-  const value=evaluate(item.effectCurve),displayValue=evaluate(item.displayCurve);
-  return value===null||displayValue===null?null:{value,displayValue};
 }
 
 /** Rare property's CS at this item's level; independent of the numeric-stat bases. */

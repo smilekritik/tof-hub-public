@@ -139,6 +139,10 @@ export const CompPetViewSchema = z.object({
 }) as z.ZodType<CompPetView>;
 
 export const CompCatalogSchema = z.object({
+  advancement: z.object({
+    synthesis: z.record(z.string(), z.number().int().nonnegative()),
+    matrixStars: z.record(z.string(), z.number().int().nonnegative()),
+  }).optional(),
   generatedAt: z.string().optional(),
   totalSimulacra: z.number().optional(),
   totalMatrices: z.number().optional(),

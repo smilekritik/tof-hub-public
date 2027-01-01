@@ -1,4 +1,5 @@
 'use client';
+import { availableWeapons } from '../weapon-pool';
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {localized,localizedUi} from '@tof-hub/i18n';
 import {Button,CatalogSearch,EntityCard,EntityGrid,FilterChip,GameRichText,Modal} from '@tof-hub/ui';
@@ -79,7 +80,7 @@ export function MmoBuildEditing({draft,catalog,locale,change,locked,children,req
     };
   };
   const catalogItem=(entry:{id:string;name?:CatalogItem['name']|null;icon?:string|null}):CatalogItem=>({id:entry.id,name:entry.name??{en:entry.id,ru:entry.id},icon:entry.icon??''});
-  if(kind==='weapon')choose(catalog.weapons.map(weapon=>({...catalogItem(weapon),name:weapon.weapon,elements:weapon.elements,roles:[weapon.role]})),draft.weapons[index]?.id??'',(next,id)=>{next.weapons[index]={id,stars:Math.min(next.weapons[index]!.stars,mmoWeaponMaxStars(catalog,id))};});
+  if(kind==='weapon')choose(availableWeapons(catalog.weapons,draft.weapons,index, "mmo").map(weapon=>({...catalogItem(weapon),name:weapon.weapon,elements:weapon.elements,roles:[weapon.role]})),draft.weapons[index]?.id??'',(next,id)=>{next.weapons[index]={id,stars:Math.min(next.weapons[index]!.stars,mmoWeaponMaxStars(catalog,id))};});
   if(kind==='gear-item')choose(catalog.gear.filter(item=>item.slot===key&&(!season||String(item.season)===season)&&(!grade||String(item.grade)===grade)).map(item=>({...catalogItem(item),roles:item.role?[item.role==='healer'?'benediction':item.role]:[]})),draft.gear[key]?.itemId??'',(next,id)=>selectMmoGear(next,key,id,catalog));
   if(kind==='card')choose(catalog.cards.filter(card=>card.slots.includes(key)&&(!season||String(card.season)===season)&&(!grade||card.quality===grade)).map(catalogItem),draft.gear[key]?.card?.id??'',(next,id)=>{next.gear[key]??=emptyMmoGear();next.gear[key]!.card=id?{id,stars:0}:null;});
   if(kind==='pet')choose(catalog.pets.map(pet=>({...catalogItem(pet),icon:pet.portrait||pet.icon||'',elements:pet.element?[normalizeElement(pet.element)]:[]})),draft.pet?.id??'',(next,id)=>{next.pet=id?{id,level:1,inheritedAttack:null}:null;});

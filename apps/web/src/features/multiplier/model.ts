@@ -2,6 +2,7 @@ import {
   evaluateBuffs,
   expectedMultiplierHit,
   resolveCopyBonuses,
+  MULTIPLIER_FIGHTER,
   type MultiplierFighter,
   totalActiveBuffs,
   buffStackGroup,
@@ -16,7 +17,11 @@ import {
   type BuffRule,
 } from "@tof-hub/game-domain";
 import type { BuildCatalog, BuildDraft } from "../build/types";
+import { weaponMarkBonus } from "../build/model";
+import { compareFoodBuffMagnitudes } from "../info-sections/food/sort-food";
 import { matchesReaction, reactionPercent } from "./reactions";
+import { buffPool, encounterBonuses, encounterSerum, weakPointElement, selectedDrops, selectedConsumables, titanRule, type ContentSelection, type OtherEncounter } from "./content";
+import { customRule, visibleCustomSlots } from "./custom-buffs";
 import {
   activeRoleResonance,
   activeWeaponResonances,
@@ -38,10 +43,14 @@ export type Player = Loadout &
     name: string;
     linkedId?: string;
     activeSlot?: number;
+    markWeaponId?: string;
+    bygoneStars?: Record<string, number>;
+    content?: ContentSelection;
     browserImport?: { loadout: string; revision: string };
+    importOrigin?: "build" | "ranking" | "profile" | "demo" | "file";
     maxHp?: number;
     baseAtk?: number;
-    build?: { element: string; profiles: Record<string, MultiplierFighter[]>; partialCrit: boolean };
+    build?: { element: string; profiles: Record<string, MultiplierFighter[]>; partialCrit: boolean; weakPointLevel?: number; damageBoostLevel?: number };
   };
 export function matrixOwner(cat: BuildCatalog, id: string) {
   return cat.weapons.find(
@@ -126,8 +135,8 @@ export function presetTeam(
           mode: w.mode,
           matrices: Array.from({ length: 4 }, (_, j) =>
             MATRIX_DISPLAY_ORDER.indexOf(j) < (m?.count ?? 0)
-              ? piece(a, rank(m?.stars, 3))
-              : piece(b, rank(m?.stars2, 3)),
+              ? piece(a, rank(m?.stars, matrixStarLimit(catalog, a) ?? 3))
+              : piece(b, rank(m?.stars2, matrixStarLimit(catalog, b) ?? 3)),
           ),
         };
       }),
@@ -137,14 +146,81 @@ export function presetTeam(
       ? preset.players.slice(0, preset.mode).findIndex((a) => a.id === p.linkedId)
       : -1;
     if (recipient >= 0) member.linkedId = String(recipient);
+    // Inhabit belongs to the saved weapon. Changing the active slot only gates its effect.
+    member.markWeaponId = catalog.weapons.find(item =>
+      item.id === p.markId && weapons.some(w => w.id === item.id)
+    )?.weaponId;
     return member;
   });
 }
+// Presets follow Build's ATK ordering, independently for food and shots.
+export function applyDefaultConsumables(main: Player, element: string, cat: BuildCatalog) {
+  const choices = { ...main.content?.consumables };
+  let autoFood = main.content?.autoFood;
+  if (autoFood) delete choices.food;
+  for (const group of cat.consumables) {
+    if ((group.id !== "food" && group.id !== "attack") || choices[group.id] !== undefined) continue;
+    const candidates = group.items.flatMap(item => {
+      const bonus = attackPercentContributions(item.attackPercentBonuses, 0, cat)
+        .find(b => !b.conditional && b.elements.includes(element));
+      if (!bonus) return [];
+      const flat = item.flatAttackBonuses?.find(b => b.elements === "all" || b.elements.includes(element));
+      return [{ id: item.id, percentage: bonus.value, flat: flat?.value ?? 0 }];
+    });
+    const best = candidates.sort(compareFoodBuffMagnitudes)[0];
+    if (best) {
+      choices[group.id] = best.id;
+      if (group.id === "food") autoFood = true;
+    }
+  }
+  main.content = { ...main.content, consumables: choices, autoFood };
+}
+
+function oowPresetBuffs(element: string, db: BuffCatalog) {
+  const pool = buffPool(db);
+  // selectedDrops supplies the default crit slot until the player replaces it.
+  return {
+    oow: Object.fromEntries(pool
+      .filter(({ rule }) => !rule.team && rule.stat === "elemental" && rule.elements?.includes(element))
+      .map(({ slot, rule }) => [slot, rule.key])),
+    support: pool.filter(({ rule }) => rule.team).map(({ rule }) => rule.key),
+  };
+}
+
+// Only move unchanged elemental preset slots when importing a different DPS.
+export function matchPresetElement(main: Player, previous: string, element: string, db: BuffCatalog) {
+  if (!main.content?.oow || previous === element) return;
+  const before = oowPresetBuffs(previous, db).oow;
+  const after = oowPresetBuffs(element, db).oow;
+  const slots = { ...main.content.oow };
+  for (const [slot, key] of Object.entries(before)) {
+    if (slots[+slot] === key && after[slot]) slots[+slot] = after[slot];
+  }
+  main.content.oow = slots;
+}
+
+// A mode preset replaces the encounter drops only. Keep the equipped consumables
+// and user-defined modifiers, including builds whose food is already in the stats.
+export function applyEncounterPreset(main: Player, mode: number, element: string, catalog: BuildCatalog, db: BuffCatalog) {
+  main.content = {
+    ...main.content,
+    ...(mode === 4 ? oowPresetBuffs(element, db) : { oow: undefined, support: undefined }),
+    mentor: !!db.content?.mentor,
+    mentorGift: true,
+  };
+  if (!main.build || main.content.consumables) applyDefaultConsumables(main, element, catalog);
+}
+
 // Built-in Comp presets put the featured damage dealer last.
-export function presetLineup(preset: Parameters<typeof presetTeam>[0], catalog: BuildCatalog) {
-  const team = presetTeam(preset, catalog);
+export function presetLineup(preset: Parameters<typeof presetTeam>[0], catalog: BuildCatalog, db: BuffCatalog) {
+  let team = presetTeam(preset, catalog);
+  const named = preset.name_en && catalog.elementIcons[preset.name_en] ? preset.name_en : undefined;
+  // Balance has no named element. Resolve selectable weapons from the featured DPS.
+  const element = named ?? buildWeaponElements(team.at(-1)!, catalog).flat()[0] ?? "";
+  if (!named && element) team = presetTeam({ ...preset, name_en: element }, catalog);
   const main = team.at(-1)!;
-  return { players: [main, ...team.slice(0, -1)], target: main.id };
+  applyEncounterPreset(main, preset.mode, element, catalog, db);
+  return { players: team, target: main.id, element };
 }
 
 function compMatrix(matrices: Player["weapons"][number]["matrices"]): SquadMatrixSlot | null {
@@ -166,6 +242,7 @@ export function compPreset(
   roster: Player[],
   links: ReturnType<typeof buffLinks>,
   title: string,
+  catalog: BuildCatalog,
 ): SquadState | null {
   if (roster.length > MAX_PLAYERS) return null;
   const state = createInitialSquadState(roster.length <= 4 ? 4 : 8, title);
@@ -176,6 +253,9 @@ export function compPreset(
       ...state.players[index],
       name: p.name,
       linkedId: recipient ? ids.get(recipient) : undefined,
+      markId: p.markWeaponId === "auto"
+        ? p.weapons[p.activeSlot ?? 0]?.id || p.weapons.find(w => w.id)?.id || ""
+        : catalog.weapons.find(item => item.weaponId === p.markWeaponId)?.id ?? "",
       trait: p.traitId || null,
       weapons: p.weapons.map(({ id, stars, skills, element, mode, matrices }) => ({
         id: id || null,
@@ -193,9 +273,50 @@ export function compPreset(
 
 // Editorial target used by both the four-player calculator and the Tools example.
 export const partyResistance = 85.01;
+// Editorial gear for the calculator's reference player, independent of the Ranking score.
+const referenceTitan = { weakPointLevel: 18, damageBoostLevel: 0 };
+const referenceFighter = { ...MULTIPLIER_FIGHTER, buildDamage: MULTIPLIER_FIGHTER.damagePercent };
 export const oowCritKey = "encounter/oow/critRate";
 
-export function collect(p: Player, cat: BuildCatalog, db: BuffCatalog, includeOow = false) {
+export function weaponBonuses(p: Player, cat: BuildCatalog, db: BuffCatalog, bygone: boolean) {
+  const data = db.content?.weaponBonuses;
+  const weapons = p.weapons.map(w => {
+    const links = data?.bygone[w.id];
+    const bonus = bygone && links && data ? rank(p.bygoneStars?.[w.id], data.maxStars) : 0;
+    const stars = Math.min(6, w.stars + bonus);
+    return { ...w, stars, bonus, excess: w.stars + bonus - stars, links };
+  });
+  return weapons.map(w => {
+    const item = cat.weapons.find(a => a.id === w.id);
+    const markWeaponId = p.markWeaponId === "auto" ? item?.weaponId : p.markWeaponId;
+    const mark = weaponMarkBonus({ weapons, markWeaponId: markWeaponId ?? "" }, cat, w);
+    const extra: BuffRule[] = [];
+    if (item && data && mark.enabled) {
+      const key = "weapon/" + w.id + "/inhabit";
+      extra.push({
+        key, group: key, stat: "final", pct: mark.total * 100, links: data.mark,
+        skillIcon: cat.weaponMark.icon, skillName: cat.weaponMark.name,
+        en: cat.weaponMark.name.en + " · A" + mark.advancements,
+        ru: cat.weaponMark.name.ru + " · A" + mark.advancements,
+      });
+    }
+    if (data && w.excess && w.links) {
+      const key = "weapon/" + w.id + "/bygone";
+      const skillName = { en: "Bygone +" + w.excess, ru: "Былое +" + w.excess };
+      extra.push({
+        key, group: key, stat: "final", pct: data.perStar * 100 * w.excess,
+        links: w.links, skillName, ...skillName,
+      });
+    }
+    return { ...w, mark, extra };
+  });
+}
+
+export function collect(
+  p: Player, cat: BuildCatalog, db: BuffCatalog, includeOow = false,
+  encounter?: "oow" | "raid" | (OtherEncounter & { allies: number }),
+  includeContent = true,
+) {
   const rows: BuffSource[] = [];
   const elements = buildWeaponElements(p, cat);
   const resonances = activeWeaponResonances(p, cat);
@@ -204,7 +325,7 @@ export function collect(p: Player, cat: BuildCatalog, db: BuffCatalog, includeOo
   const weaponRoles: string[] = [];
   for (const w of p.weapons) {
     const item = cat.weapons.find((a) => a.id === w.id);
-    if (item?.role) weaponRoles.push(item.role);
+    weaponRoles.push(item?.role ?? "");
     if (w.mode && item?.selectableModes?.some((o) => o.id === w.mode)) chosen.add(w.mode);
     for (const id of w.skills ?? [])
       if (item?.selectableSkills?.some((o) => o.id === id)) {
@@ -213,6 +334,8 @@ export function collect(p: Player, cat: BuildCatalog, db: BuffCatalog, includeOo
       }
   }
   const owner = {
+    encounter: typeof encounter === "string" ? encounter : undefined,
+    weakPointElement: includeContent && typeof encounter === "object" ? weakPointElement(db, encounter) : undefined,
     hasTechnique,
     maxHp: p.maxHp,
     linkedId: p.linkedId,
@@ -233,8 +356,36 @@ export function collect(p: Player, cat: BuildCatalog, db: BuffCatalog, includeOo
       : undefined;
     rows.push({ source, level, slot, owner, rule, hostWeaponIndex });
   }
-  // The encounter follows the selected fighter, including in the solo comparison.
-  if (includeOow && db.critPresets?.oow?.bonus) {
+  // Incoming buffs are attached to the recipient. Their providers are not roster slots.
+  if (includeContent && p.content?.custom) for (const index of visibleCustomSlots(p.content.custom)) {
+    const rule = customRule(index, p.content.custom[index], cat, db);
+    if (rule) add(rule.key, 0, "encounter", rule);
+  }
+  if (includeContent) for (const rule of selectedConsumables(p,cat)) add(rule.key,0,"encounter",rule);
+  if (includeContent && typeof encounter === "object") {
+    for (const rule of encounterBonuses(db, encounter, encounter.allies)) add(rule.key, 0, "encounter", rule);
+  }
+  // Build also calls collect without an encounter while reconstructing its own stats.
+  const titan = p.build ?? (encounter ? referenceTitan : undefined);
+  if (includeContent && titan) {
+    for (const kind of ["dmgBoost", "weakPoint"] as const) {
+      const level = (kind === "weakPoint" ? titan.weakPointLevel : titan.damageBoostLevel) ?? 0;
+      const rule = titanRule(cat, kind, level);
+      if (rule) add(rule.key, level, "encounter", rule);
+    }
+  }
+  if (includeContent && encounter) {
+    const { rule, enabled } = encounterSerum(db, p.content, typeof encounter === "object" ? encounter.mode : encounter);
+    if (enabled && rule) add(rule.key, 0, "encounter", rule);
+  }
+  if (includeContent && p.content?.mentor && db.content && encounter)
+    add(db.content.mentor.key,0,"encounter",{...db.content.mentor,othersOnly:false});
+  if (includeContent && encounter === "oow" && db.content) {
+    for (const {rule} of selectedDrops(p,db,includeOow)) {
+      if (rule.stat === "critRate") add("OoW",0,"encounter",{...rule,group:oowCritKey});
+      else add(rule.key,0,"encounter",rule.team ? {...rule,othersOnly:false} : rule);
+    }
+  } else if (includeContent && includeOow && !db.content && db.critPresets?.oow?.bonus) {
     add("OoW", 0, "encounter", {
       key: oowCritKey, group: oowCritKey, stat: "critRate", pct: db.critPresets.oow.bonus,
       en: "", ru: "",
@@ -291,11 +442,15 @@ export function collect(p: Player, cat: BuildCatalog, db: BuffCatalog, includeOo
       if (stage >= (rule.from ?? 0)) add("weapon/" + id, stage, key, rule);
     }
   }
-  for (const [index, w] of p.weapons.entries()) {
+  const bonuses = weaponBonuses(p, cat, db, includeContent && typeof encounter === "object" && encounter.mode !== "fce");
+  for (const [index, w] of bonuses.entries()) {
     if (!w.id) continue;
     const source = "weapon/" + w.id;
     const slot = "w" + index;
-    include(source, w.stars, slot, { weaponForm: elements[index] });
+    include(source, w.stars, slot, {
+      weaponForm: elements[index],
+      extra: includeContent && owner.activeSlot === index ? w.extra : [],
+    });
     const reaction = db.fusion.find((rule) => matchesReaction(rule, elements[index]));
     if (reaction) add(source, w.stars, slot, reaction);
     for (const id of new Set(w.matrices.map((m) => m.id).filter(Boolean))) {
@@ -348,29 +503,31 @@ export function collect(p: Player, cat: BuildCatalog, db: BuffCatalog, includeOo
     if (v.id) include("relic/" + v.id, v.stars, "r" + i);
   });
   // Build uses Balance as a fallback for partial rosters. Its actual bonus requires all three roles.
-  if (owner.role && (owner.role !== "balance" || new Set(weaponRoles).size === 3)) {
+  if (owner.role && (owner.role !== "balance" || new Set(weaponRoles.filter(Boolean)).size === 3)) {
     const source = "role/" + owner.role;
     for (const rule of db.rules[source] ?? []) add(source, 0, "role", rule);
   }
   for (const r of resonances) {
     if (!r.attackPercent) continue;
-    const source = cat.weapons.find(
-      (w) => owner.weapons.includes(w.id) && w.weapon.en === r.weaponName.en,
-    );
-    if (source)
-      add("weapon/" + source.id, 0, "resonance", {
-        stat: "atk",
-        key: r.id,
-        links: db.resonanceLinks?.[r.id],
-        group: r.id,
-        pct: r.attackPercent * 100,
-        elements: [r.element],
-        en: r.description.en,
-        ru: r.description.ru,
-      });
+    add("weapon/" + r.sourceId, 0, "resonance", {
+      skillIcon: r.icon || undefined,
+      skillName: r.name,
+      stat: "atk",
+      key: r.id,
+      links: db.resonanceLinks?.[r.id],
+      group: r.id,
+      pct: r.attackPercent * 100,
+      elements: [r.element],
+      en: r.description.en,
+      ru: r.description.ru,
+    });
   }
   return rows;
 }
+export function incomingBuff(s: BuffSource) {
+  return s.slot === "encounter" && !!s.rule.team;
+}
+
 // Keep the character's solo baseline. A stronger allied copy adds only the
 // difference, even if the personal copy is marked as replaced in the team.
 function attackBreakdown(
@@ -395,7 +552,7 @@ function attackBreakdown(
     part.lines.push({ row, gain: row.amount, baseline: 0 });
   }
   for (const row of team) {
-    if (row.state !== "active" || row.rule.stat !== stat || row.owner.id === target) continue;
+    if (row.state !== "active" || row.rule.stat !== stat || (row.owner.id === target && !incomingBuff(row))) continue;
     const prior = baseline.get(buffStackGroup(row)) ?? 0;
     const gain = row.amount - prior;
     if (gain <= 0) continue;
@@ -406,6 +563,24 @@ function attackBreakdown(
 }
 
 type DamageGroup = ReturnType<typeof evaluateBuffs>["groups"][number];
+// Only additive damage bonuses have a nominal percentage directly comparable to damage gain.
+export function stackingComparison(
+  result: ReturnType<typeof calculate>,
+  row: BuffLine,
+  factor: number | null,
+) {
+  if (row.state !== "active" || row.amount <= 0 || factor === null || !Number.isFinite(factor)) return null;
+  const key = damageGroupKey(row);
+  const group = result.groups.find(g => g.key === key);
+  if (!group) return null;
+  const base = key === "elemental/build" ? (result.fighter.buildDamage ?? 0) * 100 : 0;
+  const other = base + group.sum - row.amount;
+  const gain = (factor - 1) * 100;
+  // Removing a source can also remove linked effects. Do not attribute those to stacking.
+  if (other <= -100 || Math.abs(gain - row.amount * 100 / (100 + other)) > 1e-6) return null;
+  return { other, gain, change: Math.abs(other) < 1e-8 ? 0 : (gain / row.amount - 1) * 100 };
+}
+
 // Keep individual owners in the engine so the solo comparison and settings stay accurate.
 export function effectRows(
   rows: BuffLine[],
@@ -442,10 +617,11 @@ export function effectRows(
   }
   return result;
 }
-// Resonances and synthesis belong to the weapon. Each host's matrix set
-// (including its 2pc and 4pc effects) is one separate comparison.
+// Synthesis belongs to the weapon. Resonance belongs to the loadout,
+// even when one weapon supplies its source file.
 export function equipmentSlot({ owner, source, slot, rule }: BuffSource) {
-  if (slot === "encounter") return { key: slot, kind: slot, index: 0, source };
+  if (slot === "resonance") return { key: JSON.stringify([slot, owner.id]), kind: slot, index: 0, source: slot };
+  if (slot === "encounter") return { key: JSON.stringify([slot,owner.id,source]), kind: slot, index: 0, source };
   // Charge reactions belong to the target. Keep the provider on the row for
   // activation and solo calculations, but never credit a particular weapon.
   if (rule.reaction) return { key: "reactions", kind: "reaction", index: 0, source: "reaction" };
@@ -464,12 +640,48 @@ export function equipmentSlot({ owner, source, slot, rule }: BuffSource) {
 export function effectModule(line: BuffLine) {
   return line.damageColumn?.split("::")[0] ?? line.rule.links?.[0]?.[0];
 }
-export function impactText(factor: number) {
+// A zero hit is a real −100% loss. A zero comparison hit has no relative gain.
+function relativeGain(after: number, before: number) {
+  if (before <= 0) return null;
+  const factor = after / before;
+  return Number.isFinite(factor) ? factor : null;
+}
+
+export function impactText(factor: number | null) {
+  if (factor === null || !Number.isFinite(factor)) return "—";
   const percent = Number(((factor - 1) * 100).toFixed(1));
   return (percent > 0 ? "+" : "") + percent + "%";
 }
-// Attribute the current winners. Promoting backups would make every copy
-// of a non-stacking set look useless. Always recompute columns and RES caps.
+// Lock in each player's share of the enemy RES cap before measuring contributions.
+// A real equipment change solves the whole team again and can promote later sources.
+function assignShred(rows: BuffLine[], limit: number) {
+  // evaluateBuffs keeps the source order from Comp, but collect() discovers traits
+  // after weapons and interleaves each weapon with its matrices.
+  const owners = new Map<string, BuffLine[]>();
+  for (const row of rows) {
+    if (row.state !== "active" || row.rule.stat !== "shred") continue;
+    // The limit is already net of penalties. Allocate the positive sources
+    // against their gross budget even when a penalty appears in a later row.
+    if (row.amount < 0) limit -= row.amount;
+    const list = owners.get(row.owner.id) ?? [];
+    list.push(row);
+    owners.set(row.owner.id, list);
+  }
+  const priority = (row: BuffLine) => {
+    const { kind, index } = equipmentSlot(row);
+    return ({ trait: 0, weapon: 10, matrix: 20, relic: 30 }[kind] ?? 40) + (index || 0);
+  };
+  const shares = new Map<string, number>();
+  for (const list of owners.values()) {
+    for (const row of list.sort((a, b) => priority(a) - priority(b))) {
+      const applied = Math.min(limit, row.amount);
+      shares.set(row.id, applied);
+      if (applied > 0) limit -= applied;
+    }
+  }
+  return shares;
+}
+
 export function effectImpact(
   result: ReturnType<typeof calculate>,
   excluded: BuffLine[],
@@ -480,20 +692,21 @@ export function effectImpact(
   // without the same effects, retaining its original non-stacking winners.
   const without = excluded.some((x) => x.state === "active")
     ? strongest(result.candidates.map(candidate => totalActiveBuffs(
-        candidate.rows.filter(row => row.state === "active" && !removed.has(row.id)),
+        candidate.credited.filter(row => row.state === "active" && !removed.has(row.id) &&
+          !(row.weakPointSourceId && removed.has(row.weakPointSourceId))),
         db.caps,
         result.critTarget,
         candidate.fighter,
       )))
     : undefined;
-  const factor = without
-    ? result.multiplier /
-      (without.multiplier *
-        resistanceImpact(result.resistance, without.ignore, without.shred).factor)
-    : 1;
+  const withoutMultiplier = without
+    ? without.multiplier * resistanceImpact(result.resistance, without.ignore, without.shred).factor
+    : result.multiplier;
+  const factor = without ? relativeGain(result.multiplier, withoutMultiplier) : 1;
   const baseline = without ?? result;
   return {
     factor,
+    withoutMultiplier,
     baseGain: Math.round(result.projection.baseAttack - baseline.projection.baseAttack),
     attackGain: Math.round(result.projection.attack - baseline.projection.attack),
     ignoreGain: result.ignore - baseline.ignore,
@@ -524,6 +737,28 @@ function impactSlot(row: BuffLine, slot: Slot, mode: ImpactMode, cat?: BuildCata
   return equipmentSlot({ ...row, source: "weapon/" + weaponId });
 }
 
+// Starting with the slot removed, restore its active effects in source order.
+// Round cumulative gains, then subtract adjacent totals so even the displayed
+// tenths sum to the slot gain (including caps and multiplicative interactions).
+function slotContributions(result: ReturnType<typeof calculate>, rows: BuffLine[], db: BuffCatalog, impact: ReturnType<typeof effectImpact>) {
+  const { factor, withoutMultiplier } = impact;
+  const sources = rows.filter(row => row.state === "active" &&
+    !["unknown", "hitIgnore", "shieldIgnore", "enemyAtk"].includes(row.rule.stat));
+  let previous = 0;
+  return sources.map((row, i) => {
+    const remaining = sources.slice(i + 1);
+    if (factor === null) return { row, gain: null };
+    // Compare each partial loadout directly to the empty slot, even if the full hit is zero.
+    const cumulative = remaining.length
+      ? effectImpact(result, remaining, db).withoutMultiplier / withoutMultiplier
+      : factor;
+    const tenths = Math.round(Number(((cumulative - 1) * 100).toFixed(1)) * 10);
+    const gain = (tenths - previous) / 10;
+    previous = tenths;
+    return { row, gain };
+  });
+}
+
 export function slotBreakdown(
   result: ReturnType<typeof calculate>,
   target: string,
@@ -531,6 +766,16 @@ export function slotBreakdown(
   mode: ImpactMode = "slot",
   cat?: BuildCatalog,
 ) {
+  // Only the weapon comparison swaps Titan levels. The team, Solo and
+  // individual effect rows always use the gear that was actually imported.
+  const weak = result.rows.find(row => row.weakPointWeapon && row.state === "active");
+  const boost = result.rows.find(row => row.rule.key === "encounter/titan/dmgBoost" && row.state === "active");
+  const alternative = weak && cat && titanRule(cat, "dmgBoost", weak.level + (boost?.level ?? 0));
+  const buildBase = 100 * (1 + (result.fighter.buildDamage ?? 0));
+  const provider = weak?.weakPointWeapon;
+  const providerSlot = weak && alternative && provider && equipmentSlot({
+    ...weak, owner: provider.owner, slot: "w" + provider.index, source: "weapon/" + provider.owner.weapons[provider.index],
+  });
   const groups = new Map<string, Slot & { parts: Map<string, SlotPart> }>();
   const owners = new Map(
     [target, ...result.rows.map((s) => s.owner.id).filter((id) => id !== target)].map((id, i) => [
@@ -538,9 +783,9 @@ export function slotBreakdown(
       i,
     ]),
   );
-  const kinds = ["weapon", "matrix", "trait", "relic", "role"];
+  const kinds = ["weapon", "matrix", "trait", "relic", "role", "resonance"];
   for (const row of result.rows) {
-    const source = equipmentSlot(row);
+    const source = row === weak && providerSlot ? providerSlot : equipmentSlot(row);
     const slot = impactSlot(row, source, mode, cat);
     if (!groups.has(slot.key)) groups.set(slot.key, { ...slot, parts: new Map() });
     const { parts } = groups.get(slot.key)!;
@@ -554,19 +799,36 @@ export function slotBreakdown(
     );
     const rows = parts.flatMap((part) => part.rows);
     const first = rows[0];
+    const credited = providerSlot?.key === slot.key && weak && alternative && provider
+      ? {
+          row: weak, alternative, owner: provider.owner, boost,
+          factor: (buildBase + weak.amount + (boost?.amount ?? 0)) / (buildBase + alternative.pct),
+        } : undefined;
+    const ownRows = credited ? rows.filter(row => row !== credited.row) : rows;
+    const impact = effectImpact(result, ownRows, db);
+    const factor = impact.factor === null ? null : impact.factor * (credited?.factor ?? 1);
+    const contributions = slotContributions(result, ownRows, db, impact);
+    if (credited && factor !== null && impact.factor !== null) {
+      const gain = Number(((factor - 1) * 100).toFixed(1)) - Number(((impact.factor - 1) * 100).toFixed(1));
+      contributions.push({ row: credited.row, gain: Number(gain.toFixed(1)) });
+    }
     return {
       ...slot,
+      ownerId: credited?.owner.id ?? first.owner.id,
+      weakPointCredit: credited,
       first,
       rows,
       parts,
       unresolved: rows.every((row) => row.rule.conflict || row.rule.stat === "unknown"),
-      ...effectImpact(result, rows, db),
+      ...impact,
+      factor,
+      contributions,
     };
   }).sort(
     (a, b) =>
       Number(a.kind === "reaction") - Number(b.kind === "reaction") ||
       Number(a.kind === "encounter") - Number(b.kind === "encounter") ||
-      owners.get(a.first.owner.id)! - owners.get(b.first.owner.id)! ||
+      owners.get(a.ownerId)! - owners.get(b.ownerId)! ||
       kinds.indexOf(a.kind) - kinds.indexOf(b.kind) ||
       a.index - b.index,
   );
@@ -580,12 +842,13 @@ const damageFamilies = [
   "trait",
   "relic",
   "profession",
+  "oow",
   "exceptions",
 ] as const;
 const families = {
   final: damageFamilies,
-  elemental: damageFamilies.map((f) => (f === "normal" ? ("untyped" as const) : f)),
-  taken: ["finalDebuff", "elementalDebuff", "activeRelicDebuff"],
+  elemental: [...damageFamilies.map((f) => (f === "normal" ? ("untyped" as const) : f)), "titan"],
+  taken: ["finalDebuff", "elementalDebuff", "activeRelicDebuff", "fce"],
 } as const;
 
 function damageFamily({
@@ -593,11 +856,15 @@ function damageFamily({
   damageColumn,
 }: BuffLine): (typeof families)[keyof typeof families][number] {
   const module = damageColumn?.split("::")[0];
+  if (rule.key.startsWith("encounter/titan/")) return "titan";
   if (rule.stat === "taken") {
+    if (module === "ModuleExtraType_Wormhole") return "fce";
     if (module === "ModuleExtraType_CardActive") return "activeRelicDebuff";
     return rule.elements?.length ? "elementalDebuff" : "finalDebuff";
   }
   switch (module) {
+    case "ModuleExtraType_Wormhole":
+      return "oow";
     case "ModuleExtraType_WeaponPassive":
       return "passive";
     case "ModuleExtraType_WeaponActive":
@@ -648,7 +915,7 @@ function damageBreakdown(groups: DamageGroup[], stat: keyof typeof families) {
       (g) => g.lines[0].rule.stat === stat && damageFamily(g.lines[0]) === family,
     );
     return { family, groups: subset, factor: subset.reduce((v, g) => v * g.factor, 1) };
-  });
+  }).filter(part => part.family !== "titan" || part.groups.length);
 }
 
 function strongest<T extends { projection: { nativeAttack: number } }>(variants: T[]) {
@@ -667,7 +934,8 @@ export function calculate(
   teamPlay = sources.some((s) => s.owner.id !== target),
   hitType: "general" | NonNullable<BuffRule["hitType"]> = "general",
   critTarget: CritTarget = { resistance: 0 },
-  profiles?: MultiplierFighter[],
+  // An empty array indicates an imported build with no stats for this element.
+  profiles: MultiplierFighter[] = [referenceFighter],
 ) {
   // Resolve the solo and team states independently. An ally can replace the
   // selected player's charge effect, including on a different element.
@@ -682,7 +950,9 @@ export function calculate(
     const effects = pool
       .filter(
         (s) =>
-          !s.rule.reaction && (!grouped || !s.rule.soloOnly) && (!s.rule.requiresWound || wounded),
+          !s.rule.reaction && (!grouped || !s.rule.soloOnly) && (!s.rule.requiresWound || wounded) &&
+          (!s.rule.requiresReaction || fusions.some(f => f.rule.key === s.rule.requiresReaction &&
+            (settings[settingId(f)] ?? 1) > 0)),
       )
       .map((s) => {
         const { rule } = s;
@@ -718,7 +988,7 @@ export function calculate(
     return effects;
   }
   function variants(pool: BuffSource[], grouped: boolean) {
-    const effects = charged(pool, grouped);
+    const effects = charged(grouped ? pool : pool.filter(s => !incomingBuff(s)), grouped);
     const fighters = profiles?.length ? profiles : [undefined];
     return fighters.map(fighter => evaluateBuffs(
       effects, target, element, settings, db.caps, hitType, critTarget, fighter,
@@ -726,6 +996,7 @@ export function calculate(
   }
   const candidates = variants(sources, teamPlay);
   const total = strongest(candidates);
+  const shredShares = assignShred(total.rows, total.shred);
   const solo = strongest(variants(sources.filter(s => s.owner.id === target), false));
   const impact = resistanceImpact(resistance, total.ignore, total.shred);
   const multiplier = total.multiplier * impact.factor;
@@ -743,16 +1014,25 @@ export function calculate(
   const alliedCuts = {
     beforeRes: uncutImpact.effective,
     beforeCritChance: uncut.projection.critChance,
-    res: impact.factor / uncutImpact.factor,
-    crit: total.projection.critFactor / uncut.projection.critFactor,
-    factor: uncutHit > 0 ? hit.amount / uncutHit : null,
-    otherTeam: soloHit > 0 ? uncutHit / soloHit : null,
+    beforeResFactor: uncutImpact.factor,
+    beforeCritFactor: uncut.projection.critFactor,
+    res: relativeGain(impact.factor, uncutImpact.factor),
+    crit: relativeGain(total.projection.critFactor, uncut.projection.critFactor),
+    factor: relativeGain(hit.amount, uncutHit),
+    otherTeam: relativeGain(uncutHit, soloHit),
   };
   return {
     ...total,
     alliedCuts,
-    hit: { ...hit, solo: soloHit, factor: soloHit > 0 ? hit.amount / soloHit : null },
-    candidates,
+    hit: { ...hit, solo: soloHit, factor: relativeGain(hit.amount, soloHit) },
+    shredShares,
+    candidates: candidates.map(({ rows, fighter, shred }) => {
+      const shares = rows === total.rows ? shredShares : assignShred(rows, shred);
+      return {
+        fighter,
+        credited: rows.map(row => shares.has(row.id) ? { ...row, amount: shares.get(row.id)! } : row),
+      };
+    }),
     hitType,
     breakdown: {
       final: damageBreakdown(total.groups, "final"),
@@ -773,6 +1053,6 @@ export function calculate(
       critFactor: solo.projection.critFactor,
       multiplier: soloMultiplier,
     },
-    team: multiplier / soloMultiplier,
+    team: relativeGain(multiplier, soloMultiplier),
   };
 }

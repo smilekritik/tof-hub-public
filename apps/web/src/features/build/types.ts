@@ -1,12 +1,17 @@
 import type {CosmeticAnimation} from '@tof-hub/contracts';
-import type {BuildTitanGrowth} from '@tof-hub/game-domain';
+import type {BuildTitanGrowth,BuffRule} from '@tof-hub/game-domain';
 import type {Locale, Localized} from '@tof-hub/i18n';
 /** The page language (`Locale` of @tof-hub/i18n). */
 export type BuildLocale = Locale;
 export type DamageScope = 'all' | string[];
 export type LocalizedName = Localized<string>;
 export interface AttackPercentBonus {elements:DamageScope;values:number[];condition?:'benediction'|'non-benediction';conditional?:boolean;maxStacks?:number}
-export interface CatalogItem { elementLoadouts?:string[][]; foodBuff?:{percentage:number;flat:number}; flatAttackBonuses?:{elements:DamageScope;value:number}[];attackPercentBonuses?:AttackPercentBonus[];elements?:string[];roles?:string[];quality?:string;property?:string; id: string; name: LocalizedName; icon: string; description?: LocalizedName; effects?: {level:number;description:LocalizedName;attackPercentBonuses?:AttackPercentBonus[]}[] }
+export interface ConsumableCombat {
+  links: Partial<Record<'atk'|'postAtk'|'final', NonNullable<BuffRule['links']>>>;
+  finalPct?: number;
+  fixedDefense?: boolean;
+}
+export interface CatalogItem { combat?:ConsumableCombat; elementLoadouts?:string[][]; foodBuff?:{percentage:number;flat:number}; flatAttackBonuses?:{elements:DamageScope;value:number}[];attackPercentBonuses?:AttackPercentBonus[];elements?:string[];roles?:string[];quality?:string;property?:string; id: string; name: LocalizedName; icon: string; description?: LocalizedName; effects?: {level:number;description:LocalizedName;attackPercentBonuses?:AttackPercentBonus[]}[] }
 export interface WeaponItem extends CatalogItem, WeaponOptions {
   upgradeStages?:{upgrade:number;minLevel:number;maxLevel:number}[];
   matrixSuitId?:string;

@@ -455,6 +455,8 @@ export function serializeSquadState(
     if (p.trait) item.tr = p.trait;
     if (p.traitCustomText) item.tct = p.traitCustomText;
     if (p.linkedId && state.players.slice(0,activeCount).some(other=>other.id===p.linkedId && other!==p)) item.lk=p.linkedId;
+    if (state.server !== 'mmo' && p.markId !== undefined)
+      item.mk = p.weapons.some(w => w.id === p.markId || w.id2 === p.markId) ? p.markId : '';
     if (p.weaponMode) item.wm = p.weaponMode;
 
     // Weapons
@@ -799,6 +801,9 @@ export function deserializeSquadState(
         trait: rawP.tr || null,
         traitCustomText: typeof rawP.tct === 'string' ? rawP.tct : '',
         linkedId: readWeaponChoice(rawP.lk),
+        ...(server !== 'mmo' && typeof rawP.mk === 'string' && {
+          markId: weapons.some(w => w.id === rawP.mk || w.id2 === rawP.mk) ? readWeaponChoice(rawP.mk) ?? '' : '',
+        }),
         weaponMode: rawP.wm === 'passive' ? 'passive' : rawP.wm === 'active' ? 'active' : undefined,
         weapons,
         relics,

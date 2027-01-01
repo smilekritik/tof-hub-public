@@ -11,24 +11,27 @@ const STORAGE_GUIDE_KEY = 'tof_multype_guide_clicked';
 
 export function MultypeGuideLink({locale, newTab = false}: {locale: Locale; newTab?: boolean}) {
   const copy = localized(MULTYPE_COPY, locale);
-  const [guideClicked, setGuideClicked] = useState(false);
+  // Keep the server-rendered link still until the browser has checked the first visit.
+  const [showRainbow, setShowRainbow] = useState(false);
   useEffect(() => {
-    // Check guide click status
-    try {
-      const hasClicked =
-        localStorage.getItem(STORAGE_GUIDE_KEY) === 'true' ||
-        document.cookie.includes(`${STORAGE_GUIDE_KEY}=1`);
-      setGuideClicked(hasClicked);
-    } catch {}
+    const sync = () => {
+      let clicked = false;
+      try { clicked = localStorage.getItem(STORAGE_GUIDE_KEY) === 'true'; } catch {}
+      try { clicked ||= document.cookie.split('; ').includes(`${STORAGE_GUIDE_KEY}=1`); } catch {}
+      setShowRainbow(!clicked);
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_GUIDE_KEY) sync();
+    };
+    sync();
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // Handle Guide Click
   const handleGuideClick = () => {
-    setGuideClicked(true);
-    try {
-      localStorage.setItem(STORAGE_GUIDE_KEY, 'true');
-      document.cookie = `${STORAGE_GUIDE_KEY}=1; path=/; max-age=31536000; SameSite=Lax`;
-    } catch {}
+    setShowRainbow(false);
+    try { localStorage.setItem(STORAGE_GUIDE_KEY, 'true'); } catch {}
+    try { document.cookie = `${STORAGE_GUIDE_KEY}=1; path=/; max-age=31536000; SameSite=Lax`; } catch {}
   };
 
   return (
@@ -43,7 +46,8 @@ export function MultypeGuideLink({locale, newTab = false}: {locale: Locale; newT
         target={newTab ? '_blank' : undefined}
         rel={newTab ? 'noreferrer' : undefined}
         onClick={handleGuideClick}
-        className={`${styles.guideLink} ${guideClicked ? styles.guideLinkRegular : styles.guideLinkRainbow}`}
+        onAuxClick={event => { if (event.button === 1) handleGuideClick(); }}
+        className={`${styles.guideLink} ${showRainbow ? styles.guideLinkRainbow : styles.guideLinkRegular}`}
       >
         <span className={styles.guideLinkInner}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

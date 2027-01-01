@@ -29,7 +29,7 @@ describe('elemental resonance selection',()=>{
     expect(rollValueElement(selected,catalog)).toBe('Frost');
   });
   it('keeps one Volt resonance from the newest eligible weapon regardless of slot order',()=>{
-    expect(activeWeaponResonances(draft(['old','new','ancient']),catalog).map(item=>item.id)).toEqual(['newVolt']);
+    expect(activeWeaponResonances(draft(['old','new','ancient']),catalog)).toMatchObject([{id:'newVolt',sourceId:'new'}]);
   });
   it('does not invent a resonance on old weapons',()=>{
     expect(activeWeaponResonances(draft(['ancient','ancient']),catalog)).toEqual([]);

@@ -1,8 +1,8 @@
 import { localeText } from '@/lib/i18n/text';
-import { translateUiText } from '@tof-hub/i18n';
+import { localized, translateUiText } from '@tof-hub/i18n';
 
 import {getElementShortLabel} from '@tof-hub/game-domain';
-import type {BuildCatalog,BuildLocale,SystemBonus,PetModule} from './types';
+import type {CatalogItem,BuildCatalog,BuildLocale,SystemBonus,PetModule} from './types';
 import {formatNumber} from '@/lib/i18n/format';
 /** Shared hint for the editable enemy level on Build and Optimizer. */
 export function enemyLevelEditHint(locale:BuildLocale) {
@@ -24,6 +24,18 @@ export function augmentCountText(count:number|null|undefined,locale:BuildLocale)
 /** Element name (ELEMENT_SHORT_LABELS of @tof-hub/game-domain, the Info terms); other ids stay as given. */
 export function elementLabel(id:string,locale:BuildLocale) {
   return getElementShortLabel(id,locale);
+}
+// Some food descriptions omit a damage modifier or call fixed DEF an ATK bonus.
+export function consumableDescription(item: CatalogItem, locale: BuildLocale) {
+  const combat = item.combat;
+  if (!combat?.finalPct && !combat?.fixedDefense) return localized(item.description, locale) ?? '';
+  const t = localeText(locale);
+  const bonuses = (item.attackPercentBonuses ?? []).map(bonus => {
+    const scope = bonus.elements === 'all' ? '' : bonus.elements.map(id => elementLabel(id, locale)).join(' / ');
+    return [scope, t('ATK'), '+' + Number((bonus.values[0] * 100).toFixed(6)) + '%'].filter(Boolean).join(' ');
+  });
+  if (combat.finalPct) bonuses.push(t('Final damage', 'Финальный урон') + ' +' + combat.finalPct + '%');
+  return bonuses.join(' · ');
 }
 export function statLabel(type:string,locale:BuildLocale) {
   const label=type.replace('Attack','ATK').replace('Damage','DMG').replace('Resistance','RES').replace('Crit Rate','CR');

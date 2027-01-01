@@ -1,4 +1,23 @@
 {
+  "weaponMark": {
+    "name": {
+      "en": "Inhabit",
+      "ru": "Касание Тьмы",
+      "source": "Hotta/Content/Localization/Game/{en,ru}/Game.json#NanyinDes/Buff_NanYinSuperPower_SSR_Level0_JiSu_name",
+      "de": "Bewohnen",
+      "es": "Habitar",
+      "fr": "Infusion",
+      "id": "Inhabit",
+      "ja": "Inhabit",
+      "pt": "Habitar",
+      "ko": "기숙",
+      "zh-CN": "寄宿",
+      "th": "เข้าสิง"
+    },
+    "icon": "/game-assets/webp/Hotta/Content/Resources/UI/equiptips/tips_wqjs_icon_mark.webp",
+    "simulacrumId": "nan-yin",
+    "allMarksMinAdvancement": 1
+  },
   "skills": {
     "fiona": [
       "GA_FPlayerQueenSkill_Skill5",

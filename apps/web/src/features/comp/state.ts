@@ -205,13 +205,17 @@ export function getPlayerActiveRole(player: SquadPlayer, catalog?: CompCatalogVi
 
 export function movePlayer(state: SquadState, fromIndex: number, toIndex: number): SquadState {
   ensurePlayerSlots(state);
-  if (fromIndex < 0 || fromIndex >= state.players.length || toIndex < 0 || toIndex >= state.players.length) {
-    return state;
-  }
-  const newPlayers = [...state.players];
-  const [removed] = newPlayers.splice(fromIndex, 1);
-  newPlayers.splice(toIndex, 0, removed);
-  return { ...state, players: newPlayers };
+  const players = movePlayerInList(state.players, fromIndex, toIndex);
+  return players === state.players ? state : { ...state, players };
+}
+
+export function movePlayerInList<T>(players: T[], fromIndex: number, toIndex: number): T[] {
+  if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex === toIndex ||
+      fromIndex < 0 || fromIndex >= players.length || toIndex < 0 || toIndex >= players.length) return players;
+  const next = [...players];
+  const [removed] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, removed);
+  return next;
 }
 
 export function swapPlayers(state: SquadState, index1: number, index2: number): SquadState {

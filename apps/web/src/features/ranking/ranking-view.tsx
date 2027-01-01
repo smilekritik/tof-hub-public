@@ -41,7 +41,8 @@ import {rememberBrowserOwner} from '../players/browser-owner';
 import {ApiRequestError,apiFailure,readApiResponse,type ApiFailure} from '@/lib/api-response';
 import {beginToolQuery,rankingAnalyticsQuery,registerRankingAnalyticsSlots,trackToolEvent} from '@/lib/site-analytics';
 import {ApiFailureState} from '@/components/site-shell/api-failure-state';
-import type {BuildCapture} from '@tof-hub/contracts';
+import type {BuildImportResult} from '../build/import-handoff';
+import {rememberRankingBuild} from '../build/ranking-build';
 
 export interface RankingQueryState {board:RankingBoard;role:RankingRole;track:string;slot:string|null;region:string|null;
   dataset?:'pioneer';
@@ -1017,13 +1018,14 @@ export function RankingView({catalog,initial,initialSearch='',initialCompare}:{c
     setUploading(true);setUploadNote('');
     try {
       // A foreign, broken or cut-off file is refused before it is sent.
-      const body=await submitSealedFile<{collectorUid?:string;data?:BuildCapture;stored:number;duplicates:number;rejected:number;files:number;observationsOnly?:boolean;observed?:number;players?:{uid:string|null;name:string|null;gear:number}[]}>(kind,file,
+      const body=await submitSealedFile<Partial<BuildImportResult>&{collectorUid?:string;stored:number;duplicates:number;rejected:number;files:number;observationsOnly?:boolean;observed?:number;players?:{uid:string|null;name:string|null;gear:number}[]}>(kind,file,
         {url:kind==='build'?'/api/v1/build/import':'/api/v1/ranking/inspect',locale,onUpdate:setQueueJob});
       const uid=kind==='build'?body?.data?.capture.subject.uid:body?.collectorUid;
+      const storedLocally=kind!=='build'||!body?.data||rememberRankingBuild({...body,data:body.data});
       if(uid)rememberBrowserOwner({uid,nickname:kind==='build'?body?.data?.profile.name??null:body?.players?.find(player=>player.uid===uid)?.name??null});
       // Stored without a single gear piece, a player never ranks: name them so a missing nickname is explained.
       const gearless=kind==='players'&&!body?.observationsOnly?(body?.players??[]).filter(player=>player.gear===0).map(player=>player.name||player.uid).filter((name):name is string=>!!name):[];
-      const summary=kind==='build'?copy.t('Build uploaded.','Билд загружен.'):body?.observationsOnly?copy.t(`Test-server marks updated: ${body.observed??0} UIDs. Rejected: ${body.rejected??0}. Rankings unchanged.`,`Отметки тестового сервера обновлены: ${body.observed??0} UID. Отклонено: ${body.rejected??0}. Рейтинг не изменён.`):locale==='ru'?`Игроков: ${body?.files??0} · новых ${body?.stored??0} · повторов ${body?.duplicates??0} · отклонено ${body?.rejected??0}`
+      const summary=kind==='build'?copy.t('Build uploaded.','Билд загружен.')+(storedLocally?'':' '+copy.t('The draft could not be saved.','Не удалось сохранить черновик.')):body?.observationsOnly?copy.t(`Test-server marks updated: ${body.observed??0} UIDs. Rejected: ${body.rejected??0}. Rankings unchanged.`,`Отметки тестового сервера обновлены: ${body.observed??0} UID. Отклонено: ${body.rejected??0}. Рейтинг не изменён.`):locale==='ru'?`Игроков: ${body?.files??0} · новых ${body?.stored??0} · повторов ${body?.duplicates??0} · отклонено ${body?.rejected??0}`
         :`Players: ${body?.files??0} · new ${body?.stored??0} · repeated ${body?.duplicates??0} · rejected ${body?.rejected??0}`;
       setUploadTone('info');setUploadNote(gearless.length?`${summary}. ${locale==='ru'?`Без гира (не попадут в топы): ${gearless.slice(0,10).join(', ')}${gearless.length>10?'…':''}`:`No gear (cannot rank): ${gearless.slice(0,10).join(', ')}${gearless.length>10?'…':''}`}`:summary);
       responseCache.clear();collapseAll();setVersion(value=>value+1);

@@ -18,18 +18,18 @@ import styles from './multiplier-preview.module.css';
 const samples = previewCompPresets.filter(p => p.mode === 4);
 
 function example(cat: BuildCatalog, db: BuffCatalog, preset: typeof samples[number]) {
-  const { players, target } = presetLineup(preset, cat);
+  const { players, target, element } = presetLineup(preset, cat, db);
   const encounter = db.critPresets?.oow;
-  const sources = players.flatMap(p => collect(p, cat, db, !!encounter && p.id === target));
-  const evaluate = (pool: typeof sources) => calculate(pool, target, preset.name_en, {}, db, partyResistance, false, true,
+  const sources = players.flatMap(p => collect(p, cat, db, !!encounter && p.id === target, "oow", p.id === target));
+  const evaluate = (pool: typeof sources) => calculate(pool, target, element, {}, db, partyResistance, false, true,
     'general', { resistance: encounter?.resistance ?? 0 });
   const result = evaluate(sources);
   const slots = slotBreakdown(result, target, db, 'character', cat);
-  const roster = players.map(player => {
+  const roster = [...players].sort((a, b) => Number(b.id === target) - Number(a.id === target)).map(player => {
     // Re-evaluate the squad so a weaker copy of a non-stacking buff can take over.
     const without = player.id === target ? null : evaluate(sources.filter(s => s.owner.id !== player.id));
     const gain = without ? impactText(result.multiplier / without.multiplier) : null;
-    const weapons = slots.filter(s => s.kind === 'weapon' && s.first.owner.id === player.id);
+    const weapons = slots.filter(s => s.kind === 'weapon' && s.ownerId === player.id);
     return { player, gain, weapons };
   });
   return { roster, result };

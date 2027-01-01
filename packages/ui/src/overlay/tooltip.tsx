@@ -62,7 +62,7 @@ function placePortalTooltip(
   return { left: Math.min(maxLeft, Math.max(edge, left)), top: Math.min(maxTop, Math.max(topEdge, top)), zIndex };
 }
 
-const TOOLTIP_SURFACE = 'rounded-md bg-[rgba(14,18,28,0.96)] border border-[rgba(120,160,255,0.35)] px-2.5 py-1 text-xs text-[#f3f4f6] shadow-[0_0.5rem_1.5rem_rgba(0,0,0,0.6),0_0_0.75rem_rgba(59,130,246,0.2)] backdrop-blur-md transition-opacity duration-150 animate-fade-in';
+const TOOLTIP_SURFACE = 'tof-tooltip-surface px-2.5 py-1 text-xs transition-opacity duration-150 animate-fade-in';
 
 export const Tooltip: React.FC<TooltipProps> = ({
   content,

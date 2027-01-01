@@ -14,6 +14,7 @@ import { compPlayerName, getCompStrings } from '../copy';
 import styles from '../comp.module.css';
 
 interface CompTableProps {
+  tableRef: React.Ref<HTMLElement>;
   state: SquadState;
   catalog: CompCatalogView;
   locale: Locale;
@@ -23,6 +24,7 @@ interface CompTableProps {
   onOpenPicker: (type: 'trait' | 'weapon' | 'matrix' | 'relic', pIdx: number, sIdx?: number, cIdx?: 0 | 1) => void;
   onOpenStarsPopover: (e: React.MouseEvent, type: 'weapon' | 'matrix', pIdx: number, sIdx: number, cIdx?: 0 | 1) => void;
   onOpenRankPopover: (e: React.MouseEvent, pIdx: number, sIdx: number) => void;
+  onMark?: (index: number, markId: string) => void;
   onPlayerLink?:(index:number,id:string)=>void;
   onWeaponChoice?: (player:number,slot:number,secondary:boolean,patch:WeaponChoicePatch)=>void;
   onToggleWeaponSplit: (pIdx: number, sIdx: number) => void;
@@ -34,6 +36,7 @@ interface CompTableProps {
 }
 
 export const CompTable: React.FC<CompTableProps> = ({
+  tableRef,
   state,
   catalog,
   locale,
@@ -43,7 +46,7 @@ export const CompTable: React.FC<CompTableProps> = ({
   onOpenPicker,
   onOpenStarsPopover,
   onOpenRankPopover,
-  onPlayerLink,
+  onPlayerLink, onMark,
   onWeaponChoice,
   onToggleWeaponSplit,
   onMovePlayer,
@@ -147,6 +150,7 @@ export const CompTable: React.FC<CompTableProps> = ({
 
   return (
     <section
+      ref={tableRef}
       className={styles.tableCard}
       aria-label={strings.tableAria}
       onDragEndCapture={() => {
@@ -200,6 +204,7 @@ export const CompTable: React.FC<CompTableProps> = ({
                 onWeaponModeChange={onWeaponModeChange}
                 weaponOptions={weaponOptions}
                 onPlayerLink={onPlayerLink}
+                onMark={onMark}
                 link={links.get(player.id)} person={person}
                 onWeaponChoice={onWeaponChoice}
                 onOpenRolePopover={onOpenRolePopover}

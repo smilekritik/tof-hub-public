@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { createContext, useContext, Fragment, useCallback, useMemo, useState, useRef, useEffect, useLayoutEffect, type Dispatch, type SetStateAction, type ReactNode, type MouseEvent } from "react";
 import {
   Button,
+  Dialog,
   EmptyState,
   useToast,
   Modal,
@@ -14,14 +15,17 @@ import {
 import { useLocale } from "@/lib/i18n";
 import { localized } from "@tof-hub/i18n";
 import { gameAsset } from "@tof-hub/game-assets";
-import bossMedia from "../../../public/game-data/oow-stat-media.json";
+import { contentModeLabel } from "./content";
 import { copyText } from "@/lib/clipboard";
 import { scrollToSection } from "@/lib/scroll-to-section";
 import { MULTYPE_COPY } from "../datamine/multype/multype-copy";
 import { MultypeGuideLink } from "../datamine/multype/guide-link";
 import { multiplierColumn, multiplierStatLabels } from "./stat-labels";
+import { OWNER_CHANGED, OWNER_KEY, readBrowserOwner } from "../players/browser-owner";
 import { DRAFT_KEY } from "../build/draft-key";
-import { buildRevision, readBoard, saveBoard, type Squad } from "./saved-squad";
+import { latestBrowserBuild, RANKING_BUILD_KEY } from "../build/ranking-build";
+import { calculationHash, readCalculation } from "./calculation-link";
+import { focusPlayer, readBoard, saveBoard, type Squad } from "./saved-squad";
 import { localeText } from "@/lib/i18n/text";
 import { useGameData } from "@/lib/game-data-client";
 import { useSiteHeaderInset } from "@/components/site-shell/use-site-header-inset";
@@ -37,28 +41,33 @@ import {
   type BuffLine,
 } from "@tof-hub/game-domain";
 import type { BuildCatalog } from "../build/types";
-import { PRESET_LIST } from "../comp/presets";
+import { PRESET_LIST, restorePresetMarks } from "../comp/presets";
 import { compPresetPath, deserializeSquadState } from "../comp/codecs";
-import { CompTooltip } from "../comp/components/CompTooltip";
+import { CompTooltip, type TipEffect } from "../comp/components/CompTooltip";
 import { CompPresetSelect } from "../comp/components/CompPresetSelect";
+import { movePlayerInList } from "../comp/state";
 import { getCompStrings } from "../comp/copy";
 import { activeRoleResonance } from "../build/weapon-resonances";
 import { categoryLabel, attributeLabel, buffFileLabel } from "../datamine/multype/multype-labels";
-import { Equipment, Thumb, sourceIcon, label } from "./equipment";
+import { Equipment, bossCritIcon, Thumb, sourceIcon, contentArt, label } from "./equipment";
 import {
   player,
   presetTeam,
+  applyDefaultConsumables,
+  applyEncounterPreset,
+  matchPresetElement,
   presetLineup,
   compPreset,
   calculate,
   collect,
-  oowCritKey,
+  incomingBuff,
   partyResistance,
   effectRows,
   type ImpactMode,
   type SlotImpact,
   effectModule,
   effectImpact,
+  stackingComparison,
   slotBreakdown,
   impactText,
   matrixOwner,
@@ -68,9 +77,18 @@ import {
 import { TeamEffects } from "./team-effects";
 import type { TeamRule } from "./team-catalog";
 import rv from "../build/build.module.css";
+import { ContentBar } from "./content-bar";
+import tipStyles from "../comp/components/slot-tip.module.css";
 import s from "./style.module.css";
 
 const MultiplierTable = dynamic(() => import("./multiplier-table"));
+
+// Presets, Comp links and older saved boards can put the selected player last.
+// Keep the other players in their original relative order.
+function mainFirst(squad: Squad) {
+  const index = squad.players.findIndex(p => p.id === squad.target);
+  return index > 0 ? { ...squad, players: movePlayerInList(squad.players, index, 0) } : squad;
+}
 
 export function MultiplierPage() {
   const cat = useGameData<BuildCatalog>("build-page", { namespace: "" });
@@ -88,6 +106,12 @@ export function MultiplierPage() {
       ]),
     [catError, rulesError, reloadCat, reloadRules],
   );
+  const [hash, setHash] = useState(() => typeof window === "undefined" ? "" : window.location.hash);
+  useEffect(() => {
+    const update = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   const failed = !!(cat.error || rules.error);
   const pending = cat.isLoading || rules.isLoading;
   useEffect(() => {
@@ -119,15 +143,18 @@ export function MultiplierPage() {
       />
     );
   if (!cat.data || !rules.data) return <RouteLoading />;
-  return <Board cat={cat.data} db={rules.data} />;
+  const shared = hash.startsWith("#calc=") ? hash : "";
+  return <Board key={shared} hash={shared} cat={cat.data} db={rules.data} />;
 }
 
 const presets = PRESET_LIST.filter((p) => p.server === "standard");
-const bossCritIcon = bossMedia.assets.find(asset => asset.id === "crit")?.url;
 const fmt = (n: number) => String(+n.toFixed(2));
-const mult = (n: number) => "×" + n.toFixed(3);
+const mult = (n: number | null) => n === null || !Number.isFinite(n) ? "—" : "×" + n.toFixed(3);
 const pct = (n: number) => fmt(n) + "%";
 const delta = (n: number) => (n > 0 ? "+" : "") + fmt(n) + "%";
+const term = (n: number, format: (value: number) => string) => (n < 0 ? " − " : " + ") + format(Math.abs(n));
+const sumPercentages = (lines: { amount: number }[]) =>
+  lines.map(({ amount }, i) => i ? term(amount, pct) : pct(amount)).join("");
 const damageStats = ["final", "elemental", "taken"] as const;
 function sourceFiles(x: BuffLine) {
   return [...new Set(x.rule.links?.map(([, , file]) => file))];
@@ -192,8 +219,8 @@ function EffectDetails({
   );
 }
 const product = (values: number[]) => values.map((v) => String(+v.toFixed(5))).join(" × ");
-function loadoutKey({ weapons, traitId, traitPoints, relics, synthesis }: Player) {
-  return JSON.stringify([weapons, traitId, traitPoints, relics, synthesis]);
+function loadoutKey({ weapons, traitId, traitPoints, relics, synthesis, content, markWeaponId }: Player) {
+  return JSON.stringify([weapons, traitId, traitPoints, relics, synthesis, content?.consumables, markWeaponId]);
 }
 function StatGroup({ id, title, caption, children }: {
   id: string; title: string; caption?: string; children: ReactNode;
@@ -331,7 +358,7 @@ function FactorToggle({ sectionKeys, factorKeys, inset }: {
   );
 }
 
-function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
+function Board({ cat, db, hash }: { cat: BuildCatalog; db: BuffCatalog; hash: string }) {
   useAnimatedDetails({ containerSelector: "#multiplier-board", dependencyKey: db.version });
   const { locale } = useLocale(),
     t = localeText(locale);
@@ -359,46 +386,69 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   ];
   const { oow, raid } = db.critPresets ?? {};
   const critDefaults = [
-    ...(oow ? [{ id: "comp4", name: "OoW", res: Math.max(0, oow.resistance - oow.bonus) }] : []),
+    ...(oow ? [{ id: "comp4", name: "OoW", res: oow.resistance }] : []),
     ...(raid ? [{ id: "comp8", name: t("Raid", "Рейд"), res: raid.resistance }] : []),
   ];
   function enemyDefault(mode: number) {
     const enemy = "comp" + mode;
-    return { enemy, custom: "0", critEnemy: critDefaults.find(d => d.id === enemy)?.id, customCrit: "0" };
+    return { enemy, manualRes: false, custom: "0", critEnemy: critDefaults.find(d => d.id === enemy)?.id, customCrit: "0" };
   }
   function resValue(id: string, value: string, crit = false) {
     const n = id
       ? (crit ? critDefaults : defaults).find((d) => d.id === id)?.res
-      : /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value.trim())
+      : /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value.trim())
         ? Number(value.replace(",", "."))
         : null;
-    return n != null && n >= 0 && (crit ? n <= 100 : n < 100) ? n : null;
+    return n != null && Number.isFinite(n) ? n : null;
   }
   const demo = () => {
     return {
       ...enemyDefault(presets[0].mode),
-      ...presetLineup(presets[0], cat),
-      element: presets[0].name_en,
+      ...presetLineup(presets[0], cat, db),
       settings: {},
     };
   };
-  const [saved] = useState(() => readBoard(cat));
-  const [squad, setSquad] = useState<Squad>(() => saved?.squad ?? demo());
+  const [shared] = useState(() => readCalculation(hash));
+  const [saved] = useState(() => shared ?? readBoard(cat, db));
+  useEffect(() => {
+    if (hash && !shared) notify(t("Invalid calculation link. Your team is unchanged.", "Ссылка на расчёт недействительна. Ваш состав сохранён."));
+  }, [hash, shared, notify, t]);
+  const [squad, setSquad] = useState<Squad>(() => mainFirst(saved?.squad ?? demo()));
   const { players, target, element, settings, enemy, custom } = squad;
   const { critEnemy = "", customCrit = "0" } = squad;
-  const resistance = resValue(enemy, custom);
-  const oowSelected = critEnemy === "comp4" && !!oow;
-  const oowEnabled = oowSelected && settings[oowCritKey] !== 0;
-  const critResistance = oowSelected && !oowEnabled ? oow.resistance : resValue(critEnemy, customCrit, true);
+  const resPreset = squad.manualRes ? "" : enemy;
+  const enteredRes = resValue(resPreset, custom);
+  const resistance = enteredRes === null ? null : Math.min(enteredRes, 99.99);
+  const capNote = enteredRes !== resistance && resistance !== null
+    ? t("Used in calculation", "В расчёте") + " " + resistance.toLocaleString(locale) + "%" : "";
+  const critResistance = resValue(critEnemy, customCrit, true);
   const validTarget = resistance !== null && critResistance !== null;
   const importFor = useRef<string | undefined>(undefined);
   const [draftRevision, setDraftRevision] = useState<string | null | undefined>();
+  const [meSource, setMeSource] = useState<Player["importOrigin"]>("build");
+  function sourceLabel(origin: Player["importOrigin"]) {
+    if (origin === "ranking") return t("Ranking");
+    if (origin === "profile") return t("Saved profiles", "Сохранённые профили");
+    if (origin === "demo") return t("Demo profile preview", "Демо-профиль");
+    if (origin === "file") return ".tofbuild";
+    return t("Build");
+  }
   useEffect(() => {
-    function savedBuildChanged(event: StorageEvent) {
-      if (event.key === DRAFT_KEY || event.key === null) setDraftRevision(null);
+    function syncSource() {
+      const saved = latestBrowserBuild();
+      setMeSource(saved?.ranking ? "ranking" : !saved && readBrowserOwner() ? "profile" : "build");
+      setDraftRevision(saved?.revision ?? null);
     }
+    function savedBuildChanged(event: StorageEvent) {
+      if (event.key === DRAFT_KEY || event.key === RANKING_BUILD_KEY || event.key === OWNER_KEY || event.key === null) syncSource();
+    }
+    syncSource();
+    window.addEventListener(OWNER_CHANGED, syncSource);
     window.addEventListener("storage", savedBuildChanged);
-    return () => window.removeEventListener("storage", savedBuildChanged);
+    return () => {
+      window.removeEventListener(OWNER_CHANGED, syncSource);
+      window.removeEventListener("storage", savedBuildChanged);
+    };
   }, []);
   const added = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -429,7 +479,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     character: t("By weapon", "По оружию"),
   };
   const [search, query] = useState("");
-  const [slotJump, setSlotJump] = useState<{ key: string }>();
+  const [slotJump, setSlotJump] = useState<{ key: string; rowId?: string }>();
   const breakdownColumns = useRef<HTMLDivElement>(null);
   function showSlot(key: string) {
     show("all");
@@ -441,8 +491,9 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     if (!slotJump) return;
     const heading = document.getElementById("effects-" + slotJump.key);
     // The sticky heading can already be pinned. Its section stays in flow.
-    const section = heading?.parentElement ?? null;
-    heading?.querySelector("button")?.focus({ preventScroll: true });
+    const row = slotJump.rowId ? document.getElementById("breakdown-target") : null;
+    const section = row ?? heading?.parentElement ?? null;
+    (row ?? heading?.querySelector("button"))?.focus({ preventScroll: true });
     const finish = () => setSlotJump((current) => current === slotJump ? undefined : current);
     if (!section) {
       finish();
@@ -452,11 +503,16 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     // native smooth scrolling is disabled by the browser or operating system.
     return scrollToSection(section, {
       durationMs: 800,
+      block: row ? "center" : "start",
       extraInset: breakdownColumns.current?.offsetHeight,
       onAnimationEnd: finish,
     });
   }, [slotJump]);
   const [busy, lock] = useState(false);
+  const [buildLink, setBuildLink] = useState<string>();
+  const [linkError, setLinkError] = useState("");
+  const linkLabel = t("Saved build link", "Ссылка на сохранённый билд");
+  const [removeId, setRemoveId] = useState<string>();
   const [pendingFile, confirmFile] = useState<File>();
   const [compCode, setCompCode] = useState<string>();
   const [compError, setCompError] = useState("");
@@ -468,10 +524,12 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   const person = (id: string) =>
     players.find((p) => p.id === id)?.name ||
     t("Player", "Игрок") + " " + (players.findIndex((x) => x.id === id) + 1);
-  const roster = [...players].sort((a, b) => Number(b.id === target) - Number(a.id === target));
+  // Both preset rows switch the encounter. Individual numeric overrides remain editable.
+  const encounter = useMemo(() => enemy === "comp4" ? "oow" as const : enemy === "comp8" ? "raid" as const
+    : { ...squad.other, allies: players.length - 1 }, [enemy, squad.other, players.length]);
   const sources = useMemo(
-    () => players.flatMap((p) => collect(p, cat, db, oowSelected && p.id === target)),
-    [players, cat, db, oowSelected, target],
+    () => players.flatMap((p) => collect(p, cat, db, enemy === "comp4" && p.id === target, encounter, p.id === target)),
+    [players, cat, db, enemy, target, encounter],
   );
   const links = useMemo(() => buffLinks(sources), [sources]);
   const hasWound = sources.some((s) => s.rule.reaction?.wound);
@@ -491,49 +549,74 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     const prev = lastBoard.current;
     if (prev.squad === squad && prev.view === view && prev.impactMode === impactMode && prev.hit === hit) return;
     lastBoard.current = { squad, view, impactMode, hit };
-    const ok = saveBoard(lastBoard.current);
+    // A shared calculation is a separate workspace. Reloading its edited
+    // URL should restore it without overwriting the visitor's own board.
+    let ok = true;
+    if (shared) {
+      try {
+        window.history.replaceState(window.history.state, "", calculationHash(lastBoard.current));
+      } catch {
+        ok = false;
+      }
+    } else ok = saveBoard(lastBoard.current);
     if (!ok && !saveFailed.current) notify(t(
       "Could not save the team in this browser.",
       "Не удалось сохранить команду в этом браузере.",
     ));
     saveFailed.current = !ok;
-  }, [squad, view, impactMode, hit, notify, t]);
+  }, [squad, view, impactMode, hit, shared, notify, t]);
   const hasHitBonuses = sources.some((source) => source.owner.id === target && source.rule.hitType);
-  const activeSource = sources.find((source) => source.owner.id === target && source.rule.position);
+  const activeSource = sources.find((source) => source.owner.id === target && source.owner.activeSlot !== -1);
   const currentPlayer = players.find((p) => p.id === target);
   const matchesBuild = currentPlayer?.browserImport && currentPlayer.build &&
+    currentPlayer.build.weakPointLevel !== undefined && currentPlayer.build.damageBoostLevel !== undefined &&
     Object.values(currentPlayer.build.profiles).every(rows => rows[0]?.buildDamage !== undefined) &&
     (draftRevision === undefined || currentPlayer.browserImport.revision === draftRevision) &&
     currentPlayer.browserImport.loadout === loadoutKey(currentPlayer);
   const build = currentPlayer?.build;
   const profiles = build?.profiles[element];
 
-  const selectPlayer = (id: string) => change({
-    target: id, element: players.find(p => p.id === id)?.build?.element || element,
-  });
+  function selectPlayer(id: string, nextElement?: string, order = players) {
+    change(focusPlayer(squad, id, cat, db, order, nextElement));
+  }
+  function movePlayer(from: number, to: number) {
+    const next = movePlayerInList(players, from, to);
+    if (next === players) return;
+    if (next[0].id !== target) selectPlayer(next[0].id, undefined, next);
+    else change({ players: next });
+  }
   const heldLabel = t("In hand", "В руках");
   const hitType = hasHitBonuses ? hit : "general";
-  const result = useMemo(
-    () =>
+  const solve = useCallback(
+    (input: typeof sources, options: typeof settings) =>
       calculate(
-        sources,
+        input,
         target,
         element,
-        settings,
+        options,
         db,
         resistance ?? 0,
         forceWound,
         players.length > 1,
         hitType,
-        { resistance: oowSelected ? oow.resistance : critResistance ?? 0 },
-        profiles,
+        { resistance: critResistance ?? 0 },
+        build ? profiles ?? [] : undefined,
       ),
-    [sources, target, element, settings, db, resistance, forceWound, players.length, hitType, critResistance, oowSelected, oow, profiles],
+    [target, element, db, resistance, forceWound, players.length, hitType, critResistance, build, profiles],
   );
+  const result = useMemo(() => solve(sources, settings), [solve, sources, settings]);
+  const previewContent = useCallback((input: Pick<Squad, "players" | "settings" | "other">) => {
+    const previewEncounter = !enemy && input.other ? { ...input.other, allies: input.players.length - 1 } : encounter;
+    const roster = input.players.flatMap(p => p.id === target
+      ? collect(p, cat, db, enemy === "comp4", previewEncounter)
+      : sources.filter(row => row.owner.id === p.id));
+    return solve(roster, input.settings).multiplier;
+  }, [target, cat, db, enemy, encounter, sources, solve]);
   const afterIgnore = resistanceImpact(result.resistance, result.ignore, 0);
   const active = result.rows.filter((x) => x.state === "active");
   const states = {
     active: t("Active", "Активен"),
+    weakPoint: t("Weakness", "Уязвимость") + " · " + elNames[element],
     position: t("Switch weapon", "Смените оружие"),
     hitType: t("Other hit type", "Другой тип удара"),
     missing: t("Missing weapon", "Нет оружия"),
@@ -550,13 +633,32 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   };
   const stats = multiplierStatLabels(locale);
   const change = (x: Partial<Squad>) => {
-    setSquad((a) => ({ ...a, ...x }));
+    setSquad((a) => mainFirst({ ...a, ...x }));
   };
+  function selectEncounter(id: string) {
+    const mode = id === "comp4" ? 4 : id === "comp8" ? 8 : undefined;
+    const main = { ...currentPlayer! };
+    if (mode) applyEncounterPreset(main, mode, element, cat, db);
+    else main.content = { ...main.content, mentorGift: true, otherSerum: main.content?.otherSerum ?? "world" };
+    const nextEncounter = mode === 4 ? "oow" : mode === 8 ? "raid" : { ...squad.other, allies: players.length - 1 };
+    const nextSettings = { ...settings };
+    // Only re-enable preset bonuses. Weapon and custom effect toggles stay as edited.
+    for (const source of collect(main, cat, db, mode === 4, nextEncounter, true)) {
+      if (!mode && !source.source.startsWith("encounter/gift/")) continue;
+      if (source.slot === "encounter" && !source.source.startsWith("encounter/custom/") &&
+          !source.source.startsWith("encounter/titan/")) delete nextSettings[settingId(source)];
+    }
+    change({
+      ...(mode ? enemyDefault(mode) : { enemy: "", manualRes: false, custom: "50", critEnemy: "", customCrit: "0" }),
+      players: players.map(p => p.id === target ? main : p),
+      settings: nextSettings,
+    });
+  }
   function edit(selected: Player, fn: (p: Player) => void) {
     const copy = structuredClone(selected);
     fn(copy);
     const nextPlayers = players.map((p) => (p === selected ? copy : p));
-    const available = new Set(collect(copy, cat, db).map(settingId));
+    const available = new Set(collect(copy, cat, db, enemy === "comp4" && copy.id===target, encounter).map(settingId));
     const nextSettings = Object.fromEntries(
       Object.entries(settings).filter(
         ([key]) => !key.startsWith("[") || JSON.parse(key)[0] !== selected.id || available.has(key),
@@ -570,7 +672,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     });
   }
   function replace(next: Squad) {
-    setSquad(next);
+    setSquad(mainFirst(next));
     show("all");
     query("");
   }
@@ -584,14 +686,22 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     if (!preset) return;
     replace({
       ...enemyDefault(preset.mode),
-      ...presetLineup(preset, cat),
-      element: cat.elementIcons[preset.name_en] ? preset.name_en : element,
+      ...presetLineup(preset, cat, db),
       settings: {},
     });
     notify(t("Loaded the primary choices from Comp.", "Загружены основные варианты из Comp."));
   }
+  async function shareCalculation() {
+    try {
+      const fragment = calculationHash({ squad, view, impactMode, hit });
+      const url = new URL(fragment, window.location.origin + window.location.pathname);
+      notify((await copyText(url.href)) ? compLabels.linkCopied : compLabels.linkCopyError);
+    } catch {
+      notify(t("Could not create a calculation link.", "Не удалось создать ссылку на расчёт."));
+    }
+  }
   async function sharePreset() {
-    const state = compPreset(roster, links, t("Squad composition", "Состав отряда"));
+    const state = compPreset(players, links, t("Squad composition", "Состав отряда"), cat);
     if (!state) {
       notify(t("Comp supports up to 8 players.", "Comp поддерживает до 8 игроков."));
       return;
@@ -600,7 +710,8 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     notify((await copyText(url)) ? compLabels.linkCopied : compLabels.linkCopyError);
   }
   function importComp() {
-    const state = deserializeSquadState(compCode ?? "");
+    const decoded = deserializeSquadState(compCode ?? "");
+    const state = decoded && restorePresetMarks(decoded);
     if (state?.server === "mmo") {
       setCompError(t("Only Gacha builds are supported.", "Поддерживаются только сборки Gacha."));
       return;
@@ -628,24 +739,34 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
       team[0];
     const first = primary.weapons.find((w) => w.id);
     const firstItem = cat.weapons.find((w) => w.id === first?.id);
+    const importedElement = firstItem?.selectableElements?.find((e) => e.id === first?.element)?.elements[0] ??
+      firstItem?.elements[0] ?? element;
+    applyEncounterPreset(primary, state.mode, importedElement, cat, db);
     replace({
       ...enemyDefault(state.mode),
       players: team,
       target: primary.id,
       settings: {},
-      element:
-        firstItem?.selectableElements?.find((e) => e.id === first?.element)?.elements[0] ??
-        firstItem?.elements[0] ??
-        element,
+      element: importedElement,
     });
     setCompCode(undefined);
     notify(t("Loaded the primary choices from Comp.", "Загружены основные варианты из Comp."));
   }
-  async function load(upload?: File) {
+  async function load({upload, link, demo}: {upload?: File; link?: string; demo?: boolean} = {}) {
+    const me = !upload && !link && !demo;
     const selected =
-      players.find((p) => p.id === (upload ? importFor.current ?? target : target)) ?? players[0];
+      players.find((p) => p.id === (me ? target : importFor.current ?? target)) ?? players[0];
     lock(true);
     try {
+      const savedBuild = me ? latestBrowserBuild() : undefined;
+      const owner = me && !savedBuild ? readBrowserOwner() : null;
+      if (me && !savedBuild && !owner) {
+        notify(t(
+          "No personal Gacha build is saved here. Save one in Build on this site or import a .tofbuild file.",
+          "На этом сайте нет личной сборки Gacha. Сохраните её в Build или импортируйте файл .tofbuild.",
+        ));
+        return;
+      }
       const [{ restoreDraft }, capture, { playerFromBuild }] = await Promise.all([
         import("../build/model"), import("../build/capture-import"), import("./build-fighter"),
       ]);
@@ -656,15 +777,22 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
           ? capture.publicationNotice(imported.publication, locale) +
             capture.serverRefusalNotice(imported.serverRefusal, locale, imported.outdatedExporter)
           : "";
-      const raw = imported ? null : localStorage.getItem(DRAFT_KEY);
-      let draft = imported?.draft ?? restoreDraft(JSON.parse(raw ?? "null"), cat);
+      let draft = demo ? structuredClone(cat.demoDraft) :
+        imported?.draft ?? (savedBuild?.draft ? restoreDraft(savedBuild.draft, cat) : null);
+      if (savedBuild?.ranking) {
+        const { data, digest } = savedBuild.ranking;
+        draft = (await capture.buildCaptureFromResult({ data, source: { digest } }, cat, locale)).draft;
+      } else if (link || owner) {
+        const { parseBuildLink, loadLinkedBuild } = await import("../build/profiles");
+        const address = link ? parseBuildLink(link, window.location.origin) : owner && { uid: owner.uid, slot: undefined };
+        if (!address) {
+          setLinkError(t("Paste a link to a saved Gacha build.", "Вставьте ссылку на сохранённый билд Gacha."));
+          return;
+        }
+        draft = await loadLinkedBuild(address.uid, address.slot, cat, locale);
+      }
       if (!draft) {
-        notify(
-          t(
-            "Save a Gacha build in Tools → Build first.",
-            "Сначала сохраните сборку Gacha в Tools → Build.",
-          ),
-        );
+        notify(t("Cannot read this build", "Не удалось прочитать сборку"));
         return;
       }
       if (draft.weapons.some((w) => w.id.endsWith("-mmo"))) {
@@ -673,16 +801,29 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
         );
         return;
       }
+      // Refresh captured totals, but keep the Titan levels visible in the edited Build.
+      const equippedGear = draft.gear;
       let cached = false;
-      if (!upload && draft.captureSource?.kind === "file") {
+      if (savedBuild?.draft && draft.captureSource?.kind === "file") {
         try {
-          draft = await capture.refreshCapturedDraft(draft, cat, locale);
+          const refreshed = await capture.refreshCapturedDraft(draft, cat, locale);
+          // The saved Build may have changed its food since capture.
+          draft = { ...refreshed, consumables: draft.consumables ?? refreshed.consumables };
         } catch {
           cached = true;
         }
       }
-      const updated = playerFromBuild(selected.id, selected.name, draft, cat, db);
-      const revision = buildRevision(raw);
+      const updated = playerFromBuild(selected.id, selected.name, draft, cat, db, equippedGear);
+      updated.importOrigin = demo ? "demo" : upload ? "file" : link || owner ? "profile" :
+        savedBuild?.ranking ? "ranking" : "build";
+      // Preserve the encounter setup on re-import.
+      updated.content = { ...selected.content, autoFood: false, ...updated.content };
+      if (selected.id === target) {
+        const importedElement = updated.build?.element || element;
+        matchPresetElement(updated, element, importedElement, db);
+        applyDefaultConsumables(updated, importedElement, cat);
+      }
+      const revision = savedBuild?.revision;
       if (revision) {
         setDraftRevision(revision);
         updated.browserImport = { loadout: loadoutKey(updated), revision };
@@ -697,11 +838,16 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
           ),
         ),
       });
+      if (link || demo) setBuildLink(undefined);
       notify(cached ? t(
         "Could not refresh the saved capture. Its cached values are still shown.",
         "Не удалось обновить сохранённый файл. Показаны данные из кэша.",
-      ) : t("Build imported", "Сборка импортирована") + notice);
+      ) : t("Build imported", "Сборка импортирована") + " · " + sourceLabel(updated.importOrigin) + " · " + updated.name + notice);
     } catch (err) {
+      if (link) {
+        setLinkError(t("This build is unavailable or private.", "Билд недоступен или скрыт."));
+        return;
+      }
       notify(
         upload && err instanceof Error
           ? err.message
@@ -752,6 +898,22 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     }
     return values;
   }, [displayRows, result, db, resistance, critResistance]);
+  function stackingDetails(row: DisplayRow) {
+    const gain = gains.get(row);
+    const comparison = gain && stackingComparison(result, row, gain.factor);
+    if (!comparison) return null;
+    const { other, gain: actual, change } = comparison;
+    return (
+      <dl className={s.stackingDetails}>
+        <dt>{t("Other bonuses in group", "Остальные бонусы группы")}</dt>
+        <dd>{delta(other)}</dd>
+        <dt>{gainLabel}</dt>
+        <dd>{delta(row.amount)} → <strong>{delta(actual)}</strong></dd>
+        <dt>{t("Change vs. nominal", "Отклонение от номинала")}</dt>
+        <dd>{delta(change)}</dd>
+      </dl>
+    );
+  }
   function capComparison(row: DisplayRow) {
     const stat = row.rule.stat;
     if (row.state !== "active" || (stat !== "ignore" && stat !== "shred")) return null;
@@ -771,8 +933,10 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     const slot = bySlot && slotByRow.get(row);
     const gain = gains.get(row);
     if (!slot || slot.kind === "reaction" || slot.kind === "encounter" || !gain || row.state !== "active") return null;
-    const factor = gain.factor;
-    if (factor === 1) return null;
+    const factor = slot.weakPointCredit?.row === row
+      ? slot.weakPointCredit.factor
+      : gain.factor;
+    if (factor === null || factor === 0 || factor === 1 || slot.factor === null) return null;
     return (
       <div className={s.gainDetails}>
         {t("Slot without → with effect", "Слот без эффекта → с ним")}
@@ -783,8 +947,10 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     );
   }
   const ownersOf = (x: DisplayRow) =>
+    incomingBuff(x) ? filters.team :
     x.copies?.map((c) => person(c.owner.id) + " R" + c.level).join(", ") ?? person(x.owner.id);
   function ownerNames(x: DisplayRow) {
+    if (incomingBuff(x)) return filters.team;
     return (x.copies ?? [x]).map(({ owner, level }) => {
       const role = cat.roleResonances.items.find((item) => item.id === owner.role);
       return (
@@ -807,7 +973,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   const matches = (x: DisplayRow, k: string) =>
     k === "all" ||
     (k === "inactive" && x.state !== "active") ||
-    (k === "team" && (x.copies ?? [x]).some((c) => c.owner.id !== target)) ||
+    (k === "team" && (incomingBuff(x) || (x.copies ?? [x]).some((c) => c.owner.id !== target))) ||
     (k === "pending" &&
       (x.state === "pending" || x.state === "off" || (x.rule.event && x.state === "active"))) ||
     (k === "blocked" &&
@@ -815,6 +981,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
         "missing",
         "technique",
         "composition",
+        "weakPoint",
         "stacks",
         "role",
         "element",
@@ -823,8 +990,13 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
       ].includes(x.state)) ||
     (k === "unknown" && ["unknown", "conflict"].includes(x.state)) ||
     x.state === k;
+  function effectArt(row: BuffLine) {
+    return row.slot === "encounter"
+      ? contentArt(cat, db, row.rule, element)
+      : { icon: sourceIcon(cat, row.source, row.rule.skillIcon), monochrome: false };
+  }
   function sourceName(row: BuffLine, characterName?: string) {
-    if (row.slot === "encounter") return row.source;
+    if (row.slot === "encounter") return localized(row.rule.skillName,locale) ?? row.source;
     if (row.slot === "role") return label(cat, row.source, locale);
     if (row.rule.reaction)
       return locale === "ru" ? row.rule.reaction.ru : row.rule.reaction.en;
@@ -892,6 +1064,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     "atk",
     "common",
     "flatAtk",
+    "postAtk",
     "ignore",
     "shred",
     "hitIgnore",
@@ -915,31 +1088,65 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   const allElements = t("All elements", "Все стихии");
   const critResLabel = t("Crit resistance", "Сопротивление критам");
   const resLabel = t("Enemy resistance", "Сопротивление цели");
+  const resistances = [
+    { id: "res-percent", title: resLabel, value: resistance, preset: resPreset, raw: custom, options: defaults,
+      icon: cat.resistanceIcons[element]?.icon && <img alt="" width={16} height={16} src={cat.resistanceIcons[element].icon}
+        className="resistance-icon" data-resistance-element={element} /> },
+    { id: "crit-res-percent", title: critResLabel, value: critResistance, preset: critEnemy, raw: customCrit, options: critDefaults,
+      icon: bossCritIcon && <img alt="" width={16} height={16} src={gameAsset(bossCritIcon)} /> },
+  ];
+  function resistanceInput({ id, title, value, preset, raw }: typeof resistances[number], compact = false) {
+    return (
+      <input
+        type="text"
+        id={compact ? "content-" + id : id}
+        inputMode="decimal"
+        aria-label={(compact ? t("Content buffs", "Бафы контента") + " · " : "") + title + " %"}
+        aria-invalid={value === null}
+        aria-describedby={id === "res-percent" && capNote ? (compact ? "content-res-cap" : "res-cap") : undefined}
+        value={preset ? (value === null ? "" : fmt(value)) : raw}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => change(id === "crit-res-percent"
+          ? { critEnemy: "", customCrit: event.target.value }
+          : { manualRes: true, custom: event.target.value })}
+      />
+    );
+  }
   const grievousLabel = t("Grievous target", "Тяжёлое ранение цели");
   const perOwnerText = t(
     "Player observation: this effect stacks across different owners.",
     "По наблюдениям игроков эффекты разных владельцев складываются.",
   );
+  function scopeElements(elements?: string[]) {
+    if (!elements?.length || elements.length >= Object.keys(elNames).length) return;
+    return elements.map(e => ({ name: elNames[e] ?? e, icon: cat.elementIcons[e]?.icon }));
+  }
   function elementScope(elements?: string[]) {
-    if (!elements?.length || elements.length >= Object.keys(elNames).length) return allElements;
-    return elements.map((e) => (
-      <span className={s.scopeElement} key={e}>
-        {cat.elementIcons[e] && <Thumb src={cat.elementIcons[e].icon} />}
-        {elNames[e] ?? e}
+    return scopeElements(elements)?.map(({ name, icon }) => (
+      <span className={s.scopeElement} key={name}>
+        {icon && <Thumb src={icon} />}
+        {name}
       </span>
-    ));
+    )) ?? allElements;
+  }
+  function tipEffect(r: BuffLine["rule"]): TipEffect {
+    const effect = r.previewCopies ? stats.final : stats[r.stat];
+    if (untypedStats.includes(r.stat)) return { effect };
+    const elements = scopeElements(r.elements);
+    return elements ? { effect, elements } : { effect: effect + " · " + allElements };
   }
   function effectScope(x: BuffLine) {
-    const r = x.rule;
-    const el =
-      r.elements?.length && r.elements.length < Object.keys(elNames).length
-        ? r.elements.map((e) => elNames[e] ?? e).join(" / ")
-        : allElements;
-    const what = r.previewCopies ? stats.final : stats[r.stat];
-    return what + (untypedStats.includes(r.stat) ? "" : " · " + el);
+    const { effect, elements } = tipEffect(x.rule);
+    return elements ? effect + " · " + elements.map(e => e.name).join(" / ") : effect;
   }
+  const titanOrigin = build ? t("Build") : t("Reference player", "Эталонный игрок");
   function origin(x: BuffLine) {
-    if (x.slot === "encounter") return t("Origin of War", "Истоки войны");
+    if (x.rule.key.startsWith("encounter/titan/")) return titanOrigin;
+    const mode = contentModeLabel(x.rule, t("Bygone", "Былое"));
+    if (mode) return mode;
+    if (x.slot === "encounter") return x.source.startsWith("encounter/oow/") || x.source === "OoW"
+      ? t("Origin of War", "Истоки войны")
+      : localized(cat.consumables.find(group=>group.id===x.source.split("/")[1])?.name, locale) ?? t("Content buffs","Бафы контента");
     if (x.slot.startsWith("synthesis/")) return t("Synesthesia", "Синтез");
     const kind = x.source.split("/")[0];
     const modules = [...new Set((x.rule.links ?? []).map(([m]) => categoryLabel(m, locale)))];
@@ -956,13 +1163,14 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
               : t("Weapon", "Оружие");
   }
   function description(x: BuffLine) {
-    if (x.slot === "encounter") return origin(x) + " · " + stats.critRate + " " + delta(x.rule.pct);
+    if (x.source === "OoW" && !x.rule.skillName) return origin(x) + " · " + stats.critRate + " " + delta(x.rule.pct);
     const src = x.rule.original ?? x.rule;
     return (locale === "ru" ? src.ru : src.en) || src.en;
   }
+  const signedNumber = (value: number) => Math.round(value).toLocaleString(locale, { signDisplay: "exceptZero" });
   function bonus(x: BuffLine) {
     const r = x.rule;
-    if (r.flatAmount) return "+" + r.flatAmount.toLocaleString(locale);
+    if (r.flatAmount) return signedNumber(r.flatAmount);
     if (r.baseAtkPerPercent || r.hpScale) return "+" + pct(buffValue(x));
     if (r.flatCap) return "+" + (r.flatCap * (x.count || 1)).toLocaleString(locale);
     if (r.simultaneous) return x.count + " × " + pct(r.pct);
@@ -972,11 +1180,34 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     if (r.composition?.perWeapon || r.perDistinctElement)
       return x.units + " × " + pct(r.pct) + " = " + pct(x.units * r.pct);
     if (!r.pct || r.stat === "unknown") return "—";
+    if (r.stat === "shred" || r.stat === "critShred") return delta(-r.pct * (x.count || 1));
     if (r.stat === "hitIgnore") return pct(Math.min(db.caps.personalIgnorePerElement, r.pct));
     return (
-      (["enemyAtk", "shred", "critShred"].includes(r.stat) ? "−" : "+") +
+      (r.pct < 0 ? "" : r.stat === "enemyAtk" ? "−" : "+") +
       pct(r.pct * (x.count || 1))
     );
+  }
+  function effectSummary(row: BuffLine) {
+    const name = sourceName(row);
+    const prefix = label(cat, row.source, locale) + " · ";
+    const short = row.source.startsWith("matrix/")
+      ? row.slot.split("/")[1] + " " + t("pieces", "шт.")
+      : row.source.startsWith("relic/")
+        ? row.rule.key.endsWith("/initial") ? t("Base", "База") : "R" + row.rule.from
+        : name.startsWith(prefix) ? name.slice(prefix.length) : name;
+    const activation = row.rule.activation;
+    const type = row.rule.skillName && activation
+      ? activation === "skill" ? t("Skill", "Навык") : t("Discharge", "Разрядка")
+      : undefined;
+    const stat = row.rule.stat;
+    const amount = stat === "flatAtk" || stat === "postAtk" ? signedNumber(row.amount) : delta(row.amount);
+    const stacks = row.limit > 1 ? row.count + "/" + row.limit : undefined;
+    return {
+      name: [type, short, stacks].filter(Boolean).join(" · "),
+      amount,
+      effect: amount + " " + stats[stat],
+      elements: tipEffect(row.rule).elements,
+    };
   }
   function requirement(x: BuffLine, withIcons = false) {
     const { role, requires, composition, teamStage, crystals } = x.rule;
@@ -997,6 +1228,9 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
           ? t("At cap", "Максимум")
           : x.owner.baseAtk.toLocaleString(locale) + " ATK"),
       x.rule.bossOnly && t("Bosses only", "Только боссы"),
+      x.rule.encounterCondition === "multiple" && t("2+ targets", "2+ цели"),
+      x.rule.encounterCondition === "perTarget" && t("Per target", "За каждую цель"),
+      x.rule.encounterCondition === "afterKill" && t("After a kill", "После убийства"),
       x.rule.resonance &&
         t("Elemental resonance", "Стихийный резонанс") + " · " + elNames[x.rule.resonance],
       required?.map((id) => label(cat, "weapon/" + id, locale)).join(" + "),
@@ -1151,11 +1385,12 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   }
   function hint(x: DisplayRow, conditions: ReactNode, files: string[]) {
     const text = description(x);
+    const art = effectArt(x);
     const [main, sub] = multiplierColumn(x, element);
     return (
       <div className={s.tipBody}>
-        <div className={s.tipSource} data-trait={x.source.startsWith("trait/") || undefined} data-encounter={x.slot === "encounter" || undefined}>
-          <Thumb src={sourceIcon(cat, x.source, x.rule.skillIcon)} />
+        <div className={tipStyles.source} data-trait={x.source.startsWith("trait/") || undefined} data-encounter={art.monochrome || undefined}>
+          <Thumb src={art.icon} />
           <div>
             <strong>{sourceName(x)}</strong>
             <div className={s.ownerNames}>{ownerNames(x)}</div>
@@ -1166,13 +1401,13 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
             )}
           </div>
           {main && (
-            <div className={s.tipCategory}>
-              <b>{categoryLabel(main, locale)}</b>
+            <div className={tipStyles.category}>
+              <b>{contentModeLabel(x.rule, t("Bygone", "Былое")) ?? typeNames[main] ?? categoryLabel(main, locale)}</b>
               <b>{attributeLabel(main, sub, locale)}</b>
             </div>
           )}
         </div>
-        <div className={s.tipValue}>
+        <div className={tipStyles.value}>
           <b>{bonus(x)}</b>{" "}
           {x.rule.elements?.length ? (
             <>
@@ -1193,13 +1428,19 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     );
   }
   function categoryTotal(stat: (typeof order)[number]) {
-    if (stat === "flatAtk") return "+" + result.flatAtk.toLocaleString(locale);
+    if (stat === "flatAtk" || stat === "postAtk") return signedNumber(result[stat]);
     if (stat === "final" || stat === "elemental" || stat === "taken")
       return mult(result.damage[stat]);
     if (stat === "ignore" || stat === "shred" || stat === "atk" || stat === "common" ||
         stat === "critRate" || stat === "critDamage" || stat === "critShred" || stat === "critIgnore")
       return pct(result[stat]);
     return "";
+  }
+  function groupFormula(group: {key: string; lines: BuffLine[]}) {
+    const sum = sumPercentages(group.lines);
+    return group.key === "elemental/build"
+      ? "(" + sum + ") / " + pct(100 * (1 + (result.fighter.buildDamage ?? 0)))
+      : sum;
   }
   const familyLabels = {
     passive: t("Passive weapon effects", "Пассивные эффекты оружия"),
@@ -1208,6 +1449,9 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     trait: t("Traits", "Трейты"),
     relic: compLabels.colRelics,
     profession: categoryLabel("ModuleExtraType_ProfessionPassive", locale),
+    oow: "Wormhole",
+    fce: "FCE",
+    titan: t("Build DMG%", "Урон из Build"),
     exceptions: t("Exceptions", "Исключения"),
     normal: attributeLabel("NoModule", "FinalDamageExtraUpMult", locale),
     untyped: categoryLabel("NoModule", locale),
@@ -1241,8 +1485,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
       <>
         {terms.map((row, i) => (
           <span key={row.id}>
-            {i > 0 && " + "}
-            {pct(row.amount)}
+            {i ? term(row.amount, pct) : pct(row.amount)}
           </span>
         ))}
         {excess > 0 && (
@@ -1257,7 +1500,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   const sectionKeys = [...damageStats, "reference", "res"];
   const factorKeys = [
     ...sectionKeys,
-    "flatAtk", "atk", "critRate", "critDamage", "critResistance",
+    "flatAtk", ...(result.postAtk ? ["postAtk"] : []), "atk", "critRate", "critDamage", "critResistance",
     ...["ignore", "shred"].filter(key => active.some(row => row.rule.stat === key)),
     ...damageStats.flatMap((stat) =>
       result.breakdown[stat]
@@ -1269,7 +1512,8 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     return <FactorPanel key={key} name={key} heading={heading} nested={nested}>{body}</FactorPanel>;
   }
   function slotTitle({ kind, index, source }: Pick<SlotImpact, "kind" | "index" | "source">) {
-    if (kind === "encounter") return source;
+    if (kind === "encounter") return localized(sources.find(s=>s.source===source)?.rule.skillName,locale) ?? source;
+    if (kind === "resonance") return t("Elemental resonance", "Стихийный резонанс");
     if (kind === "reaction") return t("Reactions", "Реакции");
     const type =
       kind === "weapon"
@@ -1357,6 +1601,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
     change({ settings: next });
   };
   const typeNames: Record<string, string> = {
+    ModuleExtraType_Wormhole: familyLabels.oow,
     ModuleExtraType_Pet: familyLabels.trait,
     ModuleExtraType_WeaponActive: familyLabels.active,
     ModuleExtraType_WeaponPassive: familyLabels.passive,
@@ -1393,14 +1638,14 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   }
   const sections = bySlot
     ? slots.map((slot) => {
-        const { first, factor, baseGain, attackGain } = slot;
+        const { factor, baseGain, attackGain } = slot;
         const combined = slot.parts.some((part) => part.key !== slot.key);
         return {
           section: slot.key,
           stat: null,
           title: (
             <span className={s.slotName}>
-              {slot.kind !== "reaction" && slot.kind !== "encounter" && <small>{person(first.owner.id)}</small>}
+              {slot.kind !== "reaction" && slot.kind !== "encounter" && <small>{person(slot.ownerId)}</small>}
               {combined ? (
                 <>
                   {t("Weapon", "Оружие")} {slot.index + 1} · {label(cat, slot.source, locale)}
@@ -1465,8 +1710,19 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
           value: categoryTotal(stat),
           category: rows.filter((x) => x.rule.stat === stat),
         }));
+  function showSharedEffect(slotKey: string, effect: BuffLine) {
+    const row = displayRows.find(x => x === effect || x.copies?.includes(effect)) ?? effect;
+    if (!rows.includes(row)) {
+      show("all");
+      query("");
+    }
+    const key = bySlot ? slotKey : view === "type"
+      ? "type-" + (effectModule(row) || "other")
+      : row.rule.stat;
+    setSlotJump({ key, rowId: row.id });
+  }
   const onCount = active.filter((x) =>
-    [...damageStats, "ignore", "shred", "atk", "common", "flatAtk", "critRate", "critDamage", "critShred", "critIgnore"].includes(x.rule.stat),
+    [...damageStats, "ignore", "shred", "atk", "common", "flatAtk", "postAtk", "critRate", "critDamage", "critShred", "critIgnore"].includes(x.rule.stat),
   ).length;
   const { projection, fighter } = result;
   const number = (value: number) => Math.round(value).toLocaleString(locale);
@@ -1482,6 +1738,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   );
   function estimateDetails() {
     const universal = fighter.universalAttack;
+    const post = (fighter.postPercentAttack ?? 0) + result.postAtk;
     const universalGain = (universal ?? 0) * result.common / 100;
     const attackBonus = fighter.attackPercent * 100 + result.atk;
     const rate = fighter.critChance * 100;
@@ -1489,6 +1746,8 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
       <div className={rv.rollValueDialog}>
         <div className={rv.rollValueIntro}>
           <p>{t("We compare the player’s damage with and without an effect. Each percentage shows how much that effect adds to the current setup.", "Сравниваем урон игрока с эффектом и без него. Процент показывает, сколько этот эффект даёт при текущем составе и снаряжении.")}</p>
+          <p>{t("Weapon tooltips add effects in the order shown. Each row shows its share of the total damage gain.", "В подсказке оружия эффекты добавляются по очереди сверху вниз. Каждая строка показывает вклад в общий прирост урона.")}</p>
+          <p>{t("RES reduction counts from left to right within each player’s row, starting with the top row. Once the cap is reached, later sources can show 0% gain.", "Срез RES учитывается слева направо в каждой строке, по игрокам сверху вниз. После достижения лимита следующие источники могут показывать 0% прироста.")}</p>
         </div>
         <section className={rv.rollValueMethod}>
           <h3 className="font-semibold text-white">
@@ -1513,21 +1772,21 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
           <div className={rv.rollValueIntro}><p>{t("Universal ATK bonuses apply only to the universal part of base ATK. ATK% then scales the whole base, including flat bonuses.", "Бонус к общей атаке считаем только от общей части базовой ATK. Затем ATK% усиливает всю базу вместе с прибавками в единицах.")}</p></div>
           <div className={rv.rollValueFormula}>
             {universal !== null && universalGain !== 0 && (
-              <code>{stats.common} · {number(universal)} × {pct(result.common)} ≈ +{number(universalGain)}</code>
+              <code>{stats.common} · {number(universal)} × {pct(result.common)} ≈ {signedNumber(universalGain)}</code>
             )}
             {(universalGain !== 0 || result.flatAtk !== 0) && (
               <code>
                 {t("Base ATK", "Базовая ATK")} · {number(fighter.flatAttack)}
-                {universalGain !== 0 && " + " + number(universalGain)}
-                {result.flatAtk !== 0 && " + " + number(result.flatAtk)} ≈ {number(projection.baseAttack)}
+                {universalGain !== 0 && term(universalGain, number)}
+                {result.flatAtk !== 0 && term(result.flatAtk, number)} ≈ {number(projection.baseAttack)}
               </code>
             )}
             {result.atk !== 0 && (
-              <code>{t("ATK%")} · {pct(fighter.attackPercent * 100)} + {pct(result.atk)} ≈ {pct(attackBonus)}</code>
+              <code>{t("ATK%")} · {pct(fighter.attackPercent * 100)}{term(result.atk, pct)} ≈ {pct(attackBonus)}</code>
             )}
-            <code>{number(projection.baseAttack)} × (1 + {pct(attackBonus)}) ≈ {number(projection.nativeAttack)}</code>
-            {fighter.inherited && <code>{elNames[element]} · ({number(projection.nativeAttack)} + {number(fighter.inherited.added)}) × (1 + {pct(fighter.inherited.percent * 100)}) ≈ {number(projection.attack - (fighter.postPercentAttack ?? 0))}</code>}
-            {!!fighter.postPercentAttack && <code>{number(projection.attack - fighter.postPercentAttack)} + {number(fighter.postPercentAttack)} ≈ {number(projection.attack)}</code>}
+            <code>{number(projection.baseAttack)} × (1{term(attackBonus, pct)}) ≈ {number(projection.nativeAttack)}</code>
+            {fighter.inherited && <code>{elNames[element]} · ({number(projection.nativeAttack)} + {number(fighter.inherited.added)}) × (1 + {pct(fighter.inherited.percent * 100)}) ≈ {number(projection.attack - post)}</code>}
+            {!!post && <code>{number(projection.attack - post)}{term(post, number)} ≈ {number(projection.attack)}</code>}
           </div>
         </section>
         <section className={rv.rollValueMethod}>
@@ -1539,8 +1798,8 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
                 <code>{critResLabel} · {pct(result.critTarget.resistance)} − {pct(result.critTarget.resistance - projection.remaining)} → {pct(projection.remaining)}</code>
               )}
               <code>
-                {stats.critRate} · {pct(rate)}{result.critRate !== 0 && " + " + pct(result.critRate)}
-                {" − "}{pct(projection.remaining)} → {pct(projection.critChance * 100)}
+                {stats.critRate} · {pct(rate)}{result.critRate !== 0 && term(result.critRate, pct)}
+                {projection.remaining < 0 ? " + " : " − "}{pct(Math.abs(projection.remaining))} → {pct(projection.critChance * 100)}
               </code>
               <code>{stats.critDamage} · {delta(fighter.critDamageBonus * 100)} → {delta(projection.critBonus * 100)}</code>
               <code>
@@ -1556,8 +1815,8 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   const factors = [
     ...damageStats.map(key => ({ name: stats[key], solo: result.solo[key], full: result.damage[key] })),
     { name: t("ATK", "ATK"), solo: result.solo.attackFactor, full: projection.attackFactor },
-    { name: critLabel, solo: result.solo.critFactor, full: projection.critFactor / result.alliedCuts.crit },
-    { name: t("RES", "RES"), solo: result.solo.res, full: result.impact.factor / result.alliedCuts.res },
+    { name: critLabel, solo: result.solo.critFactor, full: result.alliedCuts.beforeCritFactor },
+    { name: t("RES", "RES"), solo: result.solo.res, full: result.alliedCuts.beforeResFactor },
   ];
   const cuts = result.alliedCuts;
   const cutsLabel = t("Ally RES and crit RES reductions", "Срезы RES и критрезиста союзниками");
@@ -1574,7 +1833,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
         {factors.map(factor => (
           <div key={factor.name}>
             <span>{factor.name}</span>
-            <b>{mult(solo ? factor.solo : factor.full / factor.solo)}</b>
+            <b>{mult(solo ? factor.solo : factor.solo > 0 ? factor.full / factor.solo : null)}</b>
           </div>
         ))}
         {!solo && <>
@@ -1594,16 +1853,16 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
             <span>{cutsLabel}</span>
             <b>{cuts.factor === null ? "—" : mult(cuts.factor)}</b>
           </div>
-          {cuts.otherTeam !== null && cuts.factor !== null && (
+          {total !== null && cuts.otherTeam !== null && cuts.factor !== null && (
             <code>{product([cuts.otherTeam, cuts.factor].map(value => +value.toFixed(3)))} ≈ {total.toFixed(3)}</code>
           )}
         </>}
-        <code>
+        {total !== null && <code>
           {solo
             ? product(factors.map(factor => +factor.solo.toFixed(3)))
             : result.multiplier.toFixed(3) + " ÷ " + result.solo.multiplier.toFixed(3)}
           {" ≈ "}{total.toFixed(3)}
-        </code>
+        </code>}
       </div>,
     );
   }
@@ -1611,7 +1870,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   function sourceLine(row: BuffLine, amount: string, detail?: string) {
     return (
       <div key={row.id}>
-        <span>{sourceName(row)}{row.slot !== "encounter" && <small> · {person(row.owner.id)}{detail && " · " + detail}</small>}</span>
+        <span>{sourceName(row)}{(row.slot !== "encounter" || row.rule.team) && <small> · {incomingBuff(row) ? filters.team : person(row.owner.id)}{detail && " · " + detail}</small>}</span>
         <b>{amount}</b>
       </div>
     );
@@ -1649,18 +1908,20 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
         {entry("flatAtk", t("Base ATK", "Базовая ATK"), number(projection.baseAttack), <>
           <div><span>{base} · {elNames[fighter.inherited?.element ?? element]}</span><b>{number(fighter.flatAttack)}</b></div>
           {rows("common").map(row => sourceLine(row,
-            universal === null ? "—" : "+" + number(universal * row.amount / 100),
+            universal === null ? "—" : signedNumber(universal * row.amount / 100),
             stats.common + " " + (universal === null ? "—" : number(universal)) + " × " + pct(row.amount),
           ))}
-          {rows("flatAtk").map(row => sourceLine(row, "+" + number(row.amount), row.rule.flatCap ? t("At cap", "Максимум") : undefined))}
+          {rows("flatAtk").map(row => sourceLine(row, signedNumber(row.amount), row.rule.flatCap ? t("At cap", "Максимум") : undefined))}
           <div className={s.sum}><span>{total}</span><b>{number(projection.baseAttack)}</b></div>
         </>)}
         {entry("atk", t("ATK%") + " · " + elNames[fighter.inherited?.element ?? element], delta(atkPercent), <>
           <div><span>{base}</span><b>{delta(fighter.attackPercent * 100)}</b></div>
           {percentLines("atk")}
           <div className={s.sum}><span>{total}</span><b>{delta(atkPercent)}</b></div>
-          <code>{number(projection.baseAttack)} × (1 + {pct(atkPercent)}) ≈ {number(projection.nativeAttack)}</code>
+          <code>{number(projection.baseAttack)} × (1{term(atkPercent, pct)}) ≈ {number(projection.nativeAttack)}</code>
         </>)}
+        {!!result.postAtk && entry("postAtk",stats.postAtk,signedNumber(result.postAtk),
+          rows("postAtk").map(row=>sourceLine(row,signedNumber(row.amount))))}
         <div className={s.summary}>
           <span>{critLabel} · {chance} × {pct(projection.critBonus * 100)}</span>
           <b>{critResistance === null ? "—" : mult(projection.critFactor)}</b>
@@ -1668,7 +1929,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
         {entry("critRate", stats.critRate, chance, <>
           <div><span>{base}</span><b>{pct(critBase)}</b></div>
           {percentLines("critRate")}
-          {critResistance !== null && <div><span>{critResLabel}</span><b>−{pct(projection.remaining)}</b></div>}
+          {critResistance !== null && <div><span>{critResLabel}</span><b>{projection.remaining < 0 ? "+" : "−"}{pct(Math.abs(projection.remaining))}</b></div>}
           <div className={s.sum}><span>{total}</span><b>{chance}</b></div>
           {critResistance !== null && projection.excessCrit > 0 && (
             <code>{t("Over cap", "Сверх лимита")} {delta(projection.excessCrit)}</code>
@@ -1682,7 +1943,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
         {entry("critResistance", critResLabel, critResistance === null ? "—" : pct(projection.remaining), <>
           <div><span>{presetName}</span><b>{critResistance === null ? "—" : pct(critTarget.resistance)}</b></div>
           {(["critShred", "critIgnore"] as const).flatMap(stat =>
-            rows(stat).map(row => sourceLine(row, "−" + pct(row.amount), stats[stat]))
+            rows(stat).map(row => sourceLine(row, delta(-row.amount), stats[stat]))
           )}
           <div className={s.sum}><span>{total}</span><b>{critResistance === null ? "—" : pct(projection.remaining)}</b></div>
         </>)}
@@ -1691,11 +1952,13 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
   }
   function statSummary() {
     const {hit} = result;
-    const source = !profiles ? t("Ranking") : build?.partialCrit ? t("Build") + " + " + t("Ranking") : t("Build");
+    const origin = sourceLabel(currentPlayer?.importOrigin);
+    const source = !profiles ? t("Ranking") : build?.partialCrit && currentPlayer?.importOrigin !== "ranking"
+      ? origin + " + " + t("Ranking") : origin;
     const native = fighter.inherited ? " · " + elNames[fighter.inherited.element] : "";
     const critRate = fighter.critChance * 100 + (result.critTarget.bonus ?? 0) + result.critRate;
-    const buildDamageLabel = t("Build DMG%", "Урон из Build");
-    const cardDamage = !profiles ? t("Skipped", "Пропущено")
+    const buildDamageLabel = build ? t("Build DMG%", "Урон из Build") : t("Ranking") + " · " + t("DMG%");
+    const cardDamage = build && !profiles ? t("Skipped", "Пропущено")
       : fighter.buildDamage === undefined ? t("Reimport Build", "Повторите импорт")
       : fighter.buildDamage === null ? t("Unavailable", "Нет данных") : pct((fighter.ownDamage ?? fighter.buildDamage) * 100);
     function stat(icon: "element" | "attack" | "crit" | "critDamage" | "shield" | "critRes" | "damage", label: string, value: string, primary = false) {
@@ -1796,6 +2059,33 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
       </div>
     </div>
   );
+  const importLabel = meSource === "profile" ? t("Import", "Импорт") + " · " + sourceLabel(meSource)
+    : t("Import me from Build", "Импортировать меня из Build").replace("Build", meSource === "ranking" ? "Ranking" : "Build");
+  const addAllyButton = (
+    <button
+      type="button"
+      className={s.add}
+      disabled={busy}
+      onClick={() => {
+        let id = "ally-" + ++nextId.current;
+        while (players.some(p => p.id === id)) id = "ally-" + ++nextId.current;
+        added.current = id;
+        change({
+          players: [
+            ...players,
+            player(id, t("Player", "Игрок") + " " + (players.length + 1)),
+          ],
+        });
+      }}
+    >
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <circle cx="9" cy="7.5" r="3.5" />
+        <path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M19 8v6m-3-3h6" />
+      </svg>
+      {t("Add ally", "Добавить союзника")}
+    </button>
+  );
   return (
     <main className={s.page} id="multiplier-board">
       {teamOpen && (
@@ -1818,9 +2108,14 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
           {gainModes(gainModeLabel)}
         </div>
         <div className={s.tools}>
+          {shared && <button type="button" className={s.importMe} onClick={() => { window.location.hash = ""; }}>
+            {t("Back to my team", "К моему составу")}
+          </button>}
           {!matchesBuild && (
-            <button type="button" className={s.importMe} disabled={busy} onClick={() => load()}>
-              {t("Import me from Build", "Импортировать меня из Build")}
+            <button type="button" className={s.importMe} aria-label={importLabel} disabled={busy} onClick={() => load()}>
+              <span>{importLabel.split(/ (me|меня) /).map((part, i) =>
+                i === 1 ? <Fragment key={i}> <strong>{part}</strong> </Fragment> : part
+              )}</span>
             </button>
           )}
           <button
@@ -1845,29 +2140,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
             {t("Team buffs", "Баффы команды")}
           </button>
           <MultypeGuideLink locale={locale} newTab />
-          <button
-            type="button"
-            className={s.add}
-            disabled={busy}
-            onClick={() => {
-              let id = "ally-" + ++nextId.current;
-              while (players.some(p => p.id === id)) id = "ally-" + ++nextId.current;
-              added.current = id;
-              change({
-                players: [
-                  ...players,
-                  player(id, t("Player", "Игрок") + " " + (players.length + 1)),
-                ],
-              });
-            }}
-          >
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"
-              fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <circle cx="9" cy="7.5" r="3.5" />
-              <path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M19 8v6m-3-3h6" />
-            </svg>
-            {t("Add ally", "Добавить союзника")}
-          </button>
+          {addAllyButton}
           <CompPresetSelect
             id="multiplier-comp"
             locale={locale}
@@ -1887,11 +2160,27 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
-              if (f) confirmFile(f);
+              if (f) { setBuildLink(undefined); confirmFile(f); }
             }}
           />
         </div>
       </header>
+      {removeId && players.length > 1 && players.some(p => p.id === removeId) && (
+        <Dialog
+          isOpen compact type="danger"
+          title={t("Remove {0} from the team?", "Удалить «{0}» из команды?").replace("{0}", () => person(removeId))}
+          cancelLabel={t("Cancel", "Отмена")}
+          confirmLabel={t("Remove", "Удалить")}
+          onClose={() => setRemoveId(undefined)}
+          onConfirm={() => {
+            const next = players.filter(p => p.id !== removeId).map(p =>
+              p.linkedId === removeId ? { ...p, linkedId: undefined } : p);
+            if (target === removeId) selectPlayer(next[0].id, undefined, next);
+            else change({ players: next });
+            setRemoveId(undefined);
+          }}
+        />
+      )}
       {compCode !== undefined && (
         <Modal
           appearance="tool"
@@ -1937,6 +2226,37 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
           </Modal.Body>
         </Modal>
       )}
+      {buildLink !== undefined && (
+        <Modal appearance="tool" viewportTopInset={inset} isOpen className="info-ui"
+          ariaLabel={linkLabel} onClose={() => { if (!busy) setBuildLink(undefined); }}>
+          <Modal.Header>
+            <Modal.Title>{t("Import", "Импорт")} · {person(importFor.current ?? target)}</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <form className={s.confirm} onSubmit={event => {
+              event.preventDefault();
+              if (!busy && buildLink.trim()) void load({link: buildLink.trim()});
+            }}>
+              <a href="/tools/build/profiles/" target="_blank" rel="noreferrer">
+                {t("All profiles", "Все профили")} ↗
+              </a>
+              <input autoFocus aria-label={linkLabel} placeholder={linkLabel} inputMode="url"
+                disabled={busy} maxLength={2048} value={buildLink} aria-invalid={!!linkError}
+                onChange={event => { setBuildLink(event.target.value); setLinkError(""); }} />
+              {linkError && <p role="alert">{linkError}</p>}
+              <Button type="button" variant="outline" disabled={busy} onClick={() => load({demo: true})}>
+                {sourceLabel("demo")} · {cat.demoDraft.profile.name}
+              </Button>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => file.current?.click()}>
+                {t("Import .tofbuild", "Загрузить .tofbuild")}
+              </Button>
+              <Button type="submit" disabled={busy || !buildLink.trim()}>
+                {t("Import", "Импорт")}
+              </Button>
+            </form>
+          </Modal.Body>
+        </Modal>
+      )}
       {pendingFile && (
         <Modal
           appearance="tool"
@@ -1963,7 +2283,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
               <Button
                 onClick={() => {
                   confirmFile(undefined);
-                  void load(pendingFile);
+                  void load({upload: pendingFile});
                 }}
               >
                 {t("Import .tofbuild", "Загрузить .tofbuild")}
@@ -1985,14 +2305,27 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
               <span>{compLabels.colMatrices}</span>
               <span>{compLabels.colRelics}</span>
             </div>
-            {roster.map((p) => (
+            {players.map((p, index) => (
                 <Equipment
+                  db={db}
+                  bygone={typeof encounter === "object" && encounter.mode !== "fce"}
                   key={p.id}
                   inset={inset}
                   playerName={person(p.id)}
+                  priority={index}
+                  count={players.length}
+                  move={movePlayer}
                   link={links.get(p.id)}
-                  impacts={slots.filter((slot) => slot.kind !== "reaction" && slot.kind !== "encounter" && slot.first.owner.id === p.id)}
+                  impacts={slots.filter(slot => slot.kind === "reaction"
+                    ? p.id === target
+                    : slot.kind !== "encounter" && slot.ownerId === p.id)}
+                  titanEffects={p.id === target ? result.rows.filter(row =>
+                    row.owner.id === target && row.state === "active" && row.rule.key.startsWith("encounter/titan/")
+                  ).map(row => ({ row, slot: slotByRow.get(row)!, factor: effectImpact(result, [row], db).factor })) : []}
+                  contributionDetails={effectSummary}
                   onImpact={showSlot}
+                  onSharedEffect={showSharedEffect}
+                  heldSlot={p.id === target ? activeSource?.owner.activeSlot : undefined}
                   person={(id) => {
                     const member = players.find((x) => x.id === id)!;
                     const role = activeRoleResonance(member, cat);
@@ -2013,37 +2346,48 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
                   onTarget={() => selectPlayer(p.id)}
                   onFile={() => {
                     importFor.current = p.id;
-                    file.current?.click();
+                    setLinkError("");
+                    setBuildLink("");
                   }}
                   edit={(fn) => edit(p, fn)}
-                  remove={
-                    players.length > 1
-                      ? () => {
-                          const next = players.filter((x) => x !== p);
-                          replace({
-                            ...squad,
-                            players: next,
-                            target: target === p.id ? next[0].id : target,
-                            element: target === p.id ? next[0].build?.element || element : element,
-                          });
-                        }
-                      : undefined
-                  }
+                  remove={players.length > 1 ? () => setRemoveId(p.id) : undefined}
                 />
               ))}
+            <ContentBar key={target} cat={cat} db={db} squad={squad}
+              modes={defaults} onMode={selectEncounter}
+              resistances={<>
+                {resistances.map(field => (
+                  <label key={field.id} data-hint={field.title}>
+                    {field.icon || field.title}
+                    {resistanceInput(field, true)}%
+                  </label>
+                ))}
+                {capNote && <small id="content-res-cap">{capNote}</small>}
+              </>}
+              preview={previewContent} multiplier={result.multiplier} typeNames={typeNames} tipEffect={tipEffect}
+              impacts={slots.filter(slot => slot.kind === "encounter" && slot.first.owner.id === target)}
+              onImpact={showSlot}
+              inset={inset} change={change} disabled={busy} elNames={elNames}/>
             <div className={s.impactLegend}>
+              {addAllyButton}
               <div className={s.modeNote} aria-live="polite">
                 {Object.entries(impactNotes).map(([mode, note]) => (
                   <span key={mode} aria-hidden={mode !== impactMode}>{note}</span>
                 ))}
               </div>
               <Tooltip portal dismissOnAction viewportTopInset={inset}
-                content={t("Copy a Comp link with player names and equipment.", "Скопировать ссылку на Comp с именами игроков и снаряжением.")}>
-                <button type="button" disabled={busy} onClick={sharePreset}>
+                content={t("Includes player names, stats, equipment, buffs and target settings.", "Ссылка содержит имена, характеристики, снаряжение, бафы и настройки цели.")}>
+                <button type="button" disabled={busy} onClick={shareCalculation}>
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                     <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                   </svg>
-                  {t("Share this preset", "Поделиться пресетом")}
+                  {t("Copy calculation link", "Скопировать расчёт")}
+                </button>
+              </Tooltip>
+              <Tooltip portal dismissOnAction viewportTopInset={inset}
+                content={t("Open the team and equipment in Comp without calculation settings.", "Ссылка на состав и снаряжение в Comp без настроек расчёта.")}>
+                <button type="button" disabled={busy} onClick={sharePreset}>
+                  {t("Copy team for Comp", "Скопировать состав для Comp")}
                 </button>
               </Tooltip>
               <button type="button" aria-haspopup="dialog" onClick={() => setEstimateOpen(true)}>
@@ -2232,12 +2576,13 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
                               <div className={s.partialSum}>
                                 {total.lines.every((line) => line.source === rows[0].source) &&
                                   label(cat, rows[0].source, locale) + " · "}
-                                {total.lines.map((line) => pct(line.amount)).join(" + ")} →{" "}
+                                {groupFormula(total)} →{" "}
                                 {mult(total.factor)}
                               </div>
                             )}
                             {rows.map((x: DisplayRow) => {
                               const { rule: r, state } = x;
+                              const art = effectArt(x);
                               const gain = gains.get(x);
                               const conditions = requirement(x, true);
                               const files = sourceFiles(x);
@@ -2264,13 +2609,13 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
                                     inset={inset}
                                     hint={hint(x, conditions, files)}
                                   >
-                                    <summary>
+                                    <summary id={slotJump?.rowId === x.id ? "breakdown-target" : undefined}>
                                       <span
                                         className={s.source}
                                         data-trait={x.source.startsWith("trait/") || undefined}
-                                        data-encounter={x.slot === "encounter" || undefined}
+                                        data-encounter={art.monochrome || undefined}
                                       >
-                                        <Thumb src={sourceIcon(cat, x.source, r.skillIcon)} />
+                                        <Thumb src={art.icon} />
                                         <span>
                                           {sourceName(x)}
                                           <small className={s.sourceMeta}>
@@ -2453,6 +2798,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
                                         )}
                                       </div>
                                       {fileList(files, r.links, true)}
+                                      {stackingDetails(x)}
                                     </div>
                                   </EffectDetails>
                                   {switchable && (
@@ -2538,7 +2884,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
                               <span>
                                 {part.groups.length > 1
                                   ? product(part.groups.map((g) => g.factor))
-                                  : part.groups[0].lines.map((line) => pct(line.amount)).join(" + ")}
+                                  : groupFormula(part.groups[0])}
                                 <span aria-hidden="true"> → </span>
                                 <b>×{+part.factor.toFixed(5)}</b>
                               </span>
@@ -2613,40 +2959,25 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
             </div>
           )}
           <div className={s.enemyFields}>
-            {[
-              { id: "res-percent", title: resLabel, value: resistance, preset: enemy, raw: custom, options: defaults },
-              { id: "crit-res-percent", title: critResLabel, value: critResistance, preset: critEnemy, raw: customCrit, options: critDefaults },
-            ].map(({ id, title, value, preset, raw, options }) => {
-              const crit = id === "crit-res-percent";
+            {resistances.map(field => {
+              const { id, title, icon, value, preset, options } = field;
               return (
                 <div key={id} className={s.enemy}>
-                  <label htmlFor={id}>{title} · %</label>
+                  <label htmlFor={id}>{icon}{title} · %</label>
                   <div>
-                    <input
-                      type="text"
-                      id={id}
-                      inputMode="decimal"
-                      aria-label={title + " %"}
-                      aria-invalid={value === null}
-                      value={preset ? (value === null ? "" : fmt(value)) : raw}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => change(crit
-                        ? { critEnemy: "", customCrit: e.target.value }
-                        : { enemy: "", custom: e.target.value })}
-                    />
+                    {resistanceInput(field)}
                     {options.map((d) => (
                       <button
                         key={d.id}
-                        aria-pressed={preset === d.id && (!crit || d.id !== "comp4" || oowEnabled)}
-                        onClick={() => change(crit
-                          ? { critEnemy: d.id, settings: { ...settings, [oowCritKey]: 1 } }
-                          : { enemy: d.id })}
+                        aria-pressed={preset === d.id}
+                        onClick={() => selectEncounter(d.id)}
                       >
                         {d.name} · {pct(d.res)}
                       </button>
                     ))}
                   </div>
-                  {value === null && <small className={s.invalid}>0 ≤ {title} {crit ? "≤" : "<"} 100%</small>}
+                  {value === null && <small className={s.invalid}>{t("Enter a number", "Введите число")}</small>}
+                  {id === "res-percent" && capNote && <small id="res-cap">{capNote}</small>}
                 </div>
               );
             })}
@@ -2667,7 +2998,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
                 <select
                   aria-label={t("Element", "Стихия")}
                   value={element}
-                  onChange={(e) => change({ element: e.target.value })}
+                  onChange={(e) => selectPlayer(target, e.target.value)}
                   style={{ backgroundImage: cat.elementIcons[element]?.icon && `url("${cat.elementIcons[element].icon}")` }}
                 >
                   {Object.entries(cat.elementIcons).map(([key, icon]) => (
@@ -2722,8 +3053,10 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
                         {groups.map((g) => (
                           <div key={g.key} className={s.sources}>
                             {g.lines.map(line => sourceLine(line, delta(line.amount)))}
-                            {g.lines.length > 1 && (
-                              <code>{g.lines.map(line => pct(line.amount)).join(" + ")} = {pct(g.sum)}</code>
+                            {g.key === "elemental/build" ? (
+                              <code>{groupFormula(g)} → {mult(g.factor)}</code>
+                            ) : g.lines.length > 1 && (
+                              <code>{sumPercentages(g.lines)} = {pct(g.sum)}</code>
                             )}
                           </div>
                         ))}
@@ -2759,10 +3092,18 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
                   const cap = key === "ignore" ? db.caps.personalIgnorePerElement : db.caps.enemyResistanceReduction;
                   const over = key === "ignore" ? result.excessIgnore : result.excessShred;
                   const lines = active.filter(row => row.rule.stat === key);
-                  const heading = <><span>{stats[key]}</span><b>{pct(result[key])} / {pct(cap)}</b></>;
+                  if (key === "shred") {
+                    const order = new Map([...result.shredShares.keys()].map((id, index) => [id, index]));
+                    lines.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+                  }
+                  const heading = <><span>{stats[key]}</span><b>{pct(result[key] + over)} / {pct(cap)}</b></>;
                   return lines.length ? disclosure(key, heading,
                     <div className={s.sources}>
-                      {lines.map(row => sourceLine(row, delta(row.amount)))}
+                      {lines.map(row => {
+                        const applied = result.shredShares.get(row.id);
+                        return sourceLine(row, applied !== undefined && applied < row.amount
+                          ? delta(row.amount) + " → " + delta(applied) : delta(row.amount));
+                      })}
                       <div className={s.sum}><span>{t("Total", "Итого")}</span><b>{pct(result[key])}</b></div>
                       {over > 0 && <code>{t("Over cap", "Сверх лимита")} {delta(over)}</code>}
                     </div>, true,
@@ -2811,8 +3152,8 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
           onClose={closeTable}
           filters={filters}
           formatSum={(stat, value) => {
-            if (stat === "flatAtk") return value.toLocaleString(locale, {signDisplay: "exceptZero"});
-            if (value && ["enemyAtk", "shred", "critShred"].includes(stat)) return "−" + pct(value);
+            if (stat === "flatAtk" || stat === "postAtk") return value.toLocaleString(locale, {signDisplay: "exceptZero"});
+            if (value && ["enemyAtk", "shred", "critShred"].includes(stat)) return delta(-value);
             return delta(value);
           }}
           cell={row => {
@@ -2820,7 +3161,7 @@ function Board({ cat, db }: { cat: BuildCatalog; db: BuffCatalog }) {
             const weapon = kind === "matrix" ? matrixOwner(cat, id) : cat.weapons.find(w => w.id === id);
             return {
               name: sourceName(row, kind === "matrix" && weapon ? localized(weapon.name, locale) : undefined),
-              icon: sourceIcon(cat, row.source),
+              icon: effectArt(row).icon,
               weaponId: weapon?.id,
               weaponName: weapon && localized(weapon.weapon, locale),
               description: description(row),

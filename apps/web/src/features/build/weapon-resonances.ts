@@ -32,13 +32,13 @@ export function activeWeaponResonances(draft:ResonanceLoadout,catalog:ResonanceC
     const elements=resolved[index];
     return [{weapon,elements}];
   });
-  const winners=new Map<string,NonNullable<BuildCatalog['weapons'][number]['resonances']>[number]&{weaponName:{en:string;ru:string}}>();
+  const winners=new Map<string,NonNullable<BuildCatalog['weapons'][number]['resonances']>[number]&{sourceId:string;weaponName:{en:string;ru:string}}>();
   for(const weapon of catalog.weapons) {
     const sources=equipped.filter(item=>item.weapon.id===weapon.id);
     for(const resonance of weapon.resonances??[]) {
       if(winners.has(resonance.element)||!sources.some(source=>source.elements.includes(resonance.element)))continue;
       if(equipped.filter(item=>item.elements.includes(resonance.element)).length<resonance.requiredWeapons)continue;
-      winners.set(resonance.element,{...resonance,weaponName:weapon.weapon});
+      winners.set(resonance.element,{...resonance,sourceId:weapon.id,weaponName:weapon.weapon});
     }
   }
   return [...winners.values()];

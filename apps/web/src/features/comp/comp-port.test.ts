@@ -1,3 +1,4 @@
+import { restorePresetMarks } from './presets';
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   createInitialSquadState as createInitialSquad,
@@ -61,6 +62,18 @@ describe('comp legacy port: state, codec, photos', () => {
   });
   beforeEach(() => {
     window.localStorage.clear();
+  });
+
+  it('restores legacy preset marks once and respects edits and explicit removal', () => {
+    const squad = loadSquadPreset('frost-8p');
+    expect(squad.players.filter(p => p.markId)).toHaveLength(3);
+    const old = { ...squad, players: squad.players.map(p => ({ ...p, markId: undefined })) };
+    const roundTrip = (s: SquadState) => restorePresetMarks(deserializeSquadState(serializeSquadState(s))!);
+    expect(roundTrip(old).players.map(p => p.markId)).toEqual(squad.players.map(p => p.markId));
+    squad.players[5].markId = '';
+    expect(roundTrip(squad).players[5].markId).toBe('');
+    old.players[5].name = 'Edited';
+    expect(roundTrip(old).players[5].markId).toBeUndefined();
   });
 
   it('defaults to the frost-8p raid preset content', () => {

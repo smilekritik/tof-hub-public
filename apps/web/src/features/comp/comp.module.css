@@ -63,21 +63,27 @@
 /* --------------------------------------------------------------------------
    Toolbar Controls
    -------------------------------------------------------------------------- */
+.sidebar {
+  display: grid;
+  gap: .75rem;
+  width: 16rem;
+  flex-shrink: 0;
+  position: sticky;
+  top: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .toolbar {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 1rem;
-  width: 16rem;
-  flex-shrink: 0;
   background: var(--surface-panel, #101218);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 0.75rem;
   padding: 1rem;
   box-sizing: border-box;
   box-shadow: 0 0.25rem 1.25rem rgba(0, 0, 0, 0.25);
-  position: sticky;
-  top: 1.5rem;
 }
 
 .serverSwitchWrap {
@@ -86,6 +92,14 @@
   align-items: stretch;
   padding-bottom: 1rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.serverSwitchWrap > [role=group] {
+  justify-content: space-between;
+}
+
+.serverSwitchWrap button {
+  padding-inline: .875rem;
 }
 
 .toolbarGroup {
@@ -128,9 +142,9 @@
 }
 
 .modeBtnActive {
-  background: #38bdf8;
-  color: #08101e;
-  box-shadow: 0 0.125rem 0.5rem rgba(56, 189, 248, 0.35);
+  background: #1c3b50;
+  color: #a4e1ff;
+  box-shadow: inset 0 0 0 1px #4ba9d659;
   font-weight: 700;
 }
 
@@ -335,66 +349,155 @@
   border: 0 !important;
 }
 
-/* Sidebar action buttons (legacy .comp-btn parity): full-width tinted. */
+.actions {
+  display: grid;
+  gap: .75rem;
+  width: 100%;
+  min-width: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--surface-border);
+}
 .sideBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4375rem;
-  padding: 0.5rem 0.875rem;
-  border-radius: 0.5rem;
-  font-size: 0.8125rem;
+  gap: .5rem;
+  min-height: 2.5rem;
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+  font-size: .8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color .15s, color .15s, border-color .15s;
   border: 1px solid transparent;
-  text-decoration: none;
-  white-space: nowrap;
   width: 100%;
   box-sizing: border-box;
 }
 .sideBtn svg {
-  flex-shrink: 0;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.sideBtn:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
 }
 .sideBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  opacity: .65;
+  cursor: wait;
 }
 .sideBtnPrimary {
-  background: rgba(56, 189, 248, 0.14);
-  border-color: rgba(56, 189, 248, 0.4);
-  color: #38bdf8;
+  background-color: #75cdf5;
+  color: #061c2a;
+  box-shadow: inset 0 1px #ffffff38;
+  font-weight: 700;
 }
-.sideBtnPrimary:hover:not(:disabled) {
-  background: #38bdf8;
-  color: #08101e;
-  box-shadow: 0 0 0.75rem rgba(56, 189, 248, 0.25);
-}
+.sideBtnPrimary:hover:not(:disabled) { background-color: #9adeff; }
+.sideBtnPrimary:active:not(:disabled) { background-color: #54b9e8; }
 .sideBtnAccent {
-  background: rgba(192, 132, 252, 0.14);
-  border-color: rgba(192, 132, 252, 0.4);
-  color: #c084fc;
+  background-color: #242135;
+  border-color: #433c5b;
+  color: #e1d8fc;
 }
-.sideBtnAccent:hover:not(:disabled) {
-  background: #c084fc;
-  color: #08101e;
-  box-shadow: 0 0 0.75rem rgba(192, 132, 252, 0.22);
+.sideBtnAccent svg { color: #bda2ff; }
+.sideBtnAccent:hover {
+  background-color: #302a47;
+  border-color: #746495;
 }
 .sideBtnDanger {
-  background: rgba(239, 68, 68, 0.12);
-  border-color: rgba(239, 68, 68, 0.35);
-  color: #f87171;
+  background-color: transparent;
+  color: #b6b8c5;
+  min-height: 2.25rem;
 }
-.sideBtnDanger:hover:not(:disabled) {
-  background: #ef4444;
-  color: #ffffff;
-  box-shadow: 0 0 0.75rem rgba(239, 68, 68, 0.35);
+.sideBtnDanger svg { color: #de969d; }
+.sideBtnDanger:hover {
+  color: #ffc0c4;
+  background-color: #ef444419;
+  border-color: #ef444445;
 }
+.pngPanel {
+  display: grid;
+  gap: .5rem;
+  min-width: 0;
+  padding: .3125rem;
+  border: 1px solid #344655;
+  border-radius: .75rem;
+  background: #111b26;
+}
+.pngQuality {
+  width: 100%;
+  min-width: 0;
+}
+.pngPanel .pngQuality [aria-haspopup="listbox"] {
+  min-height: 2.25rem;
+  border-radius: .4375rem;
+  padding: .25rem .4rem;
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+.pngPanel .pngQuality [aria-haspopup="listbox"]:is(:hover, [aria-expanded=true], :focus-visible) {
+  background: #213246;
+  border-color: #4a637e;
+}
+.pngOption {
+  display: flex;
+  gap: .375rem;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-size: .8125rem;
+}
+.pngOption svg { flex: none; color: #91d6f7; }
+.pngOption b { font-weight: 600; }
+.pngOption small {
+  padding: .0625rem .25rem;
+  border-radius: .25rem;
+  color: #9adeff;
+  background: #38bdf81f;
+  font-size: .5625rem;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+.pngOption > span {
+  margin-left: auto;
+  font-weight: 500;
+  color: #afc0d2;
+  font-size: .75rem;
+}
+.pngQuality [role=listbox][data-side=below] {
+  top: calc(100% + .25rem);
+}
+
+.pngQuality [role=option] .pngOption svg { display: none; }
 
 /* --------------------------------------------------------------------------
    Table & Rows Layout
    -------------------------------------------------------------------------- */
+/* Only the on-page editor switches to the stacked phone layout. */
+.snapshot {
+  width: 69rem;
+  box-sizing: border-box;
+}
+.snapshot .row, .snapshot .tableHead {
+  grid-template-columns: var(--comp-columns);
+  justify-content: center;
+}
+.snapshot .tableHead { position: relative; }
+.snapshot .tableSignature { position: absolute; right: 1rem; }
+.snapshot .traitEmpty { text-align: center; overflow-wrap: anywhere; }
+.snapshot .playerNameInput {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.snapshot .dragHandle, .snapshot .colActions, .snapshot .splitBtn,
+.snapshot .customActions, .snapshot .slotCustomRow, .snapshot .markName .markButton {
+  display: none;
+}
+
 .tableCard {
+  --comp-columns: 13.125rem 5rem 16.875rem 16.875rem 11.5625rem;
   flex: 1;
   min-width: 0;
   background: var(--surface-panel);
@@ -413,7 +516,7 @@
 
 .tableHead {
   display: grid;
-  grid-template-columns: 13.125rem 5rem 16.875rem 16.875rem 11.5625rem minmax(5rem, 1fr);
+  grid-template-columns: var(--comp-columns) minmax(5rem, 1fr);
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 1rem;
@@ -424,7 +527,7 @@
 }
 
 .tableHeadMmo {
-  grid-template-columns: 13.125rem 5rem 16.875rem 16.875rem 11.5625rem minmax(5rem, 1fr);
+  grid-template-columns: var(--comp-columns) minmax(5rem, 1fr);
   min-width: 67.5rem;
 }
 
@@ -461,7 +564,7 @@
 /* Player Row with Role Coloring */
 .row {
   display: grid;
-  grid-template-columns: 13.125rem 5rem 16.875rem 16.875rem 11.5625rem minmax(5rem, 1fr);
+  grid-template-columns: var(--comp-columns) minmax(5rem, 1fr);
   align-items: center;
   gap: 0.5rem;
   padding: 0.375rem 0.75rem;
@@ -483,7 +586,7 @@
   box-shadow: 0 0 1.125rem rgba(56, 189, 248, 0.2);
 }
 
-.rowMmo { grid-template-columns: 13.125rem 5rem 16.875rem 16.875rem 11.5625rem minmax(5rem, 1fr); }
+.rowMmo { grid-template-columns: var(--comp-columns) minmax(5rem, 1fr); }
 
 .rowDragging {
   opacity: 0.4;
@@ -496,20 +599,12 @@
   background: rgba(245, 158, 11, 0.12);
   border-color: rgba(245, 158, 11, 0.4);
 }
-.rowTank:hover {
-  border-color: rgba(245, 158, 11, 0.7);
-  box-shadow: 0 0 1rem rgba(245, 158, 11, 0.2);
-}
 
 .rowHealer {
   --role-ink: #6ee7b7;
   --role-fill: rgba(16, 185, 129, 0.25);
   background: rgba(16, 185, 129, 0.12);
   border-color: rgba(16, 185, 129, 0.4);
-}
-.rowHealer:hover {
-  border-color: rgba(16, 185, 129, 0.7);
-  box-shadow: 0 0 1rem rgba(16, 185, 129, 0.2);
 }
 
 .rowDps {
@@ -518,20 +613,12 @@
   background: rgba(239, 68, 68, 0.12);
   border-color: rgba(239, 68, 68, 0.4);
 }
-.rowDps:hover {
-  border-color: rgba(239, 68, 68, 0.7);
-  box-shadow: 0 0 1rem rgba(239, 68, 68, 0.2);
-}
 
 .rowBalance {
   --role-ink: #e2e8f0;
   --role-fill: rgba(148, 163, 184, 0.25);
   background: rgba(148, 163, 184, 0.12);
   border-color: rgba(148, 163, 184, 0.4);
-}
-.rowBalance:hover {
-  border-color: rgba(148, 163, 184, 0.7);
-  box-shadow: 0 0 1rem rgba(148, 163, 184, 0.15);
 }
 
 /* Col 1: Player Meta */
@@ -648,6 +735,43 @@
   filter: brightness(1.2);
 }
 
+.markName { display: flex; min-width: 0; align-items: center; }
+.markName .playerNameInput {
+  field-sizing: content;
+  width: auto;
+  min-width: 3rem;
+  max-width: calc(100% - 1.375rem);
+}
+.markName .playerNameInput:focus { flex: 1; }
+.markButton {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: .125rem;
+  background: transparent;
+  border: none;
+  border-radius: .25rem;
+  cursor: pointer;
+}
+.markButton img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.3); }
+.markButton:hover, .markButton:focus-visible { background: #ffffff19; }
+@media (hover: hover) {
+  .markName:not(:hover) .markButton:not(:focus-visible) { opacity: 0; }
+}
+.configuredWeapon > .markButton {
+  position: absolute;
+  z-index: 6;
+  top: .125rem;
+  right: .125rem;
+  background: #171425;
+  border: 1px solid #8373ad;
+  padding: 0;
+  overflow: hidden;
+}
+.configuredWeapon > .markButton:hover { border-color: #e2d3ff; }
+.configuredWeapon:has(> .markButton) .splitBtn { top: 38%; }
+.configuredWeapon > .markButton[data-split=true][data-secondary=false] { top: auto; right: auto; left: .125rem; bottom: .125rem; }
+
 .playerNameInput {
   background: transparent;
   border: 1px solid transparent;
@@ -692,10 +816,6 @@
   user-select: none;
   flex-shrink: 0;
 }
-.traitAvatar:hover {
-  border-color: #fbbf24;
-  box-shadow: 0 0 0.875rem rgba(251, 191, 36, 0.3);
-}
 
 .traitEmpty {
   width: 3.75rem;
@@ -712,9 +832,7 @@
   transition: all 0.15s ease;
 }
 .traitEmpty:hover {
-  border-color: #38bdf8;
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.05);
+  background: var(--surface-hover);
 }
 
 /* Col 3: Weapons */
@@ -832,8 +950,7 @@
   overflow: hidden;
 }
 .slot:hover {
-  border-color: rgba(56, 189, 248, 0.5);
-  box-shadow: 0 0 0.75rem rgba(56, 189, 248, 0.2);
+  background-color: var(--surface-hover);
 }
 
 .slotImg {
@@ -881,7 +998,7 @@
     border-color 0.15s ease,
     box-shadow 0.15s ease;
 }
-.starBadge:hover {
+.starBadge:not([data-synthesis]):hover {
   background: #fbbf24;
   color: #0b0d13;
   border-color: #f59e0b;
@@ -1228,7 +1345,6 @@
 .chipFrontWeapon:hover {
   z-index: 5;
   transform: scale(1.08);
-  box-shadow: 0 0 0.625rem rgba(56, 189, 248, 0.25);
 }
 
 /* Star badge inside 2+2 chips (legacy parity). */
@@ -1254,12 +1370,29 @@
     border-color 0.15s ease,
     box-shadow 0.15s ease;
 }
-.chipStar:hover {
+.chipStar:not([data-synthesis]):hover {
   transform: scale(1.18);
   background: #fbbf24 !important;
   color: #0b0d13 !important;
   border-color: #f59e0b !important;
   box-shadow: 0 0 0.5rem rgba(251, 191, 36, 0.7);
+}
+span.synthesisText,
+b.synthesisText,
+.starBadge[data-synthesis],
+.chipStar[data-synthesis] {
+  color: #85e3f9;
+}
+.starBadge[data-synthesis],
+.chipStar[data-synthesis] {
+  background: #071924;
+  border-color: #447f97;
+}
+.starBadge[data-synthesis]:hover,
+.chipStar[data-synthesis]:hover {
+  background: #122c3a;
+  box-shadow: none;
+  transform: none;
 }
 .chipStarBack {
   top: 0.125rem;
@@ -1271,9 +1404,6 @@
 /* Equipped slot borders (legacy parity). */
 .slotEquippedWeapon {
   border-color: rgba(56, 189, 248, 0.35);
-}
-.slotEquippedWeapon:hover {
-  border-color: #38bdf8;
 }
 .slotEquippedMatrix {
   border-color: rgba(192, 132, 252, 0.4);
@@ -1469,6 +1599,11 @@
   border-color: var(--dm-gold);
   color: var(--surface-inset);
 }
+.popBtnStarActive[data-synthesis] {
+  background: #85e3f9;
+  border-color: #85e3f9;
+  color: #081719;
+}
 .popBtnR5Active {
   background: linear-gradient(135deg, #f59e0b, #d97706);
   border-color: #f59e0b;
@@ -1506,54 +1641,6 @@
 .popStepper:disabled {
   opacity: 0.28;
   cursor: not-allowed;
-}
-
-.popInputWrap {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.625rem;
-  margin-top: 0.375rem;
-  padding-top: 0.375rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-.popInputWrap .popLabel {
-  flex: 1;
-}
-.popNumInput {
-  min-width: 3.125rem;
-  width: auto;
-  max-width: 6.25rem;
-  height: 1.75rem;
-  background: var(--surface-inset);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 0.375rem;
-  color: #ffffff;
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1.625rem;
-  text-align: center;
-  padding: 0 0.5rem;
-  box-sizing: border-box;
-  appearance: textfield;
-  -moz-appearance: textfield;
-  margin: 0;
-  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-}
-.popNumInput::-webkit-outer-spin-button,
-.popNumInput::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-.popNumInput:hover {
-  background: var(--surface-raised);
-  border-color: var(--dm-muted);
-}
-.popNumInput:focus {
-  background: var(--surface-inset);
-  border-color: var(--dm-gold);
-  outline: none;
 }
 
 .popChipPick {
@@ -1991,13 +2078,21 @@
     align-items: stretch;
   }
 
-  .toolbar {
+  .sidebar {
     width: 100%;
     position: static;
+  }
+
+  .toolbar {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .serverSwitchWrap {
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 
   .toolbarGroup {
@@ -2009,6 +2104,22 @@
   }
 }
 
+@media (min-width: 640px) and (max-width: 1080px) {
+  .actions {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 1.35fr);
+    row-gap: .375rem;
+  }
+
+  .pngPanel {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}
+
+@media (max-width: 639px) {
+  .serverSwitchWrap { width: 100%; }
+}
+
 /* --------------------------------------------------------------------------
    Mobile Responsive (< 768px)
    -------------------------------------------------------------------------- */
@@ -2018,22 +2129,22 @@
     gap: 0.75rem;
   }
 
-  .tableHead {
+  :where(.compContainer) .tableHead {
     display: none !important;
   }
 
-  .tableScroll {
+  :where(.compContainer) .tableScroll {
     overflow: visible;
   }
 
-  .tableBody {
+  :where(.compContainer) .tableBody {
     min-width: 0 !important;
     width: 100%;
     padding: 0;
     gap: 0.625rem;
   }
 
-  .row {
+  :where(.compContainer) .row {
     grid-template-columns: clamp(2.75rem, 12vw, 3.125rem) 1fr auto;
     grid-template-areas:
       "player   player   player"
@@ -2047,12 +2158,12 @@
     box-sizing: border-box;
   }
 
-  .rowMmo {
+  :where(.compContainer) .rowMmo {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "player player" "weapons relics" "weaponMode weaponMode";
   }
 
-  .colPlayer {
+  :where(.compContainer) .colPlayer {
     grid-area: player;
     padding-right: 5.5rem;
     display: flex;
@@ -2063,7 +2174,7 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   }
 
-  .playerMeta {
+  :where(.compContainer) .playerMeta {
     flex-direction: row;
     align-items: center;
     flex-wrap: wrap;
@@ -2072,19 +2183,19 @@
     min-width: 0;
   }
 
-  .roleBadge {
+  :where(.compContainer) .roleBadge {
     flex: 0 0 auto;
   }
 
-  .playerNameInput {
+  :where(.compContainer) .playerNameInput {
     flex: 1 1 4.5rem;
     min-width: 0;
   }
 
-  .weaponModeControl { align-self: center; flex: 0 0 auto; }
-  .weaponModeButton { padding: 0.1875rem 0.3125rem; }
+  :where(.compContainer) .weaponModeControl { align-self: center; flex: 0 0 auto; }
+  :where(.compContainer) .weaponModeButton { padding: 0.1875rem 0.3125rem; }
 
-  .colTrait {
+  :where(.compContainer) .colTrait {
     grid-area: trait;
     display: flex;
     align-items: center;
@@ -2092,15 +2203,15 @@
     align-self: center;
   }
 
-  .rowMmo .colTrait { display: none; }
+  :where(.compContainer) .rowMmo .colTrait { display: none; }
 
-  .traitAvatar,
-  .traitEmpty {
+  :where(.compContainer) .traitAvatar,
+  :where(.compContainer) .traitEmpty {
     width: clamp(2.75rem, 12vw, 3.125rem);
     height: clamp(2.75rem, 12vw, 3.125rem);
   }
 
-  .colWeapons {
+  :where(.compContainer) .colWeapons {
     grid-area: weapons;
     display: flex;
     align-items: center;
@@ -2108,12 +2219,12 @@
     gap: 0.3125rem;
   }
 
-  .colWeaponMode {
+  :where(.compContainer) .colWeaponMode {
     grid-area: weaponMode;
     justify-content: center;
   }
 
-  .colMatrices {
+  :where(.compContainer) .colMatrices {
     grid-area: matrices;
     display: flex;
     align-items: center;
@@ -2121,7 +2232,7 @@
     gap: 0.3125rem;
   }
 
-  .colRelics {
+  :where(.compContainer) .colRelics {
     grid-area: relics;
     display: flex;
     flex-direction: column;
@@ -2131,7 +2242,7 @@
     align-self: center;
   }
 
-  .colActions {
+  :where(.compContainer) .colActions {
     position: absolute;
     top: .5rem;
     right: .625rem;
@@ -2144,49 +2255,49 @@
     border-bottom: 0;
   }
 
-  .slot {
+  :where(.compContainer) .slot {
     width: clamp(2.75rem, 12vw, 3.125rem);
     height: clamp(2.75rem, 12vw, 3.125rem);
     border-radius: 0.375rem;
   }
 
-  .chipBack,
-  .chipFront,
-  .chipBackWeapon,
-  .chipFrontWeapon {
+  :where(.compContainer) .chipBack,
+  :where(.compContainer) .chipFront,
+  :where(.compContainer) .chipBackWeapon,
+  :where(.compContainer) .chipFrontWeapon {
     width: 1.8125rem;
     height: 1.8125rem;
     border-radius: 0.25rem;
   }
 
-  .chipStar {
+  :where(.compContainer) .chipStar {
     font-size: 0.4375rem;
     padding: 0 0.125rem;
   }
 
-  .elementBadge,
-  .chipElemBadge {
+  :where(.compContainer) .elementBadge,
+  :where(.compContainer) .chipElemBadge {
     top: 0.125rem;
     left: 0.125rem;
     width: 0.8125rem;
     height: 0.8125rem;
   }
 
-  .elementBadge img,
-  .chipElemBadge img {
+  :where(.compContainer) .elementBadge img,
+  :where(.compContainer) .chipElemBadge img {
     width: 0.6875rem;
     height: 0.6875rem;
   }
 
-  .starBadge {
+  :where(.compContainer) .starBadge {
     bottom: 0.125rem;
     right: 0.125rem;
     font-size: 0.53125rem;
     padding: 0 0.1875rem;
   }
 
-  .matrixCountBadge,
-  .badge2Plus2 {
+  :where(.compContainer) .matrixCountBadge,
+  :where(.compContainer) .badge2Plus2 {
     top: 0.125rem;
     right: 0.125rem;
     font-size: 0.5rem;
@@ -2285,14 +2396,14 @@
 .slotTooltip[role="tooltip"] {white-space:normal;max-width:min(22.5rem,calc(100vw - 1rem));line-height:1.5}
 .slotTipTitle {display:block;margin-bottom:0.25rem;font-size:0.875rem;color:var(--color-text-primary,#edf2f8)}
 .compTooltip {
+  composes: tof-tooltip-surface from global;
   position: fixed;
   z-index: 1500;
-  max-width: min(22.5rem, calc(100vw - 1.5rem));
-  background: var(--tool-panel-surface);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 0.625rem;
-  padding: 0.75rem 0.875rem;
-  box-shadow: 0 0.75rem 1.875rem rgba(0, 0, 0, 0.55);
+  width: max-content;
+  min-width: min(20rem, calc(100vw - 1.5rem));
+  max-width: min(27.5rem, calc(100vw - 1.5rem));
+  overflow-wrap: anywhere;
+  padding: 0.875rem;
   pointer-events: none;
   opacity: 0;
   transform: translateY(0.25rem);
@@ -2317,18 +2428,18 @@
   transform: translateY(0);
 }
 
-.tipTitle {
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: #f4f0f6;
-  margin: 0;
+.tipSection {
+  display: grid;
+  gap: .3125rem;
 }
-
+.tipSection:not(:first-child), .compTooltip > div:first-child + .tipDesc,
+.compTooltip > [data-gain] + .tipDesc {
+  border-top: 1px solid #ffffff17;
+  padding-top: .5625rem;
+}
 .tipSubtitle {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #38bdf8;
-  margin: 0;
+  font-size: .75rem;
+  color: #d2b77f;
 }
 
 /* Same text colour as the Build tooltip: GameRichText default, inactive rank values dimmed by .game-range-dim. */
@@ -2339,10 +2450,6 @@
   white-space: pre-line;
 }
 
-.compTooltip[data-relic=true] {
-  width:min(24rem,calc(100vw - 1.5rem));
-  max-width:24rem;
-}
 .tipRank {
   display:grid;
   grid-template-columns:1.5rem minmax(0,1fr);
@@ -2350,11 +2457,6 @@
   gap:0.375rem;
   padding-top:0.3125rem;
   border-top:1px solid #ffffff12;
-}
-.tipRank .tipSubtitle {color:#cdb47c}
-.compTooltip .tipHighlight {
-  color: #fbbf24;
-  font-weight: 700;
 }
 
 /* Custom photo slot tag + hover actions (parity with legacy) */
@@ -2419,7 +2521,8 @@
 .configuredWeapon {display:flex;flex-direction:column;align-items:center;min-width:0;position:relative}
 
 
-.weaponChoices { --choice-size: 1.125rem; }
+.weaponChoices { --choice-size: 1.0625rem; }
+.configuredWeapon .starBadge { z-index: 5; }
 .weaponChoices[data-split=true] {
   --choice-direction: column;
   position: absolute;
@@ -2471,16 +2574,16 @@
   height: 0.875rem;
 }
 @media (max-width: 768px) {
-  .colWeapons .slot {
+  :where(.compContainer) .colWeapons .slot {
     width: clamp(2.875rem, 14vw, 3.5rem);
     height: clamp(2.875rem, 14vw, 3.5rem);
   }
-  .weaponChoices { --choice-direction: column; --choice-size: 0.9375rem; }
-  .weaponChoices fieldset { bottom: 1px; left: 1px; }
-  .weaponChoices fieldset [data-presentation="icons"] { gap: 1px; }
-  .weaponForm { top: 1px; left: 1px; }
-  .weaponForm img, .weaponForm[data-split=true] img { width: 0.8125rem; height: 0.8125rem; }
-  .weaponForm[data-split=true]::after { display: none; }
-  .weaponForm[data-secondary=true] { right: 1.0625rem; }
-  .weaponChoices[data-secondary=true] fieldset { right: 1px; top: 1px; }
+  :where(.compContainer) .weaponChoices { --choice-direction: column; --choice-size: 0.9375rem; }
+  :where(.compContainer) .weaponChoices fieldset { bottom: 1px; left: 1px; }
+  :where(.compContainer) .weaponChoices fieldset [data-presentation="icons"] { gap: 1px; }
+  :where(.compContainer) .weaponForm { top: 1px; left: 1px; }
+  :where(.compContainer) .weaponForm img, :where(.compContainer) .weaponForm[data-split=true] img { width: 0.8125rem; height: 0.8125rem; }
+  :where(.compContainer) .weaponForm[data-split=true]::after { display: none; }
+  :where(.compContainer) .weaponForm[data-secondary=true] { right: 1.0625rem; }
+  :where(.compContainer) .weaponChoices[data-secondary=true] fieldset { right: 1px; top: 1px; }
 }

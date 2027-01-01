@@ -1,7 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {parseProfileSlot,profileArtwork,profileHref,profileSlot,saveProfile,loadProfileDraft} from './profiles';
+import {parseBuildLink,parseProfileSlot,profileArtwork,profileHref,profileSlot,saveProfile,loadProfileDraft} from './profiles';
 import type {BuildCatalog} from './types';
 import {draftFromCapture} from './capture-import';
 import {runQueued} from '../queue/client';
@@ -15,6 +15,12 @@ const catalog=JSON.parse(readFileSync(resolve(import.meta.dirname,'__fixtures__/
 afterEach(()=>{vi.unstubAllGlobals();vi.clearAllMocks();});
 
 describe('saved profile slots',()=>{
+  it('accepts saved cards and profile links only on the Hub',()=>{
+    const parse=(url:string)=>parseBuildLink(url,'http://localhost:3037');
+    expect(parse('https://tof.smilekritik.beer/tools/build/1300506653/dps-frost/?lang=en')).toEqual({uid:'1300506653',slot:'dps-frost'});
+    expect(parse('/tools/build/1300506653/')).toEqual({uid:'1300506653'});
+    for(const path of ['https://example.org/tools/build/1300506653/', '/tools/build/1300506653/invalid/', '/tools/build/profiles/']) expect(parse(path)).toBeNull();
+  });
   it('round-trips role and element through the URL slot',()=>{
     expect(profileSlot('healer','Volt')).toBe('healer-volt');
     expect(parseProfileSlot('healer-volt')).toEqual({role:'healer',element:'Volt'});

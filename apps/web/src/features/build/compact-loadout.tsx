@@ -10,7 +10,7 @@ import {Stars} from './stars';
 import {buildRole,enhancementShotBonuses,attackPercentContributions} from './model';
 import {EnhancementBonuses,attackPercentBonusText} from './stat-bonuses';
 import {StatLink,statInspectTypes,ENHANCEMENT_SOURCES,CRIT_SOURCES,HP_SOURCES,RESISTANCE_SOURCES,resistanceSourceKey,resistanceSourceKeys,DAMAGE_SOURCES,ATTACK_SOURCES,ATTACK_PERCENT_SOURCES,CS_TOTAL,useActiveStatKeys} from './stat-highlight';
-import {elementLabel,formatValue} from './presentation';
+import {consumableDescription,elementLabel,formatValue} from './presentation';
 import type {BuildCatalog,BuildDraft,BuildLocale} from './types';
 
 type LoadoutProps={draft:BuildDraft;catalog:BuildCatalog;locale:BuildLocale};
@@ -64,7 +64,7 @@ export function ConsumableSystem({draft,catalog,locale}:LoadoutProps) {
       const hasCS=group.id==='enhancement'&&item&&enhancement.combatScore!==null;
       const csBonus=hasCS?`CS: ${formatValue(enhancement.combatScore!,false,locale)}`:undefined;
       return <StatLink key={group.id} types={[...(hasCS?[CS_TOTAL]:[]),...(group.id==='enhancement'&&item?[ENHANCEMENT_SOURCES,CRIT_SOURCES,HP_SOURCES,ATTACK_SOURCES,...resistanceKeys]:[]),...flatKeys,...percentKeys]} inspectTypes={group.id==='enhancement'&&item?[ENHANCEMENT_SOURCES]:[]} sourceBonuses={{[CS_TOTAL]:csBonus,[CRIT_SOURCES]:critBonus,...Object.fromEntries(resistanceKeys.map(key=>[key,resistanceBonus])),[HP_SOURCES]:hpBonus,[ATTACK_SOURCES]:attackBonus,[ATTACK_PERCENT_SOURCES]:percent.length?attackPercentBonusText(percent,locale):undefined}} sourceChannel={[ENHANCEMENT_SOURCES,...resistanceKeys]}><div className="consumable-slot" data-consumable-slot={group.id}>
-      {item?<Inspect title={localized(item.name, locale)} description={localized(item.description, locale)} tooltipDetails={details} details={details} editTarget={`consumable:${index}`} infoHref={`/info/food/#${encodeURIComponent(item.id)}`}><img src={item.icon} alt=""/></Inspect>:<span className="compact-empty" data-hint={localized(group.name, locale)} {...edit(`consumable:${index}`)}>+</span>}
+      {item?<Inspect title={localized(item.name, locale)} description={consumableDescription(item, locale)} tooltipDetails={details} details={details} editTarget={`consumable:${index}`} infoHref={`/info/food/#${encodeURIComponent(item.id)}`}><img src={item.icon} alt=""/></Inspect>:<span className="compact-empty" data-hint={localized(group.name, locale)} {...edit(`consumable:${index}`)}>+</span>}
     </div></StatLink>;
     })}</div>}</div>;
 }

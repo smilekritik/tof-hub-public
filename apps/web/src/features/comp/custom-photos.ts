@@ -1,4 +1,6 @@
 import {checkRasterFile} from '@/lib/raster-file';
+import { isCustomPhoto, type SquadState } from './types';
+
 const CUSTOM_PHOTO_KEY = 'tof_comp_custom_photos';
 let customPhotoCache: Record<string, string> = {};
 let isCacheLoaded = false;
@@ -66,6 +68,34 @@ export function clearCustomPhoto(pIdx: number, slotType: string, slotIdx = 0, ch
     setCustomPhoto(pIdx, slotType, slotIdx, 0, null);
     setCustomPhoto(pIdx, slotType, slotIdx, 1, null);
   }
+}
+
+// A slot can still have an old cached image after switching to a preset.
+// Only copy images the current roster actually uses.
+export function snapshotPhotos(state: SquadState) {
+  const photos: Record<string, string> = {};
+  state.players.slice(0, state.mode).forEach((player, index) => {
+    const capture = (id: string | null | undefined, type: string, slot = 0, chip = 0) => {
+      if (!isCustomPhoto(id)) return;
+      const photo = getCustomPhoto(index, type, slot, chip);
+      if (photo) photos[getCustomPhotoKey(index, type, slot, chip)] = photo;
+    };
+    capture(player.trait, 'trait');
+    player.weapons.forEach((weapon, i) => {
+      capture(weapon.id, 'weapon', i);
+      capture(weapon.id2, 'weapon', i, 1);
+      capture(weapon.matrix?.id, 'matrix', i);
+      capture(weapon.matrix?.id2, 'matrix', i, 1);
+    });
+    player.relics.forEach((relic, i) => capture(relic.id, 'relic', i));
+  });
+  return photos;
+}
+
+export function restorePhotos(photos: Record<string, string>) {
+  customPhotoCache = photos;
+  isCacheLoaded = true;
+  persistCache();
 }
 
 export function clearAllCustomPhotos() {

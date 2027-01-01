@@ -32,6 +32,18 @@ it("labels selected matrix ranks and relic increments without tagging unrelated 
   expect(relic).not.toMatch(/data-hint=[^>]*>15%/);
 });
 
+it("distinguishes Icefrost damage taken from the equal slow percentage at every rank", () => {
+  for (const locale of ["en", "ru"] as const) {
+    const annotate = makeBuffHints(index.hints, locale);
+    for (const rank of [0, 1, 2, 3]) {
+      const html = annotate(formatGameRichText("5% / slow. Icefrost 5%"), "matrix/suit_SSR17/2pc/" + rank);
+      const [slow, damage] = html.split("Icefrost");
+      expect(slow).not.toContain("data-hint=");
+      expect(damage).toContain("data-hint=");
+    }
+  }
+});
+
 it("reports Gacha weapons with no mapped advancement or skill when the snapshot changes", () => {
   const mapped = new Set(Object.keys(index.hints)
     .filter(key => /^weapon\/[^/]+\/(?:a[1-6]$|skill\/)/.test(key))

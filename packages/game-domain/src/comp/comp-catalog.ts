@@ -6,6 +6,10 @@ import type { CompRelicView } from './comp-relic';
 import type { CompPetView } from './comp-pet';
 
 export interface CompCatalogView {
+  advancement?: {
+    synthesis: Record<string, number>;
+    matrixStars: Record<string, number>;
+  };
   generatedAt?: string;
   totalSimulacra?: number;
   totalMatrices?: number;

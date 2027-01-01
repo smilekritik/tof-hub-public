@@ -60,7 +60,7 @@ test("From Build and the file import use the same combat inputs and keep the tar
     result: {data: capture, source: {digest}},
   }}));
   await page.goto("/tools/multiplier/", {waitUntil: "domcontentloaded"});
-  await page.evaluate(draft => localStorage.setItem("tof-build-draft-v1", JSON.stringify(draft)), demoDraft);
+  await page.evaluate(draft => localStorage.setItem("tof-build-draft-v1", JSON.stringify({...draft, demo: false})), demoDraft);
   const result = page.locator("#result");
   const imported = page.locator('[data-player][data-target=true]').getByLabel("Player name", {exact: true});
   const allies = page.locator('[data-player][data-target=false]');
@@ -78,6 +78,8 @@ test("From Build and the file import use the same combat inputs and keep the tar
   const fromBuild = page.getByRole("button", {name: "Import me from Build", exact: true});
   await fromBuild.click();
   await expect(imported).toHaveValue(demoDraft.profile.name, {timeout: 45_000});
+  const main = page.locator('[data-player][data-target=true]');
+  await expect(main.getByRole("button", {name: / · Matrices ×4 · /})).toHaveCount(3);
   await expect(result.locator("span").filter({hasText: /^Imported build ·/})).toHaveCount(0);
   await help.click();
   await expect(dialog).toContainText("Imported build · " + demoDraft.profile.name);
@@ -101,24 +103,27 @@ test("From Build and the file import use the same combat inputs and keep the tar
   await expect(imported).not.toHaveValue(demoDraft.profile.name);
 
   const submit = async (button: import("@playwright/test").Locator) => {
-    const chooser = page.waitForEvent("filechooser");
     await button.click();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("dialog").getByRole("button", {name: "Import .tofbuild"}).click();
     await (await chooser).setFiles({
       name: "test.tofbuild", mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify({format: "tof-hub-build-sealed", version: 1})),
     });
     await page.getByRole("dialog").getByRole("button", {name: "Import .tofbuild"}).click();
   };
-  await submit(page.locator('[data-player][data-target=true]').getByRole("button", {name: /Import .tofbuild/}));
+  await submit(main.getByRole("button", {name: /^Import · /}));
   await expect(imported).toHaveValue(demoDraft.profile.name, {timeout: 45_000});
   await expect(page.getByRole("button", {name: "Undo", exact: true})).toHaveCount(0);
   expect(await allyLoadouts()).toEqual(initialAllies);
-  expect(await result.innerText()).toBe(before);
+  const playerLabel = demoDraft.profile.name + " · ";
+  expect(before).toContain(playerLabel + "Build");
+  expect(await result.innerText()).toBe(before.replace(playerLabel + "Build", playerLabel + ".tofbuild"));
 
   const target = result.getByLabel("Calculate for");
   const original = await target.inputValue();
   const ally = allies.first();
-  await submit(ally.getByRole("button", {name: /Import .tofbuild/}));
+  await submit(ally.getByRole("button", {name: /^Import · /}));
   await expect(ally).toHaveAttribute("aria-label", demoDraft.profile.name);
   await expect(target).toHaveValue(original);
   await expect(imported).toHaveValue(demoDraft.profile.name);

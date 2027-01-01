@@ -1,5 +1,62 @@
 import {test,expect} from '@playwright/test';
-import {coverImageRect,COMP_TRAIT_IMAGE_SCALE} from '../../apps/web/src/features/comp/image-layout';
+import {readFileSync} from 'node:fs';
+
+test('named local teams survive reload and keep saved data separate from edits and share links', async ({page}) => {
+  await page.goto('/tools/comp/');
+  const sidebar = page.getByTestId('comp-page').locator('aside');
+  const player = page.getByRole('textbox', {name: 'Player 1 name', exact: true});
+  const name = sidebar.getByRole('textbox', {name: 'Team name'});
+  const button = (label: string) => sidebar.getByRole('button', {name: label, exact: true});
+  const confirm = (label: string) => page.getByRole('dialog').getByRole('button', {name: label, exact: true}).click();
+  const avatar = page.locator('[class*="traitAvatar"]').first();
+  const upload = async (buffer: Buffer) => {
+    await avatar.press('Enter');
+    await page.getByRole('dialog').locator('input[type="file"]').setInputFiles({
+      name: 'portrait.png', mimeType: 'image/png', buffer,
+    });
+    await expect(avatar.locator('img')).toHaveAttribute('src', 'data:image/png;base64,' + buffer.toString('base64'));
+  };
+  const portrait = await avatar.screenshot();
+  const other = await page.locator('[class*="traitAvatar"]').nth(1).screenshot();
+  await upload(portrait);
+  await player.fill('Shiro');
+  await expect(page).toHaveURL(/\?c=.+/);
+  await name.fill('  Raid  ');
+  const url = page.url();
+  await name.press('Enter');
+  await expect(button('Open · Raid')).toBeVisible();
+  expect(page.url()).toBe(url);
+  await upload(other);
+  await player.fill('Fiona');
+  await button('Rename · Raid').click();
+  await name.fill('Мой рейд');
+  await name.press('Enter');
+  await expect(button('Open · Мой рейд')).toBeVisible();
+  await page.reload();
+  await expect(player).toHaveValue('Fiona');
+  await button('Open · Мой рейд').click();
+  await confirm('Open');
+  await expect(player).toHaveValue('Shiro');
+  await expect(avatar.locator('img')).toHaveAttribute('src', 'data:image/png;base64,' + portrait.toString('base64'));
+  await player.fill('Lin');
+  await name.fill('МОЙ РЕЙД');
+  await name.press('Enter');
+  await confirm('Overwrite');
+  await expect(name).toHaveValue('');
+  await expect(sidebar.getByRole('listitem')).toHaveCount(1);
+  await button('MMO').click();
+  await expect(button('MMO')).toHaveAttribute('aria-pressed', 'true');
+  await button('Open · Мой рейд').click();
+  await confirm('Open');
+  await expect(button('Standard')).toHaveAttribute('aria-pressed', 'true');
+  await expect(player).toHaveValue('Lin');
+  await button('Delete · Мой рейд').click();
+  await confirm('Cancel');
+  await button('Delete · Мой рейд').click();
+  await confirm('Delete');
+  await expect(button('Open · Мой рейд')).toHaveCount(0);
+  await expect(player).toHaveValue('Lin');
+});
 
 test('shared MMO weapon picker matches the Info MMO roster and release order',async({page})=>{
   test.setTimeout(90000);
@@ -71,14 +128,16 @@ test('relic previews use the cumulative Build effect presentation',async({page})
   await expect(page.getByRole('tooltip')).toContainText('Proof of Trust');
   await expect(page.getByRole('tooltip').locator('.sim-num-hl').filter({hasText:'20%'})).toBeVisible();
   await expect(page.getByRole('tooltip').locator('.game-range-dim').filter({hasText:'12.5%'})).toBeVisible();
-  const split=page.locator('[data-comp-tip*="sections"]').first();
+  const split=page.locator('[class*="colMatrices"] [data-comp-tip*="sections"]').first();
   await split.hover();
   await expect(page.getByRole('tooltip').locator('.game-rich-text')).toHaveCount(2);
   const relic=page.getByRole('button',{name:'Thalassic Heart',exact:true}).first();
+  await relic.scrollIntoViewIfNeeded();
   await relic.hover();
   const tooltip=page.getByRole('tooltip');
-  await expect(tooltip).toContainText('Base effect');
-  for(const rank of [1,2,3,4,5])await expect(tooltip.getByText(`★${rank}`,{exact:true})).toBeVisible();
+  await expect(tooltip).toContainText('Thalassic Heart');
+  await expect(tooltip.locator(':scope > .game-rich-text')).toBeVisible();
+  for(const rank of [1,2,3,4,5])await expect(tooltip.getByText(`R${rank}`,{exact:true})).toBeVisible();
   await expect(tooltip).not.toContainText('Perk:');
   const box=await tooltip.boundingBox();
   expect(box!.y).toBeGreaterThanOrEqual(0);
@@ -86,34 +145,58 @@ test('relic previews use the cumulative Build effect presentation',async({page})
   await page.screenshot({path:'ignore/documentation-media/generated/comp-relic-build-effects.png',animations:'disabled'});
 });
 
-test('exports the live trait crop and keeps the signature at the top right',async({page})=>{
-  await page.addInitScript(()=>{
-    const calls:{src:string;args:number[]}[]=[],texts:{text:string;x:number;y:number}[]=[];
-    Object.assign(window,{compExportImages:calls,compExportTexts:texts});
-    const draw=CanvasRenderingContext2D.prototype.drawImage,fill=CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.drawImage=function(...args:Parameters<typeof draw>){
-      if(args[0] instanceof HTMLImageElement)calls.push({src:args[0].src,args:args.slice(1) as number[]});
-      return Reflect.apply(draw,this,args);
-    };
-    CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){texts.push({text,x,y});return fill.call(this,text,x,y,...rest);};
-  });
+test('exports the Comp table at the chosen width, even on a phone', async ({page}) => {
+  test.setTimeout(90000);
   await page.goto('/tools/comp/');
-  await page.getByRole('button',{name:'Squad Preset Compositions',exact:true}).click();
-  await page.getByRole('option').nth(1).click();
-  const portrait=page.locator('[class*="traitAvatar"] img').first();
-  await expect(portrait).toBeVisible();
-  await expect.poll(()=>portrait.evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  const image=await portrait.evaluate(img=>({src:(img as HTMLImageElement).src,width:(img as HTMLImageElement).naturalWidth,height:(img as HTMLImageElement).naturalHeight,transform:getComputedStyle(img).transform}));
-  expect(image.transform).toBe(`matrix(${COMP_TRAIT_IMAGE_SCALE}, 0, 0, ${COMP_TRAIT_IMAGE_SCALE}, 0, 0)`);
-  const downloading=page.waitForEvent('download');
-  await page.getByRole('button',{name:'Export PNG',exact:true}).click();
-  await (await downloading).saveAs('ignore/documentation-media/generated/comp-export-image-parity.png');
-  const captured=await page.evaluate(()=>({images:(window as unknown as {compExportImages:{src:string;args:number[]}[]}).compExportImages,texts:(window as unknown as {compExportTexts:{text:string;x:number;y:number}[]}).compExportTexts}));
-  const exported=captured.images.find(call=>call.src===image.src)!;
-  expect(exported).toBeTruthy();
-  const crop=coverImageRect(image.width,image.height,52,52,COMP_TRAIT_IMAGE_SCALE);
-  expect(exported.args[2]).toBeCloseTo(crop.width);
-  expect(exported.args[3]).toBeCloseTo(crop.height);
-  expect(captured.texts.filter(item=>item.text==='@kritik')).toEqual([{text:'@kritik',x:1084,y:38}]);
-  await page.screenshot({path:'ignore/documentation-media/generated/comp-live-image-parity.png',animations:'disabled'});
+  const resolution = page.getByRole('button', {name: 'Resolution · PNG'});
+  const exportPng = page.getByRole('button', {name: 'Export PNG', exact: true});
+  await expect(resolution).toContainText('3840 px');
+  await expect(resolution).toContainText('≈');
+  const portrait = page.locator('[class*="traitAvatar"] img').first();
+  await expect.poll(() => portrait.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const playerName = page.getByRole('textbox', {name: 'Player 1 name', exact: true});
+  await playerName.fill('Frost team');
+  const save = async (width: number) => {
+    const pending = page.waitForEvent('download');
+    await exportPng.click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe('squad-comp-8p.png');
+    const file = 'ignore/documentation-media/generated/comp-export-' + width + '.png';
+    await download.saveAs(file);
+    const png = readFileSync(file);
+    expect(png.readUInt32BE(16)).toBe(width);
+    await expect(playerName).toHaveValue('Frost team');
+    return {height: png.readUInt32BE(20), bytes: png.length};
+  };
+  // Inspect the exact subtree passed to the rasterizer, before it is disposed.
+  const crop = await portrait.evaluate(img => getComputedStyle(img).transform);
+  const snapshot = page.evaluate(() => new Promise(resolve => {
+    const observer = new MutationObserver(() => {
+      const card = document.querySelector('[class*="tableCard"][class*="snapshot"]');
+      if (!card) return;
+      observer.disconnect();
+      const avatar = card.querySelector('[class*="traitAvatar"] img')!;
+      const signature = card.querySelector('[class*="tableSignature"]')!;
+      const header = signature.parentElement!.getBoundingClientRect();
+      resolve({
+        crop: getComputedStyle(avatar).transform,
+        signature: signature.textContent?.trim(),
+        topRight: header.right - signature.getBoundingClientRect().right < 30,
+        name: card.textContent?.includes('Frost team'),
+        actions: getComputedStyle(card.querySelector('[class*="colActions"]')!).display,
+      });
+    });
+    observer.observe(document.body, {childList: true});
+  }));
+  const full = await save(3840);
+  expect(await snapshot).toEqual({crop, signature: '@kritik', topRight: true, name: true, actions: 'none'});
+  await page.setViewportSize({width: 390, height: 844});
+  await resolution.click();
+  const options = page.getByRole('listbox', {name: 'Resolution · PNG'}).getByRole('option');
+  await expect(options).toHaveCount(4);
+  await expect(options).toHaveText([/3840 px.*≈/, /2560 px.*≈/, /1920 px.*≈/, /1280 px.*≈/]);
+  await options.last().click();
+  const small = await save(1280);
+  expect(Math.abs(small.height * 3 - full.height)).toBeLessThanOrEqual(2);
+  expect(small.bytes).toBeLessThan(full.bytes);
 });

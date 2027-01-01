@@ -60,12 +60,7 @@ module.exports = async function generate({pub,catalog,reference,runtime,gearIcon
     if(!amount)throw new Error('Missing synthesis damage amount');
     effect.damageValue=Number(amount[1])/100;effect.damageScope='all';
   }
-  const media = url => {
-    if (!url) return '';
-    const candidates=[url,url.replace('/datamine/shared/media/','/game-assets/webp/')];
-    const resolved=candidates.find(u=>fs.existsSync(path.join(pub,u)));
-    return resolved || '';
-  };
+  const media = url => buildMedia(pub, url);
   const weaponOptions=require('./build-weapon-options.cjs')({pub,raw:sitePaths.rawDir,media});
   const artsByLocale=Object.fromEntries(['en','ru'].map(locale=>[locale,JSON.parse(fs.readFileSync(path.join(pub,locale,'arts.json'),'utf8')).items]));
   const consumables=require('./build-consumables.cjs')({pub,media});
@@ -238,3 +233,11 @@ module.exports = async function generate({pub,catalog,reference,runtime,gearIcon
 };
 module.exports.fillTraitIcons=fillTraitIcons;
 module.exports.applySignatureSuits=applySignatureSuits;
+
+function buildMedia(pub, url) {
+    if (!url) return '';
+    const candidates=[url,url.replace('/datamine/shared/media/','/game-assets/webp/')];
+    const resolved=candidates.find(u=>fs.existsSync(path.join(pub,u)));
+    return resolved || '';
+}
+module.exports.buildMedia=buildMedia;

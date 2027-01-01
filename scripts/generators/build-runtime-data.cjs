@@ -124,7 +124,15 @@ function occurrenceColumns(rules, pct) {
   const plans = {};
   for (const locale of ['en', 'ru']) {
     const base = rules[0];
-    const text = base.original?.[locale] ?? base[locale] ?? '';
+    const original = base.original?.[locale] ?? base[locale] ?? '';
+    // Info highlights only the selected rank in a matrix percentage range.
+    // Use that same text for both the occurrence count and excerpt matching.
+    const rank = base.key.startsWith('matrix/') ? Number(base.key.split('/').at(-1)) : undefined;
+    const visible = line => rank === undefined ? line : line.replace(/крит\.\s+/gi, 'крит ')
+      .replace(/(получаем[а-яё]+ целью),/gi, '$1').replace(
+      /\d+(?:[.,]\d+)?\s*%(?:\s*\/\s*\d+(?:[.,]\d+)?\s*%)+/g,
+      range => range.split(/\s*\/\s*/)[rank] ?? range);
+    const text = visible(original);
     const matches = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)]
       .filter(m => Number(m[1].replace(',', '.')) === pct);
     if (matches.length < 2) continue;
@@ -138,7 +146,7 @@ function occurrenceColumns(rules, pct) {
       const links = rule.links;
       if (!links?.length || ['unknown', 'flatAtk'].includes(rule.stat)
         || links.some(([module]) => module !== links[0][0])) continue;
-      const quote = rule[locale];
+      const quote = visible(rule[locale] ?? '');
       const start = quote ? text.indexOf(quote) : -1;
       const inQuote = start >= 0 && text.lastIndexOf(quote) === start
         ? matches.map((m, i) => m.index >= start && m.index < start + quote.length ? i : -1).filter(i => i >= 0)
@@ -149,13 +157,17 @@ function occurrenceColumns(rules, pct) {
           final: /(?:final (?:dmg|damage)|(?:конечн|итогов)\S* урон)/,
           elemental: /(?:elemental|volt|flame|frost|physical|altered) (?:damage|dmg)|урон\S* (?:от )?(?:холод|электрич|огн|льд)|стихийн\S* урон/,
           taken: /damage (?:received|to targets)|получаем\S* .*урон|урона по целям/,
+          critDamage: /crit(?:ical)? (?:damage|dmg)|критическ\S* урон|крит\.? урон/,
           common: /\batk\b|атк/,
           enemyAtk: /(?:reduc|decreas|уменьш|снижа).*(?:atk|атк)/,
           atk: /(?:increas|увелич).*(?:atk|атк)|(?:atk|атк|атака).*увелич/,
           ignore: /ignor|игнор/,
         };
         let pattern = tests[rule.stat];
-        if (rule.stat === 'taken' && rule.elements?.length === 1) {
+        if (rank !== undefined && rule.stat === 'taken') pattern = /damage taken|получаем\S*\s+целью/;
+        else if (rank !== undefined && rule.stat === 'atk') pattern = /\batk\b|all attack|атк|типы атаки/;
+        else if (rank !== undefined && rule.stat === 'elemental') pattern = /(?:elemental|volt|flame|frost|physical|altered) (?:damage|dmg)|урон от (?:пламен|холод|электрич|огн|льд)|(?:стихийн|ледян)\S* урон/;
+        else if (rule.stat === 'taken' && rule.elements?.length === 1) {
           pattern = {Frost: /frost|холод|ледян/, Physical: /physical|физическ/, Volt: /volt|электрич/,
             Flame: /flame|огн/, Altered: /altered|аберрац/}[rule.elements[0]];
         } else if (rule.stat === 'final' && rule.group?.endsWith('/discharge')) pattern = /discharge|разрядк/;
@@ -229,7 +241,7 @@ function projectSimulacraBuffs(catalog, build, reviewed, scoped) {
       if (!source?.[pct]) continue;
       const count = sharedBuffOccurrences(group, pct);
       if (count > 1) (source.repeats ??= {})[pct] = count;
-      else if (!group[0].key.startsWith('matrix/')) {
+      else {
         const plan = occurrenceColumns(group, pct);
         if (plan.en || plan.ru || plan.shared) (source.positions ??= {})[pct] = plan;
       }
@@ -827,10 +839,26 @@ function multypeExtraRules(scan, multiplier, catalog, displayLinks) {
   return rules;
 }
 
+// Project the Build limits once, without loading the full Build catalog in Comp.
+function compAdvancement(build) {
+  if (!build?.synthesis || !build.matrixStats) return;
+  const matrixStars = {};
+  for (const item of build.matrices) {
+    const profile = build.matrixStats.profiles[item.statProfiles?.[0]];
+    if (profile) matrixStars[item.id.toLowerCase()] = Math.max(0, ...profile.starMultipliers.map(row => row.stars));
+  }
+  return {
+    synthesis: Object.fromEntries(build.synthesis.ids.map(id => [id, build.synthesis.maxStage])),
+    matrixStars,
+  };
+}
+
 function buildRuntimeData(dataRoot = path.join(publicDir, 'game-data')) {
   const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
   const manifest = path.resolve(dataRoot, '../game-assets/media-manifest.json');
   const portrait = createMatrixTraitIconResolver(fs.existsSync(manifest) ? read(manifest).assets : []);
+  const buildFile = path.join(dataRoot, 'build-page.json');
+  const advancement = fs.existsSync(buildFile) ? compAdvancement(read(buildFile)) : undefined;
   const growthFile = path.join(dataRoot, 'weapon-growth.json');
   const growth = fs.existsSync(growthFile) ? read(growthFile).weapons || {} : {};
   const sizes = [];
@@ -912,7 +940,7 @@ function buildRuntimeData(dataRoot = path.join(publicDir, 'game-data')) {
       raw.relics = [...(raw.relics || []),...(relics.mmo || []).filter(row=>!known.has(row.id)).map(row=>({...row,server_mode:'mmo',icon:row.icon || row.item_icon || row.attack_icon || row.card_image || ''}))];
       const catalog = {...pick(raw,['generatedAt','totalSimulacra','totalMatrices','totalRelics','totalPets']), _runtime:1, _locale:locale};
       for (const [collection,fields] of Object.entries(COMP_FIELDS)) catalog[collection] = (raw[collection] || []).map(row=>pick(row,fields.split(' ')));
-      write('runtime/comp',catalog);
+      write('runtime/comp',{...catalog, advancement});
       sizes.push({locale,dataset:'comp',source:fs.statSync(compFile).size,runtime:fs.statSync(path.join(dir,'runtime/comp.json')).size});
     }
     // Details are content-addressed: drop the files no current catalog row points to.
@@ -968,7 +996,7 @@ function buildRaidRankingRuntime(dataRoot, {check=false}={}) {
   }
 }
 
-module.exports = {buildRuntimeData,buildRaidRankingRuntime,projectInfo,buildSimulacraBuffs,buildMultypeSources,multypeDescriptions,projectRaidRankings,projectRankingSource,summary,writeRuntimeJson};
+module.exports = {compAdvancement,buildRuntimeData,buildRaidRankingRuntime,projectInfo,buildSimulacraBuffs,buildMultypeSources,multypeDescriptions,projectRaidRankings,projectRankingSource,summary,writeRuntimeJson};
 if (require.main === module) {
   if (process.argv[2] === '--simulacra-buffs') {
     buildSimulacraBuffs();

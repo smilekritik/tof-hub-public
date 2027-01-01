@@ -1,9 +1,10 @@
 'use client';
 
 import { type Locale, translateUiText} from '@tof-hub/i18n';
+import { getRoleLabel } from '@tof-hub/game-domain';
 import { fillText, localeText } from '@/lib/i18n/text';
 import React from 'react';
-import { relicTooltip } from './CompTooltip';
+import { relicTooltip, slotTooltip } from './CompTooltip';
 
 import {COMP_TRAIT_IMAGE_SCALE} from '../image-layout';
 import type {
@@ -25,7 +26,7 @@ import {
 } from '../data';
 import { getCustomPhoto } from '../custom-photos';
 import { getCompStrings } from '../copy';
-import { formatRelicRank, formatStars, parseSlotNumber } from '../format';
+import { formatRelicRank, formatStars, formatWeaponStars, isSynthesisLabel, parseSlotNumber } from '../format';
 import styles from '../comp.module.css';
 
 interface CompSlotProps {
@@ -198,9 +199,10 @@ export const CompSlot: React.FC<CompSlotProps> = ({
     if (traitId) {
       const traitIcon = isCp ? (photoUrl || '') : sim ? resolveCompTraitIcon(sim) : '';
       const charName = sim ? getLocalizedText(sim.name, locale) : strings.customPhoto;
-      const traitTip = sim ? JSON.stringify({
-        title:charName,
-        subtitle:`${strings.traitPrefix}: ${getLocalizedText(sim.traitName,locale)}`,
+      const traitTip = sim ? slotTooltip({
+        title:charName, icon:traitIcon, trait:true,
+        subtitle:getLocalizedText(sim.traitName,locale),
+        category:strings.traitPrefix,
         desc:translateUiText(getLocalizedText(sim.traitDesc,locale),locale),
       }) : undefined;
 
@@ -256,9 +258,24 @@ export const CompSlot: React.FC<CompSlotProps> = ({
     );
   }
 
+  // The rank badges sit inside a slot that has its own keyboard action.
+  const rankTrigger = {
+    role: 'button',
+    tabIndex: 0,
+    'aria-haspopup': 'dialog',
+    onKeyDown(event: React.KeyboardEvent<HTMLSpanElement>) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.click();
+    },
+  } as const;
+
   // 2. WEAPON SLOT
   if (type === 'weapon') {
     const w = weaponSlot;
+    const stars = formatWeaponStars(w?.stars, catalog.advancement?.synthesis[w?.id ?? '']);
+    const stars2 = formatWeaponStars(w?.stars2, catalog.advancement?.synthesis[w?.id2 ?? '']);
     const hasPrimary = Boolean(w && (w.id || w.customText));
     const hasSecondary = Boolean(w && (w.id2 || w.customText2));
 
@@ -274,10 +291,11 @@ export const CompSlot: React.FC<CompSlotProps> = ({
       const thumb2 = isCp2 ? photoUrl2 : w2 ? resolveCompWeaponIcon(w2) : '';
       const name1 = w1 ? getLocalizedText(w1.name, locale) : w?.customText || strings.weaponFallback1;
       const name2 = w2 ? getLocalizedText(w2.name, locale) : w?.customText2 || strings.weaponFallback2;
-      const weaponSplitTip = JSON.stringify({
-        title: `${name1} / ${name2}`,
-        subtitle: `${formatStars(w?.stars, 6)} / ${formatStars(w?.stars2, 6)}`,
-        desc: `Back: ${name1} (${formatStars(w?.stars, 6)})\nFront: ${name2} (${formatStars(w?.stars2, 6)})`,
+      const weaponSplitTip = slotTooltip({
+        sections: [
+          { title:name1, icon:w1 ? thumb1 ?? undefined : undefined, category:strings.weaponFallback1, attribute:stars },
+          { title:name2, icon:w2 ? thumb2 ?? undefined : undefined, category:strings.weaponFallback2, attribute:stars2 },
+        ],
       });
 
       return (
@@ -308,14 +326,16 @@ export const CompSlot: React.FC<CompSlotProps> = ({
             ) : null}
             {!editableForms?.[0] && renderWeaponElementBadge(w1, true)}
             <span
+              {...rankTrigger}
               className={styles.chipStar}
+              data-synthesis={isSynthesisLabel(stars) || undefined}
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenStarsPopover?.(e, 'weapon', playerIndex, slotIndex, 0);
               }}
             aria-label={strings.weaponStars}
             >
-              {formatStars(w?.stars, 6)}
+              {stars}
             </span>
           </div>
 
@@ -341,14 +361,16 @@ export const CompSlot: React.FC<CompSlotProps> = ({
             ) : null}
             {!editableForms?.[1] && renderWeaponElementBadge(w2, true)}
             <span
+              {...rankTrigger}
               className={styles.chipStar}
+              data-synthesis={isSynthesisLabel(stars2) || undefined}
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenStarsPopover?.(e, 'weapon', playerIndex, slotIndex, 1);
               }}
             aria-label={strings.weaponStars}
             >
-              {formatStars(w?.stars2, 6)}
+              {stars2}
             </span>
           </div>
 
@@ -377,10 +399,14 @@ export const CompSlot: React.FC<CompSlotProps> = ({
       const thumb = isCp ? photoUrl : weapon ? resolveCompWeaponIcon(weapon) : '';
       const name = weapon ? getLocalizedText(weapon.name, locale) : w?.customText || strings.weaponFallback;
       const weaponTip = weapon
-        ? JSON.stringify({
-            title: name,
-            subtitle: `${translateUiText(String(weapon.element), locale)} • ${translateUiText(String(weapon.canonicalRole || weapon.role), locale)} (${weapon.rarity || 'SSR'})`,
-            desc: translateUiText('Equipped at {0} advancement.', locale).replace('{0}', formatStars(w?.stars, 6)),
+        ? slotTooltip({
+            title: name, icon:thumb || undefined,
+            subtitle: getRoleLabel(weapon.canonicalRole || weapon.role, locale),
+            category: strings.weaponLabel,
+            attribute: weapon.rarity,
+            value: stars,
+            effect: [weapon.element, weapon.elementSecondary].filter(Boolean)
+              .map(element => translateUiText(String(element), locale)).join(' / '),
           })
         : undefined;
 
@@ -425,14 +451,16 @@ export const CompSlot: React.FC<CompSlotProps> = ({
 
           {/* Stars Badge */}
           <span
+            {...rankTrigger}
             className={styles.starBadge}
+            data-synthesis={isSynthesisLabel(stars) || undefined}
             onClick={(e) => {
               e.stopPropagation();
               onOpenStarsPopover?.(e, 'weapon', playerIndex, slotIndex, 0);
             }}
             aria-label={strings.advStarsWeapon}
           >
-            {formatStars(w?.stars, 6)}
+            {stars}
           </span>
 
           {/* Toggle 2+2 Split Button */}
@@ -496,10 +524,10 @@ export const CompSlot: React.FC<CompSlotProps> = ({
       const thumb2 = isCp2 ? photoUrl2 : m2 ? resolveCompMatrixIcon(m2) : '';
       const name1 = m1 ? getLocalizedText(m1.name, locale) : strings.chipFallback1;
       const name2 = m2 ? getLocalizedText(m2.name, locale) : strings.chipFallback2;
-      const matrixSplitTip = JSON.stringify({
+      const matrixSplitTip = slotTooltip({
         sections:[
-          {title:name1,subtitle:`2pc · ${formatStars(m?.stars,3)}`,desc:m1?getLocalizedText(m1.desc2p,locale):'',rank:parseSlotNumber(m?.stars) ?? undefined},
-          {title:name2,subtitle:`2pc · ${formatStars(m?.stars2,3)}`,desc:m2?getLocalizedText(m2.desc2p,locale):'',rank:parseSlotNumber(m?.stars2) ?? undefined},
+          {title:name1,icon:m1 ? thumb1 ?? undefined : undefined,attribute:`2pc · ${formatStars(m?.stars,3)}`,desc:m1?getLocalizedText(m1.desc2p,locale):'',rank:parseSlotNumber(m?.stars) ?? undefined},
+          {title:name2,icon:m2 ? thumb2 ?? undefined : undefined,attribute:`2pc · ${formatStars(m?.stars2,3)}`,desc:m2?getLocalizedText(m2.desc2p,locale):'',rank:parseSlotNumber(m?.stars2) ?? undefined},
         ],
       });
 
@@ -530,6 +558,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
               </span>
             ) : null}
             <span
+              {...rankTrigger}
               className={`${styles.chipStar} ${styles.chipStarBack}`}
               onClick={(e) => {
                 e.stopPropagation();
@@ -561,6 +590,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
               </span>
             ) : null}
             <span
+              {...rankTrigger}
               className={styles.chipStar}
               onClick={(e) => {
                 e.stopPropagation();
@@ -572,6 +602,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
             </span>
           </div>
           <span
+            {...rankTrigger}
             className={styles.badge2Plus2}
             onClick={(e) => {
               e.stopPropagation();
@@ -594,9 +625,10 @@ export const CompSlot: React.FC<CompSlotProps> = ({
       const setDesc = matrix
         ? getLocalizedText(m?.count === 2 ? matrix.desc2p : matrix.desc4p, locale)
         : '';
-      const matrixTip = matrix ? JSON.stringify({
-        title:name,
-        subtitle:`${m?.count ?? 4}pc Set Bonus · ${formatStars(m?.stars,3)} (${matrix.quality || 'SSR'})`,
+      const matrixTip = matrix ? slotTooltip({
+        title:name, icon:thumb || undefined,
+        category:strings.matrixLabel, attribute:matrix.quality,
+        value:formatStars(m?.stars,3), effect:(m?.count ?? 4) + "pc",
         desc:setDesc || strings.fullSetEffect,
         rank:parseSlotNumber(m?.stars) ?? undefined,
       }) : undefined;
@@ -639,6 +671,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
 
           {/* 2pc / 4pc Badge */}
           <span
+            {...rankTrigger}
             className={styles.matrixCountBadge}
             onClick={(e) => {
               e.stopPropagation();
@@ -651,6 +684,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
 
           {/* Stars Badge */}
           <span
+            {...rankTrigger}
             className={styles.starBadge}
             onClick={(e) => {
               e.stopPropagation();
@@ -704,7 +738,8 @@ export const CompSlot: React.FC<CompSlotProps> = ({
         : parseInt(String(relicRank).replace(/\D/g, ''), 10);
       const rank = Number.isFinite(numRank) ? numRank : 5;
       const relicTip = relic ? relicTooltip(name,rank,relic.quality,getLocalizedText(relic.desc,locale),
-        relic.stars.map(effect=>({level:effect.star,desc:getLocalizedText(effect.desc,locale)}))) : undefined;
+        relic.stars.map(effect=>({level:effect.star,desc:getLocalizedText(effect.desc,locale)})),
+        { icon:thumb || undefined, category:strings.relicLabel }) : undefined;
       const relicQualityCls = relic
         ? (relic.quality || 'SSR').toUpperCase() === 'SSR'
           ? ` ${styles.relicSsr}`
@@ -762,6 +797,7 @@ export const CompSlot: React.FC<CompSlotProps> = ({
 
           {/* Rank Badge */}
           <span
+            {...rankTrigger}
             className={`${styles.relicRankBadge} ${relicRankCls}`}
             onClick={(e) => {
               e.stopPropagation();

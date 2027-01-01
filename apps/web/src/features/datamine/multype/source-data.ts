@@ -1,5 +1,7 @@
 import type { MatricesDataset, RelicsDataset, SimulacraDataset } from '@tof-hub/contracts';
-import { resolveCopyBonuses, type BuffCatalog } from '@tof-hub/game-domain';
+import { resolveCopyBonuses, type BuffCatalog, type BuffRule } from '@tof-hub/game-domain';
+import type { BuildCatalog } from '@/features/build/types';
+import { consumableRules } from '@/features/multiplier/content';
 import { reactionPercent, reactionProvider } from '@/features/multiplier/reactions';
 import { synesthesiaStages } from '@/features/simulacra/synesthesia';
 import type { BuffSource, MultypeRuleSources, MultypeSourceCatalog } from './multype-types';
@@ -98,11 +100,66 @@ export function sourceData(
 export function projectMultiplierRules(
   data: ReturnType<typeof sourceData>, multiplier: BuffCatalog | null, catalog: MultypeSourceCatalog | null,
   reviewed: {file: string; module: string; attributes: string[]; owner: BuffSource; hint?: {stat: string; pct: number}}[],
+  build?: BuildCatalog | null,
 ) {
   const {locale} = data;
   const rules: MultypeSourceCatalog['rules'] = {};
   for (const [path, entry] of Object.entries(catalog?.relicDescriptions ?? {})) {
     data.add('relics/gacha:' + path, locale === 'ru' ? entry.ru : entry.en);
+  }
+  // These rules live outside the weapon catalog. Bind only the exact scanned
+  // columns, even when a food item and a potion share a file.
+  function encounter(rule: BuffRule, kind = 'content', description?: string) {
+    const { skillName, stat, pct, flatAmount, links, stackTotals } = rule;
+    if (!skillName?.en || !links?.length || rule.conflict) return;
+    const key = rule.key.toLowerCase();
+    const id = rule.key.split('/').at(-1)!;
+    const slot = kind === 'food' ? 'use' : 'effect';
+    const prefix = rule === weaknesses?.guild ? 'FCE · ' : '';
+    data.additional.set(key, [{
+      kind, id, slot, ruleKey: key, name: prefix + skillName.en, ru: skillName.ru && prefix + skillName.ru,
+      aliases: names(skillName.en, skillName.ru), skillIcon: rule.skillIcon,
+      description: description || (locale === 'ru' && rule.ru) || rule.en,
+    }]);
+    (rules[key] ??= []).push({stat, pct, flatAmount, links, stackTotals});
+  }
+  const content = multiplier?.content;
+  const weaknesses = content?.weaknesses;
+  if (content) {
+    encounter({...content.mentor, skillIcon: build?.displayIcons.attack?.icon});
+    for (const serum of Object.values(content.mentorGifts ?? {})) encounter(serum);
+    const stars = content.weaponBonuses;
+    if (stars && build) {
+      for (const item of build.weapons) {
+        const links = stars.bygone[item.id];
+        if (!links?.length) continue;
+        const key = 'encounter/bygone/' + item.id;
+        const pct = Number((stars.perStar * 100).toFixed(4));
+        const count = stars.maxStars;
+        encounter({
+          key, group: key, stat: 'final', pct, links, skillIcon: item.icon,
+          stackTotals: Array.from({length: count}, (_, i) => pct * (i + 1)),
+          skillName: {en: 'Bygone · ' + item.weapon.en, ru: 'Былое · ' + item.weapon.ru},
+          en: item.name.en + ' · +1…+' + count + '★. Each star above A6 adds ' + pct + '% final damage while the weapon is in hand.',
+          ru: item.name.ru + ' · +1…+' + count + '★. Каждая звезда сверх A6 даёт ' + pct + '% финального урона, пока оружие в руках.',
+        });
+      }
+    }
+    for (const {rule} of content.drops) if (rule.pct > 0) encounter(rule, 'oow/standard');
+  }
+  if (weaknesses) {
+    const {bygone, fce, waves, guild} = weaknesses;
+    encounter(bygone);
+    encounter(fce, 'content', waves.map((count, i) =>
+      (locale === 'ru' ? 'Этаж ' : 'Floor ') + (i + 1) + ' · +' + (count * fce.pct) + '%').join('<br>'));
+    encounter(guild, 'content', '+' + guild.pct + (locale === 'ru'
+      ? '% финального урона за каждого согильдийца в отряде.' : '% final damage per crewmate in the party.'));
+  }
+  for (const group of build?.consumables ?? []) {
+    for (const item of group.items) {
+      if (!build || !item.combat?.links) continue;
+      for (const rule of consumableRules(group.id, item, build)) encounter(rule, 'food');
+    }
   }
   for (const group of Object.values(multiplier?.rules ?? {})) {
     const resolved = resolveCopyBonuses(group);
@@ -217,7 +274,7 @@ export function projectMultiplierRules(
 export function linkSourceData(
   owners: Record<string, BuffSource[]>, rules: MultypeSourceCatalog['rules'],
   {entities, identities, simulacrumHref, descriptions, rankBases, locale, matrixSlots, english, additional, notes, passives}: ReturnType<typeof sourceData>,
-  catalog?: Pick<MultypeSourceCatalog, 'skills' | 'traits' | 'scanAttributes'> | null,
+  catalog?: Pick<MultypeSourceCatalog, 'skills' | 'traits' | 'scanAttributes' | 'markName'> | null,
 ): MultypeRuleSources {
   for (const [file, rows] of Object.entries(owners)) {
     owners[file] = rows.map(row => {
@@ -295,7 +352,9 @@ export function linkSourceData(
         const modelPassive = rule.display?.format === 'mark' ? 'build' : passives.has(key + link) ? 'multiplier' : undefined;
         const simulacrumHrefForFile = modelPassive === 'multiplier'
           ? simulacrumHref('simulacra/gacha:' + id, source.slot, file) : source.simulacrumHref;
-        register(link, modelNote ? {...checked, modelNote, modelPassive, simulacrumHref: simulacrumHrefForFile} : checked);
+        const marked = modelPassive === 'build' && catalog?.markName
+          ? { aliases: names(...checked.aliases ?? [], catalog.markName.en, catalog.markName.ru) } : {};
+        register(link, modelNote ? {...checked, ...marked, modelNote, modelPassive, simulacrumHref: simulacrumHrefForFile} : checked);
         const rows = owners[file]?.filter(row => row.kind === 'simulacra/gacha');
         if (!rule.display && kind === 'weapon' && rows && rows.length > 1 && rows.some(row => row.slot === source.slot)
           && rows.every(row => row.id.toLowerCase() === id && /^A[1-9]\d*$/.test(row.slot))) {

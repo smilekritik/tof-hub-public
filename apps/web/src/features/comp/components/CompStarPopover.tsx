@@ -1,16 +1,20 @@
 'use client';
 
 import { translateUiText, type Locale } from '@tof-hub/i18n';
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { CompPopover } from './CompPopover';
 import { getCompStrings } from '../copy';
-import { formatStars, parseSlotNumber } from '../format';
+import { formatStars, formatWeaponStars, isSynthesisLabel, parseSlotNumber } from '../format';
 import styles from '../comp.module.css';
 
 interface CompStarPopoverProps {
+  children?: React.ReactNode;
   type: 'weapon' | 'matrix';
   currentStars: number | string;
   currentCount?: 2 | 4;
+  /** The last supported advancement, including synthesis stages. */
+  starLimit?: number;
+  secondStarLimit?: number;
   /** Second chip state: when defined, both chips are edited (2+2). */
   secondStars?: number | string;
   chipNames?: [string, string];
@@ -29,86 +33,12 @@ interface CompStarPopoverProps {
   onClose: () => void;
 }
 
-function CustomStarInput({
-  value,
-  max,
-  label,
-  onCommit,
-}: {
-  value: number | string;
-  max: number;
-  label: string;
-  onCommit: (value: number | string) => void;
-}) {
-  const isFocusedRef = useRef(false);
-  const [text, setText] = useState(String(value ?? ''));
-
-  useEffect(() => {
-    if (!isFocusedRef.current) {
-      setText(String(value ?? ''));
-    }
-  }, [value]);
-
-  const commitValue = (raw: string) => {
-    const trimmed = raw.trim();
-    if (!trimmed) {
-      onCommit(max);
-      setText(String(max));
-      return;
-    }
-    if (/^\d+$/.test(trimmed)) {
-      const parsed = parseInt(trimmed, 10);
-      onCommit(parsed);
-      setText(String(parsed));
-    } else {
-      onCommit(trimmed);
-      setText(trimmed);
-    }
-  };
-
-  return (
-    <div className={styles.popInputWrap}>
-      <label className={styles.popLabel}>{label}</label>
-      <input
-        type="text"
-        className={styles.popNumInput}
-        value={text}
-        onFocus={() => {
-          isFocusedRef.current = true;
-        }}
-        onChange={(e) => {
-          const val = e.target.value;
-          setText(val);
-          const trimmed = val.trim();
-          if (trimmed) {
-            if (/^\d+$/.test(trimmed)) {
-              onCommit(parseInt(trimmed, 10));
-            } else {
-              onCommit(trimmed);
-            }
-          }
-        }}
-        onBlur={(e) => {
-          isFocusedRef.current = false;
-          commitValue(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            commitValue((e.target as HTMLInputElement).value);
-            (e.target as HTMLInputElement).blur();
-          }
-        }}
-        aria-label={label}
-        maxLength={16}
-      />
-    </div>
-  );
-}
-
 export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
   type,
   currentStars,
   currentCount = 4,
+  starLimit,
+  secondStarLimit,
   secondStars,
   chipNames,
   isSplit = false,
@@ -116,6 +46,7 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
   anchorRect,
   locale,
   server = 'standard',
+  children,
   onSelectStars,
   onSelectCount,
   onSelectSplit,
@@ -125,10 +56,10 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
 }) => {
   const strings = getCompStrings(locale);
   const isMmoWeapon = type === 'weapon' && server === 'mmo';
+  const maxStars = starLimit ?? (type === 'weapon' ? (isMmoWeapon ? 15 : 6) : 3);
   const popoverWidth = isMmoWeapon
     ? (typeof window === 'undefined' ? 440 : Math.min(440, Math.max(0, window.innerWidth - 20)))
     : 380;
-  const maxStars = type === 'weapon' ? (server === 'mmo' ? 15 : 6) : 3;
   const hasTwoChips = secondStars !== undefined;
 
   const renderChipSection = (
@@ -137,9 +68,41 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
     pickLabel: string,
     stars: number | string
   ) => {
+    const maximum = chipIdx === 1 && hasTwoChips ? secondStarLimit ?? maxStars : maxStars;
+    const synthesis = type === 'weapon' && !isMmoWeapon ? Math.max(0, maximum - 6) : 0;
     const num = parseSlotNumber(stars);
-    const canDecrease = num === null || num > 0;
-    const canIncrease = num === null || num < maxStars;
+    const advancementLimit = maximum - synthesis;
+    const advancement = num === null ? null : Math.min(num, advancementLimit);
+    const stage = Math.max(0, (num ?? 0) - advancementLimit);
+    const synthesisLabel = translateUiText('Synthesis', locale);
+    const row = (name: string, current: number | null, limit: number, isSynthesis = false) => {
+      const select = (level: number) => {
+        // S0 clears synthesis without promoting a lower-rank weapon to A6.
+        if (isSynthesis) onSelectStars(level === 0 ? advancement ?? 0 : advancementLimit + level, chipIdx);
+        else if (level !== current) onSelectStars(level, chipIdx);
+      };
+      return (
+        <div role="group" aria-label={name} className={`${styles.popRow} ${isMmoWeapon ? styles.popRowMmo : ''}`}>
+          <button type="button" className={styles.popStepper} disabled={current === 0}
+            aria-label={strings.decreaseTitle}
+            onClick={() => select(current === null ? 0 : Math.min(limit, current - 1))}>
+            &minus;
+          </button>
+          {Array.from({ length: limit + 1 }, (_, level) => (
+            <button key={level} type="button" aria-pressed={current === level} data-synthesis={isSynthesis && level > 0 || undefined}
+              className={`${styles.popBtn} ${styles.popBtnStar} ${current === level ? styles.popBtnStarActive : ''}`}
+              onClick={() => select(level)}>
+              {isSynthesis ? 'S' : '\u2605'}{level}
+            </button>
+          ))}
+          <button type="button" className={styles.popStepper} disabled={current !== null && current >= limit}
+            aria-label={strings.increaseTitle}
+            onClick={() => select(current === null ? limit : current + 1)}>
+            +
+          </button>
+        </div>
+      );
+    };
 
     return (
       <div className={styles.popSection}>
@@ -147,52 +110,19 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
           <span className={styles.popLabel}>
             {label}
           </span>
-          {onPickChip && (
+          {hasTwoChips && onPickChip && (
             <button type="button" className={styles.popChipPick} onClick={() => onPickChip(chipIdx)}>
               {pickLabel}
             </button>
           )}
         </div>
-        <div className={`${styles.popRow} ${isMmoWeapon ? styles.popRowMmo : ''}`}>
-          <button
-            type="button"
-            className={styles.popStepper}
-            disabled={!canDecrease}
-            aria-label={strings.decreaseTitle}
-            onClick={() => onSelectStars(num !== null ? Math.max(0, num - 1) : 0, chipIdx)}
-          >
-            &minus;
-          </button>
-          {Array.from({ length: maxStars + 1 }, (_, i) => i).map((st) => {
-            const isActive = num !== null ? num === st : String(st) === String(stars).trim();
-            return (
-              <button
-                key={st}
-                type="button"
-                aria-pressed={isActive}
-                className={`${styles.popBtn} ${styles.popBtnStar} ${isActive ? styles.popBtnStarActive : ''}`}
-                onClick={() => onSelectStars(st, chipIdx)}
-              >
-                ★{st}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className={styles.popStepper}
-            disabled={!canIncrease}
-            aria-label={strings.increaseTitle}
-            onClick={() => onSelectStars(num !== null ? Math.min(maxStars, num + 1) : maxStars, chipIdx)}
-          >
-            +
-          </button>
-        </div>
-        <CustomStarInput
-          value={stars}
-          max={maxStars}
-          label={strings.customStarsLabel}
-          onCommit={(v) => onSelectStars(v, chipIdx)}
-        />
+        {row(label, advancement, advancementLimit)}
+        {synthesis > 0 && (
+          <>
+            <span className={styles.popLabel}>{synthesisLabel}</span>
+            {row(synthesisLabel, stage, synthesis, true)}
+          </>
+        )}
       </div>
     );
   };
@@ -203,11 +133,18 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
       ? translateUiText('2+2 Overlapping Matrix Sets', locale)
       : strings.matrixChipset
     : strings.starsWeapon;
+  const describe = (value: number | string, limit?: number) => isMatrix
+    ? formatStars(value, 3)
+    : formatWeaponStars(value, isMmoWeapon ? 0 : (limit ?? 6) - 6);
+  const rankLabel = (value: number | string, limit?: number) => {
+    const label = describe(value, limit);
+    return isSynthesisLabel(label) ? <span className={styles.synthesisText}>{label}</span> : label;
+  };
   const subtitle = hasTwoChips
-    ? `${formatStars(currentStars, maxStars)} / ${formatStars(secondStars, maxStars)}`
+    ? <>{rankLabel(currentStars, starLimit)} / {rankLabel(secondStars, secondStarLimit)}</>
     : isMatrix
-      ? `${isSplit ? 2 : currentCount}pc • ${formatStars(currentStars, 3)}`
-      : formatStars(currentStars, maxStars);
+      ? `${isSplit ? 2 : currentCount}pc • ${formatStars(currentStars, maxStars)}`
+      : rankLabel(currentStars, starLimit);
 
   const singleNum = parseSlotNumber(currentStars);
   const singleCanDecrease = singleNum === null || singleNum > 0;
@@ -255,13 +192,13 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
         <>
           {renderChipSection(
             0,
-            isMatrix ? `Chip 1 (Back): ${chipNames[0]}` : `Weapon 1 (Back): ${chipNames[0]}`,
+            (isMatrix ? strings.chipFallback1 : strings.weaponFallback1) + " · " + chipNames[0],
             isMatrix ? strings.changeChip1 : strings.changeWeapon1,
             currentStars
           )}
           {renderChipSection(
             1,
-            isMatrix ? `Chip 2 (Front): ${chipNames[1]}` : `Weapon 2 (Front): ${chipNames[1]}`,
+            (isMatrix ? strings.chipFallback2 : strings.weaponFallback2) + " · " + chipNames[1],
             isMatrix ? strings.changeChip2 : strings.changeWeapon2,
             secondStars
           )}
@@ -273,12 +210,13 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
             </div>
           )}
         </>
+      ) : !isMmoWeapon ? (
+        renderChipSection(chipIndex, strings.advancementLevel, '', currentStars)
       ) : (
         <div className={styles.popSection}>
-          <div className={isMmoWeapon ? styles.popMmoAdvancementHeader : undefined}>
+          <div className={styles.popMmoAdvancementHeader}>
             <span className={styles.popLabel}>{strings.advancementLevel}</span>
-            {isMmoWeapon && (
-              <div className={styles.popMmoStepControls}>
+            <div className={styles.popMmoStepControls}>
                 <button
                   type="button"
                   className={styles.popStepper}
@@ -297,21 +235,9 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
                 >
                   +
                 </button>
-              </div>
-            )}
+            </div>
           </div>
-          <div className={isMmoWeapon ? styles.popMmoStarGrid : styles.popRow}>
-            {!isMmoWeapon && (
-              <button
-                type="button"
-                className={styles.popStepper}
-                disabled={!singleCanDecrease}
-                aria-label={strings.decreaseTitle}
-                onClick={() => onSelectStars(singleNum !== null ? Math.max(0, singleNum - 1) : 0, chipIndex)}
-              >
-                &minus;
-              </button>
-            )}
+          <div className={styles.popMmoStarGrid}>
             {Array.from({ length: maxStars + 1 }, (_, i) => i).map((st) => {
               const isActive = singleNum !== null ? singleNum === st : String(st) === String(currentStars).trim();
               return (
@@ -326,26 +252,10 @@ export const CompStarPopover: React.FC<CompStarPopoverProps> = ({
                 </button>
               );
             })}
-            {!isMmoWeapon && (
-              <button
-                type="button"
-                className={styles.popStepper}
-                disabled={!singleCanIncrease}
-                aria-label={strings.increaseTitle}
-                onClick={() => onSelectStars(singleNum !== null ? Math.min(maxStars, singleNum + 1) : maxStars, chipIndex)}
-              >
-                +
-              </button>
-            )}
           </div>
-          <CustomStarInput
-            value={currentStars}
-            max={maxStars}
-            label={strings.customStarsLabel}
-            onCommit={(v) => onSelectStars(v, chipIndex)}
-          />
         </div>
       )}
+      {children}
     </CompPopover>
   );
 };

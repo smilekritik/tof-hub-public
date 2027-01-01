@@ -1030,48 +1030,6 @@
   padding: 0.6875rem 0.8125rem;
 }
 
-/* Legacy OoW socket marker: six dim points with the active buff slot glowing. */
-.slotMark {
-  position: absolute;
-  top: 0.625rem;
-  left: 0.4375rem;
-  z-index: 2;
-  display: block;
-  width: 0.9375rem;
-  height: 0.8125rem;
-  transform: translate(-0.125rem, -0.125rem);
-  pointer-events: none;
-}
-
-.slotMarkDot {
-  position: absolute;
-  display: block;
-  box-sizing: border-box;
-  width: 0.1875rem;
-  height: 0.1875rem;
-  border: 1px solid rgba(221, 235, 238, 0.72);
-  border-radius: 62.4375rem;
-  background: rgba(180, 196, 201, 0.34);
-}
-
-.slotMarkDot1 { left: 0.1875rem; top: 0; }
-.slotMarkDot2 { right: 0.1875rem; top: 0; }
-.slotMarkDot3 { left: 0; top: 0.3125rem; }
-.slotMarkDot4 { right: 0; top: 0.3125rem; }
-.slotMarkDot5 { left: 0.1875rem; bottom: 0; }
-.slotMarkDot6 { right: 0.1875rem; bottom: 0; }
-
-.slotMarkType1 .slotMarkDot1,
-.slotMarkType2 .slotMarkDot2,
-.slotMarkType3 .slotMarkDot3,
-.slotMarkType4 .slotMarkDot4,
-.slotMarkType5 .slotMarkDot5,
-.slotMarkType6 .slotMarkDot6 {
-  border-color: #c8f7fa;
-  background: #6edbe4;
-  box-shadow: 0 0 0.375rem rgba(82, 220, 232, 0.72);
-}
-
 .affixIconGap {
   width: 1.875rem;
   height: 1.875rem;

@@ -1,6 +1,6 @@
-import {DRAFT_KEY} from '../build/model';
+import {DRAFT_KEY} from '../build/draft-key';
 
-const OWNER_KEY='tof-imported-owner-v1';
+export const OWNER_KEY='tof-imported-owner-v1';
 export const OWNER_CHANGED='tof-imported-owner-changed';
 export interface BrowserOwner {uid:string;nickname:string|null}
 function owner(value:unknown):BrowserOwner|null {

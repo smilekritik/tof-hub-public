@@ -179,6 +179,7 @@ export function adaptCompCatalog(raw: any): CompCatalogView {
 
   return {
     generatedAt: raw.generatedAt,
+    advancement: raw.advancement,
     totalSimulacra: raw.totalSimulacra ?? simulacra.length,
     totalMatrices: raw.totalMatrices ?? matrices.length,
     totalRelics: raw.totalRelics ?? relics.length,

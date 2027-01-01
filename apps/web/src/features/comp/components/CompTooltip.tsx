@@ -2,12 +2,57 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {GameRichText} from '@tof-hub/ui';
+import { isSynthesisLabel } from '../format';
 import styles from '../comp.module.css';
+import tipStyles from './slot-tip.module.css';
 
-export function relicTooltip(title:string, rank:number, quality:string | undefined, desc:string, effects:{level:number;desc:string}[]) {
-  return JSON.stringify({
-    title, relic:true,
-    subtitle:["R"+rank,quality].filter(Boolean).join(" · "),
+export type TipEffect = {
+  effect: string;
+  elements?: { name: string; icon?: string }[];
+};
+
+function EffectText({ effect, elements }: TipEffect) {
+  return (
+    <>
+      {effect}
+      {elements?.map(({ name, icon }, index) => (
+        <React.Fragment key={name}>
+          {index ? " / " : " · "}
+          <span className={tipStyles.element}>{icon && <img src={icon} alt="" />}{name}</span>
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+interface CompTipPayload extends Partial<TipEffect> {
+  title?: string;
+  subtitle?: string;
+  advancement?: string;
+  synthesis?: number;
+  icon?: string;
+  trait?: boolean;
+  monochrome?: boolean;
+  category?: string;
+  attribute?: string;
+  gain?: { value: string; label: string };
+  contributions?: (TipEffect & { name: string; value: string })[];
+  value?: string;
+  desc?: string;
+  rank?: number;
+  sections?: CompTipPayload[];
+  relic?: boolean;
+}
+
+export function slotTooltip(data: CompTipPayload) {
+  return JSON.stringify(data);
+}
+
+export function relicTooltip(title:string, rank:number, quality:string | undefined, desc:string,
+  effects:{level:number;desc:string}[], header: Pick<CompTipPayload, 'icon' | 'category' | 'value' | 'effect' | 'gain' | 'contributions'>) {
+  return slotTooltip({
+    ...header, title, relic:true,
+    attribute:["R"+rank,quality].filter(Boolean).join(" · "),
     desc,
     sections:effects.filter(effect => effect.level <= rank).map(effect => ({
       subtitle:"R"+effect.level,desc:effect.desc
@@ -15,14 +60,24 @@ export function relicTooltip(title:string, rank:number, quality:string | undefin
   });
 }
 
-interface CompTipPayload {
-  title?: string;
-  subtitle?: string;
-  desc?: string;
-  extra?: string;
-  rank?: number;
-  sections?: CompTipPayload[];
-  relic?: boolean;
+function TipHeader({ data }: { data: CompTipPayload }) {
+  return (
+    <div className={tipStyles.source} data-encounter={data.monochrome || undefined} data-trait={data.trait || undefined}>
+      {data.icon && <img src={data.icon} alt="" />}
+      <div>
+        <strong>{data.title}</strong>
+        {data.subtitle}
+        {data.advancement && <>{data.subtitle && " · "}<b className={tipStyles.advancement}>{data.advancement}</b></>}
+        {data.synthesis && <> · <b className={styles.synthesisText}>S{data.synthesis}</b></>}
+      </div>
+      {(data.category || data.attribute) && (
+        <div className={tipStyles.category}>
+          {data.category && <b>{data.category}</b>}
+          {data.attribute && <b className={isSynthesisLabel(data.attribute) ? styles.synthesisText : undefined}>{data.attribute}</b>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function position(box: HTMLDivElement, x: number, y: number) {
@@ -50,7 +105,7 @@ interface CompTooltipProps {
 /**
  * Floating slot tooltip (parity with legacy #comp-tooltip).
  * Follows the mouse over any [data-comp-tip] element carrying a JSON payload
- * { title, subtitle, desc, extra }. Suppressed on touch devices and while
+ * from slotTooltip. Suppressed on touch devices and while
  * the picker modal or a quick popover is open. The text is rendered by React (no HTML strings).
  */
 export const CompTooltip: React.FC<CompTooltipProps> = ({ suppressed }) => {
@@ -117,7 +172,7 @@ export const CompTooltip: React.FC<CompTooltipProps> = ({ suppressed }) => {
       if (!json) return;
       try {
         const data = JSON.parse(json) as CompTipPayload;
-        if (!data.title && !data.subtitle && !data.desc && !data.extra && !data.sections?.length) return;
+        if (!data.title && !data.sections?.length) return;
         pointer.current = { x, y };
         setTip(data);
       } catch {
@@ -170,15 +225,27 @@ export const CompTooltip: React.FC<CompTooltipProps> = ({ suppressed }) => {
 
   return (
     <div ref={ref} data-relic={tip?.relic} className={`${styles.compTooltip} ${tip ? styles.tipVisible : ''}`.trim()} role={tip ? 'tooltip' : undefined} aria-hidden={!tip}>
-      {tip?.title && <div className={styles.tipTitle}>{tip.title}</div>}
-      {tip?.subtitle && <div className={styles.tipSubtitle}>{tip.subtitle}</div>}
+      {tip?.title && <TipHeader data={tip} />}
+      {tip?.contributions && (
+        <div className={tipStyles.contributions}>
+          {tip.contributions.map(({ name, effect, elements, value }, i) => (
+            <div key={i}>
+              <span>{name && name + " · "}<span><EffectText effect={effect} elements={elements} /></span></span>
+              <span aria-hidden="true">→</span>
+              <b>{value}</b>
+            </div>
+          ))}
+        </div>
+      )}
+      {tip?.gain && <div className={tipStyles.value} data-gain><b>{tip.gain.value}</b>{" "}{tip.gain.label}</div>}
+      {tip?.value && <div className={tipStyles.value}><b className={isSynthesisLabel(tip.value) ? styles.synthesisText : undefined}>{tip.value}</b>{" "}{tip.effect && <EffectText effect={tip.effect} elements={tip.elements} />}</div>}
       {tip?.desc && <GameRichText className={styles.tipDesc} text={tip.desc} rank={tip.rank}/>}
-      {tip?.extra && <GameRichText className={`${styles.tipDesc} ${styles.tipHighlight}`} text={tip.extra} rank={tip.rank}/>}
-      {tip?.sections?.map((section,index)=><div key={index} className={tip.relic ? styles.tipRank : undefined}>
-        {section.title && <div className={styles.tipTitle}>{section.title}</div>}
-        <div className={styles.tipSubtitle}>{section.subtitle}</div>
-        <GameRichText className={styles.tipDesc} text={section.desc} rank={section.rank}/>
-      </div>)}
+      {tip?.sections?.map((section,index) => (
+        <div key={index} className={tip.relic ? styles.tipRank : styles.tipSection}>
+          {section.title ? <TipHeader data={section} /> : <b className={styles.tipSubtitle}>{section.subtitle}</b>}
+          {section.desc && <GameRichText className={styles.tipDesc} text={section.desc} rank={section.rank}/>}
+        </div>
+      ))}
     </div>
   );
 };

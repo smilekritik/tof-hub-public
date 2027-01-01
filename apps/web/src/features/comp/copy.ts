@@ -114,7 +114,6 @@ export interface CompStrings {
   count4Label: string;
   count2Label: string;
   splitLabel: string;
-  customStarsLabel: string;
   changeWeapon1: string;
   changeWeapon2: string;
   changeChip1: string;
@@ -127,7 +126,6 @@ export interface CompStrings {
   relicRankTitle: string;
   relicAdvancement: string;
   rankRange: string;
-  customRankLabel: string;
   // Role popover
   roleSelectorAria: string;
   playerRole: string;
@@ -246,7 +244,6 @@ export const COMP_STRINGS_EN: CompStrings = {
   count4Label: '4pc Set',
   count2Label: '2pc Set',
   splitLabel: '2+2 Set',
-  customStarsLabel: 'Custom Stars:',
   changeWeapon1: 'Change 1',
   changeWeapon2: 'Change 2',
   changeChip1: 'Change Chip 1',
@@ -258,7 +255,6 @@ export const COMP_STRINGS_EN: CompStrings = {
   relicRankTitle: 'Relic Rank',
   relicAdvancement: 'Relic Advancement',
   rankRange: 'Rank (R0 – R5)',
-  customRankLabel: 'Custom Rank:',
   roleSelectorAria: 'Player Role Selector',
   playerRole: 'Player Role',
   roleCustom: 'Custom',
@@ -375,7 +371,6 @@ export const COMP_STRINGS_RU: CompStrings = {
   count4Label: '4pc Set',
   count2Label: '2pc Set',
   splitLabel: '2+2 Set',
-  customStarsLabel: 'Количество звёзд:',
   changeWeapon1: 'Сменить 1',
   changeWeapon2: 'Сменить 2',
   changeChip1: 'Change Chip 1',
@@ -387,7 +382,6 @@ export const COMP_STRINGS_RU: CompStrings = {
   relicRankTitle: 'Ранг реликвии',
   relicAdvancement: 'Улучшение реликвии',
   rankRange: 'Ранг (R0 – R5)',
-  customRankLabel: 'Ранг реликвии:',
   roleSelectorAria: 'Выбор роли игрока',
   playerRole: 'Роль игрока',
   roleCustom: 'Ручная',

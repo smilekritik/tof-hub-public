@@ -21,9 +21,17 @@ module.exports=function buildCaptureFood({raw,pub,effects}) {
     const attackPercentBonuses=verified.filter(modifier=>modifier.kind==='percent').map(modifier=>({elements:modifier.elements,values:[modifier.magnitude]}));
     const flatAttackBonuses=verified.filter(modifier=>modifier.kind==='flat').map(modifier=>({elements:modifier.elements,value:modifier.magnitude}));
     const name=Object.fromEntries(['en','ru'].map(locale=>[locale,names[locale][id]?.name||id]));
-    const description=Object.fromEntries(['en','ru'].map(locale=>[locale,[names[locale][id]?.[`description_${locale}`],...verified.map(modifier=>`${modifier.elements.join(' / ')} ATK${modifier.kind==='percent'?'%':''}: +${modifier.kind==='percent'?modifier.magnitude*100+'%':modifier.magnitude}`),...(modifiers.some(modifier=>modifier.magnitude===null)?[locale==='ru'?'Часть бонусов не участвует в расчёте: нет подтверждённого значения.':'Some bonuses are not modeled: their values are unavailable.']:[])].filter(Boolean).join('<br>')]));
+    const description=Object.fromEntries(['en','ru'].map(locale=>[locale,[names[locale][id]?.[`description_${locale}`],...verified.map(modifierLabel),...(modifiers.some(modifier=>modifier.magnitude===null)?[locale==='ru'?'Часть бонусов не участвует в расчёте: нет подтверждённого значения.':'Some bonuses are not modeled: their values are unavailable.']:[])].filter(Boolean).join('<br>')]));
     const icon=names.en[id]?.icon??'';
     items.push({id,name,icon,description,attackPercentBonuses,flatAttackBonuses,elements:[...new Set(modifiers.flatMap(modifier=>modifier.elements))]});
   }
   return {items,bindings,provenance:{relativePath,table:'ItemConfigs',fields:['row key','ItemType','Buffs[].BuffClass.AssetPathName'],modifiers:'temporary-attack-effects.json effects[].modifiers; only constant GE modifiers, no inference from unused ModifyData fields'}};
 };
+
+// Keep the raw ratios for calculations. Match the precision of Build's ATK labels.
+function modifierLabel({elements,kind,magnitude}) {
+  const percent=kind==='percent';
+  const display=percent?Number((magnitude*100).toFixed(6))+'%':magnitude;
+  return `${elements.join(' / ')} ATK${percent?'%':''}: +${display}`;
+}
+module.exports.modifierLabel=modifierLabel;

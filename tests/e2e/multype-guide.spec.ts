@@ -1,5 +1,25 @@
 import { test, expect } from "@playwright/test";
 
+test("the first guide click stops the highlight in both tools and after reload", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const calculator = await context.newPage();
+  for (const tab of [page, calculator]) await tab.emulateMedia({ reducedMotion: "no-preference" });
+  const links = [page, calculator].map(tab => tab.locator('a[href="/datamine/multype/guide/"]').first());
+  const animations = () => Promise.all(links.map(link =>
+    link.evaluate(el => getComputedStyle(el, "::before").animationName !== "none")
+  ));
+  await page.goto("/datamine/multype/", { waitUntil: "domcontentloaded" });
+  await calculator.goto("/tools/multiplier/", { waitUntil: "domcontentloaded" });
+  await expect.poll(animations, { timeout: 45_000 }).toEqual([true, true]);
+  const popup = calculator.waitForEvent("popup");
+  await links[1]!.click();
+  await (await popup).close();
+  await expect.poll(animations).toEqual([false, false]);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(links[0]!).toBeVisible();
+  expect(await animations()).toEqual([false, false]);
+});
+
 for (const locale of ["en", "ru"] as const) {
   for (const width of [1440, 390, 320]) {
     test(`Multype guide restored: ${locale}, ${width}px`, async ({ page, context, baseURL }) => {

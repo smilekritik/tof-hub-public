@@ -1,0 +1,50 @@
+{
+  "/Game/Resources/CoreBlueprints/DataTable/Skill/WeaponDes/BrushDes.BrushDes": {
+    "Buff_BrushFire_SSR_Level1_des": {
+      "rows": [
+        "BrushLevel1FireJieSuan"
+      ],
+      "balanceNamespace": "BrushBalanceDes",
+      "ru": "При попадании воробьиное перо наносит по области дополнительный урон в размере {0}% суммарного урона от горения и поджога. Эффект «Огненный воробей» распространяется на ближайшие цели, а его длительность обновляется. Срабатывает раз в 5 сек.",
+      "de": "Trifft eine Sperlingsfeder ein Ziel, verursacht sie zusätzlichen Flächenschaden in Höhe von {0}% des gesamten Brenn- und Entzündungsschadens. Sperlingsbrand breitet sich auf nahe Ziele aus und seine Dauer wird erneuert. Löst einmal alle 5 Sek. aus.",
+      "es": "Al golpear a un objetivo, una pluma de gorrión inflige daño de área adicional equivalente al {0}% del daño total de quemadura e ignición. Extiende el efecto de quemadura del gorrión a objetivos cercanos y renueva su duración. Se activa una vez cada 5 s.",
+      "fr": "Quand une plume de moineau touche une cible, elle inflige des dégâts de zone supplémentaires égaux à {0} % du total des dégâts de brûlure et d’incendie. La brûlure du moineau se propage aux cibles proches et sa durée est réinitialisée. Se déclenche une fois toutes les 5 s.",
+      "pt": "Ao atingir um alvo, uma pena de pardal causa dano em área adicional equivalente a {0}% do dano total de queimadura e ignição. Espalha a queimadura do pardal para alvos próximos e renova sua duração. Ativa uma vez a cada 5 s."
+    },
+    "Buff_BrushFire_SSR_Level3_des": {
+      "rows": [
+        "BrushLevel3ReceverHP",
+        "BrushLevel3ReceverHPClient"
+      ],
+      "balanceNamespace": "BrushBalanceDes",
+      "ru": "Если осталось меньше 50% ОЗ, каждые 0,5 сек. расходуется 1 воробьиное перо и восстанавливается {0}% от максимума ОЗ (в одиночной игре — {1}%). Эффект действует до полного восстановления ОЗ или пока не закончатся перья. Работает и в дополнительной ячейке.",
+      "de": "Unter 50% der max. LP wird alle 0,5 Sek. eine Sperlingsfeder verbraucht, um {0}% der max. LP wiederherzustellen (solo {1}%). Endet bei vollen LP oder wenn keine Federn mehr übrig sind. Auch im Neben-Slot aktiv.",
+      "es": "Con menos del 50% de los PS máximos, consume 1 pluma de gorrión cada 0,5 s para recuperar el {0}% de los PS máximos ({1}% en solitario) hasta recuperar todos los PS o agotar las plumas. También funciona en la ranura secundaria.",
+      "fr": "En dessous de 50 % des PV max, consomme 1 plume de moineau toutes les 0,5 s pour restaurer {0} % des PV max ({1} % en solo) jusqu’à récupération complète ou épuisement des plumes. Fonctionne aussi dans l’emplacement secondaire.",
+      "pt": "Com menos de 50% dos PV máximos, consome 1 pena de pardal a cada 0,5 s para recuperar {0}% dos PV máximos ({1}% no modo solo) até recuperar todos os PV ou esgotar as penas. Também funciona no espaço secundário."
+    },
+    "Buff_BrushFire_SSR_Level5_des": {
+      "rows": [
+        "BrushLevel5YN",
+        "BrushLevel5MiansiCD"
+      ],
+      "balanceNamespace": "BrushBalanceDes",
+      "ru": "При получении смертельного урона один раз предотвращает гибель и ненадолго даёт невосприимчивость к урону. Мгновенно даёт 60 воробьиных перьев и {0} ед. заряда оружия. Срабатывает раз в {1} сек. Работает и в дополнительной ячейке.",
+      "de": "Verhindert einmal tödlichen Schaden, gewährt kurzzeitig Schadensimmunität und verleiht sofort 60 Sperlingsfedern und {0} Waffenladung. Löst einmal alle {1} Sek. aus. Auch im Neben-Slot aktiv.",
+      "es": "Evita una vez el daño letal y otorga una breve inmunidad al daño. Obtienes al instante 60 plumas de gorrión y {0} de carga de arma. Se activa una vez cada {1} s. También funciona en la ranura secundaria.",
+      "fr": "Évite une fois les dégâts mortels et confère une brève immunité aux dégâts. Octroie immédiatement 60 plumes de moineau et {0} points de charge d’arme. Se déclenche une fois toutes les {1} s. Fonctionne aussi dans l’emplacement secondaire.",
+      "pt": "Evita o dano letal uma vez e concede uma breve imunidade a dano. Concede imediatamente 60 penas de pardal e {0} de carga de arma. Ativa uma vez a cada {1} s. Também funciona no espaço secundário."
+    },
+    "Buff_BrushFire_SSR_Level6_des": {
+      "rows": [
+        "BrushLevel6FireExtraAtkUP"
+      ],
+      "balanceNamespace": "BrushBalanceDes",
+      "ru": "В состоянии «Ультра» урон от огня дополнительно увеличивается на {0}%.",
+      "de": "Im Extrem-Zustand steigt der Flammenschaden zusätzlich um {0}%.",
+      "es": "En estado de Apogeo, el daño de fuego aumenta un {0}% adicional.",
+      "fr": "En état d’apogée, les dégâts de flamme augmentent de {0} % supplémentaires.",
+      "pt": "No estado de Ápice, o dano de chama aumenta em mais {0}%."
+    }
+  }
+}

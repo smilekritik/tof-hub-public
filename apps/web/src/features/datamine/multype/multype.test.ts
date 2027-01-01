@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { ruleSourceKey } from './buff-source';
 import { describe, it, expect } from 'vitest';
 import { SUPPORTED_LOCALES } from '@tof-hub/i18n';
 import {
@@ -20,11 +22,58 @@ import {
   buildGlobalStats,
 } from './multype-domain';
 import { MULTYPE_COPY } from './multype-copy';
-import { linkSourceData, sourceData } from './source-data';
+import type { BuffCatalog } from '@tof-hub/game-domain';
+import { linkSourceData, projectMultiplierRules, sourceData } from './source-data';
 import type { BuffSource, MultypeSourceCatalog } from './multype-types';
 import { attributeLabel, buffAttributeRows, categoryLabel, CATEGORY_LABELS_RU } from './multype-labels';
 
 describe('Multype Datamine Feature', () => {
+  it('links Inhabit, Bygone and serum aliases to their exact runtime columns', () => {
+    const load = (name: string) => JSON.parse(readFileSync(
+      new URL('../../../../public/game-data/runtime/' + name + '.json', import.meta.url), 'utf8'));
+    const db: BuffCatalog = load('multiplier');
+    const catalog: MultypeSourceCatalog = load('multype-sources');
+    const build = load('build-page');
+    const source = sourceData(null, null, null, 'en', {});
+    const rules = projectMultiplierRules(source, db, catalog, [], build);
+    const id = build.weaponMark.simulacrumId;
+    const mark = rules['weapon/' + id + '/a0'].find(rule => rule.display?.format === 'mark')!;
+    const owners = Object.fromEntries(mark.links!.map(([, , file]) =>
+      [file, [{kind: 'simulacra/gacha', id, slot: 'A0', name: 'Nan Yin'}]]));
+    const links = linkSourceData(owners, rules, source, catalog);
+    for (const [main, sub, file] of mark.links!) {
+      const row = links[ruleSourceKey(file, main, sub)].find(x => x.modelPassive === 'build');
+      expect(row?.aliases).toEqual(expect.arrayContaining(['Inhabit', 'Касание Тьмы']));
+    }
+    for (const [weapon, columns] of Object.entries(db.content!.weaponBonuses!.bygone)) {
+      for (const [main, sub, file] of columns) {
+        expect(links[ruleSourceKey(file, main, sub)].some(row => row.ruleKey === 'encounter/bygone/' + weapon)).toBe(true);
+      }
+    }
+    for (const serum of Object.values(db.content!.mentorGifts!)) {
+      for (const [main, sub, file] of serum.links!) {
+        expect(links[ruleSourceKey(file, main, sub)].some(row => row.ruleKey === serum.key)).toBe(true);
+      }
+    }
+  });
+
+  it('projects content only onto its scanned Gacha columns, without borrowing another weakness module', () => {
+    const source = sourceData(null, null, null, 'en', {});
+    const db = {content: {drops: [], mentor: {
+      key: 'encounter/mentor', stat: 'atk', pct: 10, en: 'Party required', skillName: {en: 'Mentor', ru: 'Наставник'},
+      links: [['NoModule', 'IceAtkMult', 'gift']],
+    }}} as unknown as BuffCatalog;
+    const rules = projectMultiplierRules(source, db, null, []);
+    const links = linkSourceData({}, rules, source);
+    const mapping = {NoModule: {IceAtkMult: ['gift']}, Other: {IceAtkMult: ['gift']}};
+    const run = (server: 'gacha' | 'mmo') => buildMultypeViewModel(mapping, {}, {
+      mode: 'calculator', server, purpose: 'attack', density: 'compact', search: 'Наставник',
+      mainFilter: 'all', subFilter: 'all', elementFilter: 'all',
+    }, 'en', {}, {}, rules, links).groups.flatMap(g => g.subColumns.flatMap(col => col.values));
+    expect(run('gacha')).toMatchObject([{displayLabel: 'Mentor', effectLabel: '+10% Element ATK'}]);
+    expect(run('mmo')).toEqual([]);
+  });
+
   it('uses the same short amounts in both crit damage columns without stripping tooltip context', () => {
     const hero = {kind: 'simulacra/gacha', id: 'hero', slot: 'A1', name: 'Hero', description: 'Crit damage.'};
     const mapping = {NoModule: {CritDam: ['base'], CritDamAdded: ['extra'], FinalCrit: ['rate']}};

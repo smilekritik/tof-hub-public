@@ -26,7 +26,19 @@ const GAP = 6;
 export function CompPopover({ anchorRect, width, ariaLabel, title, subtitle, className = '', onClose, children }: CompPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
-  useDismiss({ refs: [popoverRef], onDismiss: onClose });
+  const trigger = useRef<HTMLElement | null>(null);
+  useDismiss({ refs: [popoverRef, trigger], onDismiss(reason) {
+    if (reason === 'escape') trigger.current?.focus({ preventScroll: true });
+    onClose();
+  } });
+  const visible = position !== null;
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || active.getAttribute('aria-haspopup') !== 'dialog') return;
+    trigger.current = active;
+    popoverRef.current?.querySelector<HTMLElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }, [visible]);
 
   const left = typeof window === 'undefined' ? EDGE : Math.max(EDGE, Math.min(window.innerWidth - width - EDGE, anchorRect.left));
 

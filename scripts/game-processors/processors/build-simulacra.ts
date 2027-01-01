@@ -1,4 +1,4 @@
-import { readGameSourceFileSync, hasGameLocalizationSource, overlayGameLocalization } from './game-source-reader';
+import { gameLocalizationLocale, readGameSourceFileSync, hasGameLocalizationSource, overlayGameLocalization } from './game-source-reader';
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import ImageCopier from './image-copier';
 import { createLocalizationResolver, cleanHtmlTags } from './localization-resolver';
+import advancementTranslations from '../curated/info/simulacra/data/advancement-translations.json';
 import correctionData from '../curated/info/simulacra/data/resonance-corrections.json';
 
 function readJsonFile(filePath) {
@@ -807,6 +808,20 @@ export function coloredDescription(raw: string | undefined) {
   return found ? text.replace(/\\n|\r\n/g, '\n').trim() : '';
 }
 
+// Some language packs reuse MMO copy for Global upgrades. Only replace
+// the reviewed templates while they still have the incompatible parameters
+// or duplicate the corresponding MMO entry.
+function globalAdvancementText(text, locale, row, translations) {
+  const {Key: key, TableId: table} = row.RemouldDetail;
+  const correction = advancementTranslations[table]?.[key];
+  if (!correction?.[locale]) return text;
+  const params = row.RemouldDetailParams || [];
+  if (params.map(p => p.Curve?.RowName).join('|') !== correction.rows.join('|')) return text;
+  const hasExtraSlot = [...text.matchAll(/\{(\d+)\}/g)].some(match => Number(match[1]) >= params.length);
+  return hasExtraSlot || translations[correction.balanceNamespace]?.[key] === text
+    ? correction[locale] : text;
+}
+
 function resolveAdvancement({
   locResolver,
   fam,
@@ -876,8 +891,8 @@ function resolveAdvancement({
       if (tEn && tEn.toLowerCase() !== 'none' && tEn !== '无' && tEn.toLowerCase() !== 'нет') {
         chosenKey = rKey;
         chosenNs = starRow.RemouldDetail.TableId || 'WeaponUpgradeStarData';
-        rawTextEn = resEn.text;
-        rawTextRu = resRu?.text || rawTextEn;
+        rawTextEn = globalAdvancementText(resEn.text, gameLocalizationLocale() || 'en', starRow, en);
+        rawTextRu = resRu?.text ? globalAdvancementText(resRu.text, 'ru', starRow, ru) : rawTextEn;
       }
     }
   }
@@ -1011,6 +1026,8 @@ function resolveAdvancement({
         let rawVal = null;
         if (ct && efFileMap) {
           rawVal = findCurveValue(efFileMap, ct, rn);
+          if (rawVal == null) return match;
+          if (Object.hasOwn(multipliers, rn)) multipliers[rn] = rawVal;
         }
         if (rawVal === null || rawVal === undefined) {
           const curveRow = efRows?.[rn] || Object.entries(efRows || {}).find(([k]) => k.toLowerCase() === rn.toLowerCase())?.[1];
@@ -1180,39 +1197,60 @@ function formatVal(v) {
 
 function findCurveValue(efMap, curveTableStr, rowName, outMeta = null) {
   if (!efMap || !curveTableStr || !rowName) return null;
-  const m = curveTableStr.match(/([A-Za-z0-9_]+EffectFigure)/i) || curveTableStr.match(/([A-Za-z0-9_]+)\b/);
-  if (!m) return null;
-  const rawName = m[1].toLowerCase();
-  const cleanRaw = rawName.replace(/_(?:overseas?|os)$/i, '');
-  const cleanShort = cleanRaw.replace(/effectfigure$/i, '');
-
-  const candidates = [
-    cleanShort + '_overseas',
-    cleanShort + '_oversea',
-    cleanShort + '_os',
-    cleanRaw + '_overseas',
-    cleanRaw + '_oversea',
-    cleanRaw + '_os',
-    cleanShort,
-    cleanRaw,
-    rawName
-  ];
-
-  for (const cand of candidates) {
-    const table = efMap.get(cand);
-    if (table && table[rowName]) {
-      const row = table[rowName];
-      if (Array.isArray(row.Keys) && row.Keys.length > 0) {
-        if (outMeta && typeof outMeta === 'object') {
-          outMeta.isOverseas = /_(?:overseas?|os)$/i.test(cand);
-          outMeta.tableKey = cand;
-        }
-        return row.Keys[row.Keys.length - 1].Value;
-      }
-    }
+  // A regional tip can reference the base asset. Never substitute a
+  // same-named row from a different table or evaluate the last level for Lv. 1.
+  const name = curveTableStr.replace(/^CurveTable'|'$/gi, '').replace(/\\/g, '/');
+  const key = path.basename(name).split('.')[0].toLowerCase();
+  const table = efMap.get(key);
+  if (!table) return null;
+  const row = table[rowName] ?? Object.entries(table).find(([k]) => k.toLowerCase() === rowName.toLowerCase())?.[1];
+  const value = row?.Keys?.[0]?.Value ?? row?.DefaultValue;
+  if (!Number.isFinite(value) || Math.abs(value) >= 1e30) return null;
+  if (outMeta) {
+    outMeta.isOverseas = /_(?:overseas?|os)$/i.test(key);
+    outMeta.tableKey = key;
   }
+  return value;
+}
 
-  return null;
+export function resolvePassiveParameters(rowKey, descParams, exactFigures, efRows) {
+  // Resolve parameters from DescParam & EffectFigure
+  const matchedTips = [];
+  let anyOverseasWon = false;
+  if (descParams && Array.isArray(descParams)) {
+    descParams.forEach((dp, idx) => {
+      const ct = dp.Curve?.CurveTable?.ObjectName || dp.Curve?.CurveTable?.ObjectPath || '';
+      const rn = dp.Curve?.RowName;
+      if (typeof dp.Value === 'number' && (!rn || rn === 'None')) {
+        matchedTips.push({
+          key: `${rowKey}_param_${idx + 1}`,
+          levels: { 1: dp.Value },
+          source: 'DirectValue'
+        });
+        return;
+      }
+      const curveMeta: Record<string, any> = {};
+      let rawVal = findCurveValue(exactFigures, ct, rn, curveMeta);
+      if (!ct && rawVal == null) {
+        const curveRow = efRows?.[rn] || Object.entries(efRows || {}).find(([k]) => k.toLowerCase() === (rn || '').toLowerCase())?.[1];
+        rawVal = curveRow?.Keys?.[0]?.Value !== undefined ? curveRow.Keys[0].Value : (curveRow?.DefaultValue !== undefined && curveRow.DefaultValue < 1e30 ? curveRow.DefaultValue : null);
+      }
+      if (rawVal !== null && rawVal !== undefined) {
+        if (curveMeta.isOverseas) anyOverseasWon = true;
+        const mult = typeof dp.Value === 'number' ? dp.Value : 1;
+        const val = Math.round(rawVal * mult * 1000) / 1000;
+        matchedTips.push({
+          key: `${rowKey}_param_${idx + 1}`,
+          levels: { 1: val },
+          source: 'DescParam',
+          curveTable: ct,
+          rowName: rn,
+          isOverseas: !!curveMeta.isOverseas
+        });
+      }
+    });
+  }
+  return { matchedTips, anyOverseasWon };
 }
 
 function normalizeSkillFormulaSpacing(text) {
@@ -1261,6 +1299,8 @@ function formatSkillDescription(desc, skill, efRows = null, descParams = null) {
       matched = params.find(p => (p.key || '').endsWith(targetSuffix));
     }
 
+    const boundCurve = descParams?.[placeholderIdx]?.Curve;
+    if (!matched && boundCurve?.CurveTable && boundCurve.RowName && boundCurve.RowName !== 'None') return match;
     if (!matched && params[placeholderIdx]) {
       matched = params[placeholderIdx];
     }
@@ -1346,20 +1386,8 @@ function formatTraitDescription(desc, traitRow, efMap) {
     const curveTableName = curveObj?.CurveTable?.ObjectName || curveObj?.CurveTable?.ObjectPath || '';
     const rowName = curveObj?.RowName;
 
-    let rows = null;
-    if (curveTableName && efMap) {
-      const rawTable = curveTableName.includes("'") ? (curveTableName.match(/CurveTable'([^']+)'/)?.[1] || curveTableName) : curveTableName;
-      const cleanTable = rawTable.split('/').pop().split('.')[0].toLowerCase().replace(/_(?:overseas?|os)$/i, '').replace(/effectfigure$/i, '');
-      rows = efMap.get(cleanTable) ||
-             efMap.get(cleanTable.replace(/_oversea$/i, '')) ||
-             efMap.get(cleanTable.replace(/effectfigure(?:_oversea)?$/i, ''));
-    }
-
-    if (rows && rowName && rowName !== 'None') {
-      const curveRow = rows[rowName] || Object.entries(rows).find(([k]) => k.toLowerCase() === rowName.toLowerCase())?.[1];
-      const rawVal = curveRow?.Keys?.[0]?.Value !== undefined
-        ? curveRow.Keys[0].Value
-        : (curveRow?.DefaultValue !== undefined && curveRow.DefaultValue < 1e30 ? curveRow.DefaultValue : null);
+    if (curveTableName && rowName && rowName !== 'None') {
+      const rawVal = findCurveValue(efMap, curveTableName, rowName);
       if (typeof rawVal === 'number') {
         const finalVal = rawVal * mult;
         return String(Math.round(finalVal * 100) / 100);
@@ -3455,9 +3483,12 @@ function buildSimulacraDataset() {
 
   // 6. Discover EffectFigure Files (from zip and disk, Overseas curves registered and overriding base)
   const efFileMap = new Map<any, any>();
+  // Keep file identities separate from the merged families used by unbound skills.
+  const exactFigures = new Map<string, any>();
   const registerEfTable = (filename, rows) => {
     if (!rows || typeof rows !== 'object') return;
     const baseClean = path.basename(filename).replace(/\.json$/i, '').toLowerCase();
+    exactFigures.set(baseClean, rows);
     const isOverseas = /_(?:overseas?|os)$/i.test(baseClean);
     const cleanRaw = baseClean.replace(/_(?:overseas?|os)$/i, '');
     const shortName = cleanRaw.replace(/effectfigure$/i, '');
@@ -3974,7 +4005,7 @@ function buildSimulacraDataset() {
         rarity,
         efRows,
         tipsByDescKey,
-        efFileMap,
+        efFileMap: exactFigures,
         en,
         ru,
         enNsMap,
@@ -4543,42 +4574,7 @@ function buildSimulacraDataset() {
 
       const category = 'Passive';
 
-      // Resolve parameters from DescParam & EffectFigure
-      const matchedTips = [];
-      let anyOverseasWon = false;
-      if (geRow.DescParam && Array.isArray(geRow.DescParam)) {
-        geRow.DescParam.forEach((dp, idx) => {
-          const ct = dp.Curve?.CurveTable?.ObjectName || dp.Curve?.CurveTable?.ObjectPath || '';
-          const rn = dp.Curve?.RowName;
-          if (typeof dp.Value === 'number' && (!rn || rn === 'None')) {
-            matchedTips.push({
-              key: `${rowKey}_param_${idx + 1}`,
-              levels: { 1: dp.Value },
-              source: 'DirectValue'
-            });
-            return;
-          }
-          const curveMeta: Record<string, any> = {};
-          let rawVal = findCurveValue(efFileMap, ct, rn, curveMeta);
-          if (rawVal === null || rawVal === undefined) {
-            const curveRow = efRows?.[rn] || Object.entries(efRows || {}).find(([k]) => k.toLowerCase() === (rn || '').toLowerCase())?.[1];
-            rawVal = curveRow?.Keys?.[0]?.Value !== undefined ? curveRow.Keys[0].Value : (curveRow?.DefaultValue !== undefined && curveRow.DefaultValue < 1e30 ? curveRow.DefaultValue : null);
-          }
-          if (rawVal !== null && rawVal !== undefined) {
-            if (curveMeta.isOverseas) anyOverseasWon = true;
-            const mult = typeof dp.Value === 'number' ? dp.Value : 1;
-            const val = Math.round(rawVal * mult * 1000) / 1000;
-            matchedTips.push({
-              key: `${rowKey}_param_${idx + 1}`,
-              levels: { 1: val },
-              source: 'DescParam',
-              curveTable: ct,
-              rowName: rn,
-              isOverseas: !!curveMeta.isOverseas
-            });
-          }
-        });
-      }
+      const { matchedTips, anyOverseasWon } = resolvePassiveParameters(rowKey, geRow.DescParam, exactFigures, efRows);
 
       totalEntities++;
       const charKeys = [effectKey, baseKeyLower, avatarId, wKey, slug].filter(Boolean);
@@ -4765,10 +4761,10 @@ function buildSimulacraDataset() {
       }
     }
 
-    if (trait1DescEn) trait1DescEn = formatTraitDescription(trait1DescEn, trait1Row, efFileMap);
-    if (trait1DescRu) trait1DescRu = formatTraitDescription(trait1DescRu, trait1Row, efFileMap);
-    if (trait2DescEn) trait2DescEn = formatTraitDescription(trait2DescEn, trait2Row, efFileMap);
-    if (trait2DescRu) trait2DescRu = formatTraitDescription(trait2DescRu, trait2Row, efFileMap);
+    if (trait1DescEn) trait1DescEn = formatTraitDescription(trait1DescEn, trait1Row, exactFigures);
+    if (trait1DescRu) trait1DescRu = formatTraitDescription(trait1DescRu, trait1Row, exactFigures);
+    if (trait2DescEn) trait2DescEn = formatTraitDescription(trait2DescEn, trait2Row, exactFigures);
+    if (trait2DescRu) trait2DescRu = formatTraitDescription(trait2DescRu, trait2Row, exactFigures);
 
     if (!trait1NameEn) trait1NameEn = `${cNameEn} Trait I`;
     if (!trait1NameRu) trait1NameRu = trait1NameEn;

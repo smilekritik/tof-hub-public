@@ -107,6 +107,10 @@ node scripts/bootstrap.mjs
 
 Its size and SHA-256 are pinned in [`config/bootstrap.json`](config/bootstrap.json) and checked before anything is extracted.
 
+For PNG exports, place the browser build from [html-to-image 1.11.13](https://www.npmjs.com/package/html-to-image/v/1.11.13)
+(`dist/html-to-image.js` in the npm package) at `apps/web/public/vendor/dom-snapshot.js` before starting the web server.
+The file stays local. Its SHA-256 is `a90b42909d80964269ef6d5f3d1e4a5a7e2a4c263a5d2a76a9e7151901343262`.
+
 ### 3. Build ToF Exporter and run a full export
 
 ```powershell

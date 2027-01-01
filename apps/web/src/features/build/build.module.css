@@ -29,6 +29,7 @@
 .itemDetails h3 {font-weight:600;color:var(--color-text-primary,#edf2f8)}
 .itemDetails p {margin:0}
 .itemTooltip[role="tooltip"] {white-space:normal;width:max-content;max-width:min(calc(360 * var(--ui-unit)),calc(100vw - calc(16 * var(--ui-unit))));line-height:1.5}
+.itemTooltip[role="tooltip"] .inspectionMeta {color:#d4be93}
 .itemTooltipWide[role="tooltip"] {max-width:min(calc(520 * var(--ui-unit)),calc(100vw - calc(16 * var(--ui-unit))))}
 .itemEffects {display:grid;gap:calc(8 * var(--ui-unit));margin-top:calc(6 * var(--ui-unit))}
 .itemEffects>div>strong {font-size:calc(11 * var(--ui-unit));color:var(--color-text-secondary,#b3c0cd)}

@@ -47,6 +47,8 @@ export interface SquadPlayer {
   trait: string | null; // simulacrum ID or custom photo ID
   traitCustomText?: string;
   linkedId?:string;
+  /** Equipped weapon slug. Empty means removed, absent keeps legacy link defaults. */
+  markId?: string;
   weaponMode?: 'active' | 'passive';
   weapons: SquadWeaponSlot[];
   relics: SquadRelicSlot[];

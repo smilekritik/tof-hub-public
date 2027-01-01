@@ -2102,6 +2102,13 @@
     },
     {
       "category": "tables",
+      "pattern": "Hotta/Content/Resources/(Abilities/Buff/MonsterWeaknessBuff/ChaoYu/Buff_ChaoYu_(Ice|Fire|Thunder|Phy)|FB/WorldBoss/BorderWar/Buff_BorderWar_Weak(Ice|Fire|Thunder|Phy)|Abilities/Buff/Wormhole/monster/Worldboss_playerbuff_2)\\.uasset:json",
+      "type": "json",
+      "required": false,
+      "why": "Validate Bygone and FCE elemental vulnerabilities and the stacking FCE guild effect"
+    },
+    {
+      "category": "tables",
       "pattern": "Hotta/Content/Resources/Abilities/Buff/MonsterWeaknessBuff/BigSecret/[^/]+\\.uasset:json",
       "type": "json",
       "required": false,

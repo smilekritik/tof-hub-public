@@ -1,7 +1,7 @@
 'use client';
 
 import { type Locale } from '@tof-hub/i18n';
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { CompPopover } from './CompPopover';
 import { getCompStrings } from '../copy';
 import { parseSlotNumber } from '../format';
@@ -32,36 +32,9 @@ export const CompRankPopover: React.FC<CompRankPopoverProps> = ({
   onClose,
 }) => {
   const strings = getCompStrings(locale);
-  const isFocusedRef = useRef(false);
-  const [text, setText] = useState(String(currentRank ?? '5'));
-
-  useEffect(() => {
-    if (!isFocusedRef.current) {
-      setText(String(currentRank ?? '5'));
-    }
-  }, [currentRank]);
-
-
   const num = parseSlotNumber(currentRank);
   const canDecrease = num === null || num > 0;
   const canIncrease = num === null || num < 5;
-
-  const commitRank = (raw: string) => {
-    const trimmed = raw.trim();
-    if (!trimmed) {
-      onSelectRank(5);
-      setText('5');
-      return;
-    }
-    if (/^\d+$/.test(trimmed)) {
-      const parsed = parseInt(trimmed, 10);
-      onSelectRank(parsed);
-      setText(String(parsed));
-    } else {
-      onSelectRank(trimmed);
-      setText(trimmed);
-    }
-  };
 
   const ranks = [0, 1, 2, 3, 4, 5];
   const rankSub =
@@ -79,7 +52,7 @@ export const CompRankPopover: React.FC<CompRankPopoverProps> = ({
             className={styles.popStepper}
             disabled={!canDecrease}
             aria-label={strings.decreaseTitle}
-            onClick={() => onSelectRank(num !== null ? Math.max(0, num - 1) : 0)}
+            onClick={() => onSelectRank(num !== null ? Math.min(5, Math.max(0, num - 1)) : 0)}
           >
             &minus;
           </button>
@@ -92,6 +65,7 @@ export const CompRankPopover: React.FC<CompRankPopoverProps> = ({
             return (
               <button
                 key={rk}
+                aria-pressed={isActive}
                 type="button"
                 className={`${styles.popBtn} ${isActive ? `${styles.popBtnActive} ${RANK_ACTIVE_CLASS[rk] ?? ''}` : ''}`}
                 onClick={() => onSelectRank(rk)}
@@ -109,41 +83,6 @@ export const CompRankPopover: React.FC<CompRankPopoverProps> = ({
           >
             +
           </button>
-        </div>
-        <div className={styles.popInputWrap}>
-          <label className={styles.popLabel}>{strings.customRankLabel}</label>
-          <input
-            type="text"
-            className={styles.popNumInput}
-            value={text}
-            onFocus={() => {
-              isFocusedRef.current = true;
-            }}
-            onChange={(e) => {
-              const val = e.target.value;
-              setText(val);
-              const trimmed = val.trim();
-              if (trimmed) {
-                if (/^\d+$/.test(trimmed)) {
-                  onSelectRank(parseInt(trimmed, 10));
-                } else {
-                  onSelectRank(trimmed);
-                }
-              }
-            }}
-            onBlur={(e) => {
-              isFocusedRef.current = false;
-              commitRank(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                commitRank((e.target as HTMLInputElement).value);
-                (e.target as HTMLInputElement).blur();
-              }
-            }}
-            aria-label={strings.customRankLabel}
-            maxLength={16}
-          />
         </div>
       </div>
     </CompPopover>

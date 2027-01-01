@@ -1,5 +1,6 @@
 import snapshot from '@/features/datamine/multype/generated/snapshot.json';
 import synesthesia from '@/features/simulacra/generated/synesthesia-sources.json';
+import type { BuildCatalog } from '@/features/build/types';
 import type { BuffCatalog } from '@tof-hub/game-domain';
 import type { Metadata } from 'next';
 import { resolveServerLocale } from '@/lib/i18n/server';
@@ -39,7 +40,7 @@ export default async function MultypePage({
   const elementRaw = (first(params.element) || '').split(',')[0].toLowerCase();
   const loadDescriptions = (language: string) =>
     loadServerGameData<Record<string, string> | null>(language, 'runtime/multype-descriptions', {throwOnNotFound: false});
-  const [initialData, pets, matrices, catalog, multiplier, simulacra, relics, descriptions, fallback] = await Promise.all([
+  const [initialData, pets, matrices, catalog, multiplier, simulacra, relics, descriptions, fallback, build] = await Promise.all([
     loadServerMultype(locale, { throwOnNotFound: false }),
     loadServerPets(locale, { throwOnNotFound: false }),
     loadServerMatrices(locale, { throwOnNotFound: false }),
@@ -49,9 +50,10 @@ export default async function MultypePage({
     loadServerRelics(locale, { throwOnNotFound: false }),
     loadDescriptions(locale),
     locale === 'en' ? null : loadDescriptions('en'),
+    loadServerGameData<BuildCatalog | null>('', 'runtime/build-page', { throwOnNotFound: false }),
   ]);
   const data = sourceData(simulacra, matrices, relics, locale, {...fallback, ...descriptions}, locale === 'en' ? descriptions : fallback, catalog?.panels);
-  const rules = projectMultiplierRules(data, multiplier, catalog, synesthesia.links);
+  const rules = projectMultiplierRules(data, multiplier, catalog, synesthesia.links, build);
   // Module levels have independent IDs. Only merge IDs in the same catalog family.
   const modules = new Map<string, BuffSource['family']>();
   for (const family of (pets?.module_families ?? []) as unknown as PetModuleFamily[]) {

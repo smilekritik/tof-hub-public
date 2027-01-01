@@ -6,6 +6,7 @@ export type BuffStat =
   | "atk"
   | "common"
   | "flatAtk"
+  | "postAtk"
   | "final"
   | "taken"
   | "elemental"
@@ -33,6 +34,8 @@ export type BuffRule = {
   hitType?: "skill" | "discharge";
   grievous?: { factor: number; links: [string, string, string][] };
   bucket?: string;
+  /** Explicit Multype group for a simulated buff with no backing asset. */
+  damageModule?: string;
   from?: number;
   until?: number;
   elements?: string[];
@@ -42,12 +45,17 @@ export type BuffRule = {
   event?: boolean;
   /** An encounter or weapon position the current build cannot determine. */
   defaultOff?: boolean;
+  /** Preset assumptions only. Explicit trigger and stack selections take precedence. */
+  encounterCondition?: "multiple" | "perTarget" | "afterKill";
+  grantsWeakPoint?: boolean;
+  requiresWeakPoint?: boolean;
   skillName?: { en: string; ru: string };
   skillIcon?: string;
   soloOnly?: boolean;
   /** Personal role bonus for a party, replacing the solo value. */
   partyPct?: number;
   requiresWound?: boolean;
+  requiresReaction?: string;
   bossOnly?: boolean;
   recipientRoles?: string[];
   flatCap?: number;
@@ -104,6 +112,19 @@ export type TeamProtectionRule = Omit<BuffRule, "stat"> & {
 };
 export type CritTarget = { resistance: number; bonus?: number };
 export interface BuffCatalog {
+  content?: {
+    mentorGifts?: Record<"oow" | "bygone" | "fce" | "world" | "sequential" | "void", BuffRule>;
+    weaponBonuses?: {
+      mark: NonNullable<BuffRule["links"]>;
+      bygone: Record<string, NonNullable<BuffRule["links"]>>;
+      maxStars: number;
+      perStar: number;
+    };
+    weaknesses?: { bygone: BuffRule; fce: BuffRule; guild: BuffRule; waves: number[]; icons?: Record<string, string> };
+    mentor: BuffRule;
+    seasons: number[];
+    drops: { slot: number; rule: BuffRule }[];
+  };
   critPresets?: {
     oow?: { floor: number; resistance: number; bonus: number };
     raid?: { resistance: number };
@@ -121,19 +142,23 @@ export interface BuffCatalog {
 }
 /** Input is mitigation (percent), not raw DEF. See docs/tools/build/resistance-ignore-shred.md. */
 export function resistanceImpact(resistance: number, ignore: number, shred: number) {
-  if (!Number.isFinite(resistance) || resistance < 0 || resistance >= 100)
+  if (!Number.isFinite(resistance) || resistance >= 100)
     throw new RangeError("Invalid resistance");
   const remaining = (1 - ignore / 100) * (1 - shred / 100);
   const factor = 1 / (1 - (resistance / 100) * (1 - remaining));
   return { factor, effective: resistance * remaining * factor };
 }
 export interface BuffOwner {
+  encounter?: "oow" | "raid";
+  /** Explicit target weakness with no damage-taken modifier. */
+  weakPointElement?: string;
   baseAtk?: number;
   maxHp?: number;
   hasTechnique?: boolean;
   linkedId?: string;
   id: string;
   weapons: string[];
+  /** Same indices as weapons and elements. Empty slots have no role. */
   weaponRoles?: string[];
   activeSlot?: number;
   resonances?: string[];
@@ -150,6 +175,7 @@ export interface BuffSource {
 }
 export type BuffState =
   | "active"
+  | "weakPoint"
   | "position"
   | "hitType"
   | "missing"
@@ -164,6 +190,10 @@ export type BuffState =
   | "stacks"
   | "off";
 export interface BuffLine extends BuffSource {
+  /** Only set when removing this specific weakness also disables the Titan bonus. */
+  weakPointSourceId?: string;
+  /** Matching weapon of an allied tank, preferring Fortitude weapons. */
+  weakPointWeapon?: { owner: BuffOwner; index: number };
   /** Element used to evaluate this stat, including native ATK copied by Altered. */
   statElement?: string;
   additionalRank?: boolean;
@@ -177,7 +207,7 @@ export interface BuffLine extends BuffSource {
   count: number;
 }
 export function lineId(s: BuffSource) {
-  if (s.rule.reaction || s.slot === "encounter") return s.rule.group;
+  if (s.rule.reaction || s.source === "OoW") return s.rule.group;
   return JSON.stringify([
     s.owner.id,
     s.slot,
@@ -233,7 +263,7 @@ const elementColumns: Record<string, string> = {
 
 // A hit belongs to one element. Repeated links and files with five attributes
 // describe a single contribution. Group by the matched Multype column, never by file.
-function damageColumn(rule: BuffRule, element: string) {
+export function damageColumn(rule: BuffRule, element: string) {
   const stat = rule.stat;
   if (stat !== "final" && stat !== "elemental" && stat !== "taken") return;
   const prefix = elementColumns[element];
@@ -245,6 +275,7 @@ function damageColumn(rule: BuffRule, element: string) {
         : rule.elements?.length
           ? prefix + "AtkBeExtraUpMult"
           : "FinalDamageBeExtraUpMult";
+  if (rule.damageModule) return rule.damageModule + "::" + attribute;
   const modules = rule.links?.filter(([, key]) => key === attribute).map(([m]) => m) ?? [];
   // When one effect has several candidate links, prefer its own source module.
   const preferred = rule.key.startsWith("trait/")
@@ -263,6 +294,7 @@ function damageColumn(rule: BuffRule, element: string) {
 }
 
 export function damageGroupKey(s: BuffSource & { damageColumn?: string }) {
+  if (s.rule.key.startsWith("encounter/titan/")) return "elemental/build";
   return s.rule.stat + "/" + (s.damageColumn ?? s.rule.bucket ?? buffStackGroup(s));
 }
 // A link has a single recipient. Resolve it in roster order, independently of the viewed player.
@@ -337,6 +369,24 @@ export function buffValue({ rule: r, owner }: BuffSource) {
     return Math.min(r.pct, Math.max(0, owner.baseAtk) / r.baseAtkPerPercent);
   return r.flatAmount ?? r.flatCap ?? r.pct;
 }
+// Only Weak Point breaks normal slot priority. Keep party and slot order
+// within each tier, and never grant an ally credit for the target's own weakness.
+function weakPointWeapon(owners: Iterable<BuffOwner>, target: string, element: string) {
+  let preferred: BuffLine["weakPointWeapon"];
+  let fallback: BuffLine["weakPointWeapon"];
+  for (const owner of owners) {
+    if (owner.role !== "tank") continue;
+    for (const [index, elements] of owner.elements.entries()) {
+      if (!elements.includes(element)) continue;
+      const weapon = { owner, index };
+      if (owner.id === target) return weapon;
+      if (owner.weaponRoles?.[index] === "tank") preferred ??= weapon;
+      else fallback ??= weapon;
+    }
+  }
+  return preferred ?? fallback;
+}
+
 export function evaluateBuffs(
   sources: BuffSource[],
   target: string,
@@ -373,7 +423,12 @@ export function evaluateBuffs(
       : cap;
     if (r.previewCopies && r.stat === "final" && !limit) continue;
     // Peak scenario. Equipment, target and duplicate checks still gate each effect below.
-    const initial = r.conflict || r.stat === "unknown" || r.defaultOff ? 0 : limit;
+    let initial = r.defaultOff ? 0 : limit;
+    if (owner.encounter && r.encounterCondition) {
+      // OoW previews a pack at peak stacks. A raid starts on a lone boss with no prior kills.
+      initial = owner.encounter === "oow" ? limit : r.encounterCondition === "perTarget" ? 1 : 0;
+    }
+    if (r.conflict || r.stat === "unknown") initial = 0;
     const count = r.previewCopies && r.stat === "unknown"
       ? limit
       : Math.max(0, Math.min(limit, settings[r.sharedTrigger ? settingId(s) : id] ?? initial));
@@ -401,7 +456,7 @@ export function evaluateBuffs(
     const value = buffValue(s);
     const amount = r.stackTotals?.[count - 1] ?? value * units * (r.crystals ? 1 : count);
     // Altered copies native ATK. Damage, crit and resistance still use the hit element.
-    const statElement = fighter.inherited && (r.stat === "atk" || r.stat === "common" || r.stat === "flatAtk")
+    const statElement = fighter.inherited && (r.stat === "atk" || r.stat === "common" || r.stat === "flatAtk" || r.stat === "postAtk")
       ? fighter.inherited.element : element;
     const host = s.hostWeaponIndex ?? owner.weapons.indexOf(s.source.split("/")[1]!);
     let state: BuffState = "active";
@@ -427,7 +482,7 @@ export function evaluateBuffs(
     else if (composition && equipped < composition.count) state = "composition";
     else if (r.distinct && !(r.distinct.orWeapon && owner.weapons.includes(r.distinct.orWeapon))
       && new Set(owner.elements.map(es=>es[0]).filter(Boolean)).size < r.distinct.count
-      && !(r.distinct.orRoles && new Set(owner.weaponRoles).size>=r.distinct.count)) state="composition";
+      && !(r.distinct.orRoles && new Set(owner.weaponRoles?.filter(Boolean)).size>=r.distinct.count)) state="composition";
     else if (r.elements && !r.elements.includes(statElement)) state = "element";
     else if (r.position && (host < 0 || (host === owner.activeSlot) !== (r.position === "main"))) state = "position";
     else if (r.hitType && r.hitType !== hitType) state = "hitType";
@@ -469,6 +524,20 @@ export function evaluateBuffs(
     row.state = "active";
     winners.set(key, row);
   }
+  // A tank's matching weapon enables Weak Point without adding elemental vulnerability.
+  // Resolve after toggles and winner selection, independently for team and solo.
+  if (rows.some(row => row.rule.requiresWeakPoint)) {
+    const provider = weakPointWeapon(owners.values(), target, element);
+    const weakness = rows.find(row => row.rule.grantsWeakPoint && row.state === "active");
+    for (const row of rows) {
+      if (!row.rule.requiresWeakPoint || row.state !== "active") continue;
+      if (row.owner.weakPointElement === element) continue;
+      if (provider) {
+        if (!weakness && provider.owner.id !== row.owner.id) row.weakPointWeapon = provider;
+      } else if (weakness) row.weakPointSourceId = weakness.id;
+      else row.state = "weakPoint";
+    }
+  }
   return { rows, ...totalActiveBuffs(winners.values(), caps, critTarget, fighter) };
 }
 
@@ -492,21 +561,24 @@ export interface MultiplierFighter {
 }
 
 export function projectBuffStats(stats: {
-  common: number; flatAtk: number; atk: number; critRate: number; critDamage: number;
+  common: number; flatAtk: number; postAtk?: number; atk: number; critRate: number; critDamage: number;
   critIgnore?: number; critShred?: number;
 }, critTarget: CritTarget = { resistance: 0 }, fighter: MultiplierFighter = MULTIPLIER_FIGHTER) {
   const baseAttack = fighter.flatAttack + (fighter.universalAttack ?? 0) * stats.common / 100 + stats.flatAtk;
   const native = baseAttack * (1 + fighter.attackPercent + stats.atk / 100);
   const post = fighter.postPercentAttack ?? 0;
   const inherited = fighter.inherited;
-  const attack = (inherited ? (native + inherited.added) * (1 + inherited.percent) : native) + post;
+  const attack = (inherited ? (native + inherited.added) * (1 + inherited.percent) : native) + post + (stats.postAtk ?? 0);
   const referenceAttack = inherited?.reference ?? fighter.flatAttack * (1 + fighter.attackPercent) + post;
   // Keep the unbuffed comparison fixed when toggling an encounter buff.
   // Reductions apply to actual enemy resistance, not the net preset value.
   const initial = fighter.critChance * 100;
   const chance = (value: number) => Math.max(0, Math.min(100, value)) / 100;
   const baseline = chance(initial - critTarget.resistance);
-  const remaining = Math.max(0, critTarget.resistance - (stats.critIgnore ?? 0) - (stats.critShred ?? 0));
+  // A signed manual target can start below zero. Ignore and shred cannot
+  // create a negative resistance or amplify an existing vulnerability.
+  const remaining = critTarget.resistance < 0 ? critTarget.resistance
+    : Math.max(0, critTarget.resistance - (stats.critIgnore ?? 0) - (stats.critShred ?? 0));
   const rawChance = initial + (critTarget.bonus ?? 0) + stats.critRate - remaining;
   const critChance = chance(rawChance);
   const critBonus = fighter.critDamageBonus + stats.critDamage / 100;
@@ -519,7 +591,7 @@ export function projectBuffStats(stats: {
 
 /** Recompute columns and caps without promoting previously replaced effects. */
 export function totalActiveBuffs(rows: Iterable<BuffLine>, caps: BuffCatalog["caps"], critTarget: CritTarget = { resistance: 0 }, fighter: MultiplierFighter = MULTIPLIER_FIGHTER) {
-  const sums = { ignore: 0, shred: 0, atk: 0, common: 0, flatAtk: 0, critDamage: 0, critRate: 0, critShred: 0, critIgnore: 0 };
+  const sums = { ignore: 0, shred: 0, atk: 0, common: 0, flatAtk: 0, postAtk: 0, critDamage: 0, critRate: 0, critShred: 0, critIgnore: 0 };
   const buckets = new Map<string, { sum: number; lines: BuffLine[] }>();
   for (const row of rows) {
     if (row.state !== "active") continue;
@@ -534,6 +606,7 @@ export function totalActiveBuffs(rows: Iterable<BuffLine>, caps: BuffCatalog["ca
       r.stat === "atk" ||
       r.stat === "common" ||
       r.stat === "flatAtk" ||
+      r.stat === "postAtk" ||
       r.stat === "critDamage" ||
       r.stat === "critRate" ||
       r.stat === "critShred" ||
@@ -543,7 +616,12 @@ export function totalActiveBuffs(rows: Iterable<BuffLine>, caps: BuffCatalog["ca
     )
       sums[r.stat] += amount;
   }
-  const groups = [...buckets.entries()].map(([key, g]) => ({ key, ...g, factor: 1 + g.sum / 100 }));
+  // Build already supplies the base DMG% to expectedMultiplierHit. Only the
+  // incremental part belongs in the buff multiplier and in removal comparisons.
+  const groups = [...buckets.entries()].map(([key, g]) => {
+    const base = key === "elemental/build" ? (fighter.buildDamage ?? 0) * 100 : 0;
+    return { key, ...g, factor: 1 + g.sum / (100 + base) };
+  });
   const damage = { final: 1, elemental: 1, taken: 1 };
   for (const g of groups) {
     const stat = g.lines[0]!.rule.stat;

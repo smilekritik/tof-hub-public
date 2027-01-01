@@ -79,6 +79,8 @@ export function matchesBuffAttribute(
     shred: "DefMult",
     taken: "AtkBeExtraUpMult",
   };
+  // Build supplies food's fixed post-percent ATK separately from equipment attributes.
+  if (stat === "postAtk") return false;
   if (stat === "final") return attribute === "FinalDamageExtraUpMult";
   if (stat === "common") return attribute === "CommonAtkMult";
   if (stat === "enemyAtk" && !elements?.length && attribute === "CommonAtkMult") return true;

@@ -1,0 +1,55 @@
+{
+  "heading": {"en": "Weapon bonuses and damage calculations", "ru": "Бонусы оружия и расчёт урона"},
+  "changes": [
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/multiplier/",
+      "topic": {"en": "Builds and shared calculations", "ru": "Сборки и ссылки на расчёт"},
+      "text": {
+        "en": "Import your last Gacha build from Ranking or paste a public build link into a player’s Import dialog. Share the full calculation or just the team. Build hides weapons already in another slot.",
+        "ru": "Импортируйте последнюю сборку Gacha из рейтинга или вставьте ссылку на сборку в окно импорта игрока. Поделиться можно всем расчётом или только составом. В Build уже занятое оружие скрыто из списка для других слотов."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "FEATURE",
+      "href": "/tools/multiplier/",
+      "topic": {"en": "Content buffs", "ru": "Бафы контента"},
+      "text": {
+        "en": "Four-player presets load OoW and eight-player presets load Raid. Both include food, a shot and Adrenaline Serum. Other lets you choose weaknesses, FCE crew bonuses and Bygone stars for each weapon. Stars above A6 add damage only while that weapon is in hand. Custom buffs accept negative values.",
+        "ru": "Для четырёх игроков выбран режим OoW, для восьми — рейд. В пресетах уже есть еда, шот и адреналин. В разделе «Другое» можно задать уязвимости, бонус экипажа FCE и звёзды Былого для каждого оружия. Звёзды сверх A6 повышают урон, пока оружие в руках. В свои бафы можно вводить отрицательные значения."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "UI",
+      "href": "/tools/multiplier/",
+      "topic": {"en": "Equipment and player order", "ru": "Экипировка и порядок игроков"},
+      "text": {
+        "en": "Choose Nan Yin’s mark beside a player’s name in Comp or Damage multiplier. Standard Comp presets mark the newest DPS weapon. Lin and Fiona start at S6. Move a player to the top to calculate their damage. RES reduction follows the order shown and reports excess above the cap.",
+        "ru": "Выберите метку Нань Инь рядом с именем игрока в Comp или калькуляторе. В стандартных пресетах Comp у ДД отмечено самое новое оружие. Линь и Фиона начинают с S6. Для расчёта урона игрока перенесите его наверх. Срез сопротивления учитывается по порядку строк, избыток сверх лимита виден отдельно."
+      }
+    },
+    {
+      "section": "Tools",
+      "tag": "FIX",
+      "href": "/tools/multiplier/",
+      "topic": {"en": "Combat conditions", "ru": "Условия боя"},
+      "text": {
+        "en": "Weak Point and Damage Boost add to Build DMG%. If only a tank enables Weak Point, the tank’s gain compares the build with the same total levels in Damage Boost. The two-piece bonuses for Crow, Shiro, Cobalt-B, Tsubasa and Samir are active by default while holding the weapon with the set. Solo calculations exclude party buffs.",
+        "ru": "Weak Point и Damage Boost складываются с DMG% сборки. Если Weak Point активирует только танк, его вклад сравнивается с заменой всех уровней Weak Point на Damage Boost. Бонусы двух матриц Кроу, Широ, Кобальт-Б, Цубасы и Самир включены по умолчанию, пока оружие с комплектом в руках. Соло-расчёт исключает командные бафы."
+      }
+    },
+    {
+      "section": "Info",
+      "tag": "FIX",
+      "href": "/info/simulacra/",
+      "topic": {"en": "Matrix effects on Global", "ru": "Эффекты матриц на Global"},
+      "text": {
+        "en": "Corrected Fiona’s passives, Liu Huo’s advancements and both matrix sets. At 3★, Fiona’s 4-piece set gives the team 11.5% final damage with Benediction. Liu Huo at 6★ gains 14% flame damage in Pinnacle. Matrix hints distinguish equal numbers such as Saki Fuwa’s slow and frost vulnerability.",
+        "ru": "Исправлены пассивные навыки Фионы, улучшения Лю Хо и оба комплекта матриц. С резонансом исцеления четыре матрицы Фионы на 3★ дают отряду 11,5% финального урона. Лю Хо на 6★ получает 14% урона от огня в состоянии «Ультра». Подсказки различают одинаковые проценты в описаниях матриц, например замедление и ледяную уязвимость Саки Фувы."
+      }
+    }
+  ]
+}

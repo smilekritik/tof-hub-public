@@ -8,7 +8,7 @@ export function resolvePurpose(param: string | null, sub: string | null): Multyp
 
 // The catalog includes unmodelled effects, skills and synthesis links too.
 export function isCalculatorCatalog(kind: string) {
-  return kind === 'role' || kind === 'matrices' || kind.startsWith('simulacra/') || kind.startsWith('relics/');
+  return kind === 'role' || kind === 'content' || kind === 'matrices' || kind.startsWith('simulacra/') || kind.startsWith('relics/');
 }
 
 export function ruleSourceKey(file: string, main: string, sub: string) {
@@ -39,7 +39,7 @@ export function sourceIconKey({kind, id, slot}: BuffSource) {
 }
 
 export function sourceIconPath(source: BuffSource, icons: Record<string, string>, passive?: boolean) {
-  return passive ? source.skillIcon : icons[sourceIconKey(source)];
+  return passive ? source.skillIcon : icons[sourceIconKey(source)] ?? source.skillIcon;
 }
 
 // The catalog owns the mode. A shared buff file can have owners in both catalogs.
@@ -121,7 +121,7 @@ function traitLabel(level: number | undefined, range: string, locale: Locale) {
 
 export function buffLabel(source: BuffSource, locale: Locale, levelLabel?: string, calculator = false) {
   const ru = locale === 'ru';
-  if (source.kind === 'role') return (ru && source.ru) || source.name;
+  if (source.kind === 'role' || source.kind === 'content') return (ru && source.ru) || source.name;
   const kind = source.kind.split('/')[0].replace(/-mmo$/, '');
   if (kind === 'matrices' && source.carrier) {
     const [pieces, stars] = (levelLabel ?? buffSlot(source.slot, locale)).split(' · ');

@@ -22,6 +22,7 @@ export function multiplierStatLabels(locale: string): Record<BuffStat, string> {
     atk: t("Element ATK", "Стихийная ATK"),
     common: t("Universal base ATK", "Общая белая ATK"),
     flatAtk: t("Flat base ATK", "Базовая ATK, ед."),
+    postAtk: t("ATK after bonuses", "АТК после бонусов"),
     final: t("Final damage", "Финальный урон"),
     elemental: t("Elemental damage", "Стихийный урон"),
     taken: t("Damage taken by enemy", "Урон по цели"),

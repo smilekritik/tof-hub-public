@@ -57,6 +57,7 @@ import { EncounterBuffCard, EncounterRowChevron } from '../components/encounter-
 import { EncounterEffectCatalog } from '../components/encounter-effect-catalog';
 import { EnemyCombatStatIcon as CombatStatIcon, EnemyDetailsHeader, EnemyElementStats, EnemyHealthSummary, EnemyPrimaryStats, EnemyStatBadges, type EnemyPrimaryStat } from '../components/enemy-combat-details';
 import styles from './oow.module.css';
+import { OowSlotMark } from './oow-slot-mark';
 import {
   CHART_FONT_FAMILY,
   CHART_TITLE_FONT_WEIGHT,
@@ -1417,18 +1418,7 @@ export function OowView({ initialChartFloors, forecast, initialForecast, initial
 
                                     return (
                                       <EncounterBuffCard key={buff.id} name={buff.name} icon={bIcon} accent={accent} badge={buff.badge}
-                                        marker={buff.slot && (
-                                          <span
-                                            className={`${styles.slotMark} ${styles[`slotMarkType${buff.slot}`] || ''}`}
-                                            role="img"
-                                            aria-label={buff.slotLabel}
-                                            title={buff.slotLabel}
-                                          >
-                                            {Array.from({ length: 6 }, (_, index) => (
-                                              <span key={index} className={`${styles.slotMarkDot} ${styles[`slotMarkDot${index + 1}`] || ''}`} />
-                                            ))}
-                                          </span>
-                                        )} description={prediction && buff.description === buff.id
+                                        marker={buff.slot && <OowSlotMark slot={buff.slot} label={buff.slotLabel} />} description={prediction && buff.description === buff.id
                                           ? <>{localeText(currentLocale)('Description unavailable', 'Описание недоступно')} · <code>{buff.id}</code></>
                                           : buff.description} />
                                     );

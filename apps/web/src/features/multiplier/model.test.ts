@@ -21,15 +21,17 @@ import {
   calculate,
   compPreset,
   presetTeam,
+  presetLineup,
   effectRows,
   effectImpact,
+  stackingComparison,
   slotBreakdown,
   impactText,
   groupEffects,
   matrixStarLimit,
 } from "./model";
 
-import { PRESET_FROST_4P } from "../comp/presets";
+import { PRESET_LIST, PRESET_FROST_4P, PRESET_PHYSICAL_4P, PRESET_PHYSICAL_8P } from "../comp/presets";
 import { compPresetPath, deserializeSquadState } from "../comp/codecs";
 import { MATRIX_DISPLAY_ORDER } from "../build/matrix-attack";
 
@@ -50,11 +52,30 @@ function triggered(sources: BuffSource[], element = "Frost") {
   );
 }
 describe("Gacha multiplier", () => {
+  it.each(PRESET_LIST.filter(p => p.server === "standard"))(
+    "keeps the newest DPS weapon marked independently of the held slot in $id", preset => {
+      const { players } = presetLineup(preset, cat, db);
+      for (const p of players) {
+        const equipped = cat.weapons.filter(item => p.weapons.some(w => w.id === item.id));
+        if (equipped.filter(w => w.role === "dps").length < 2) continue;
+        // The Build catalog lists weapons newest first.
+        expect(p.markWeaponId).toBe(equipped[0].weaponId);
+        for (const [slot, weapon] of p.weapons.entries()) {
+          const effects = collect({ ...p, activeSlot: slot }, cat, db)
+            .filter(x => x.rule.key.endsWith("/inhabit"));
+          expect(effects).toHaveLength(weapon.id === equipped[0].id ? 1 : 0);
+        }
+      }
+    },
+  );
+
   it("shares the visible Comp lineup with partner links, synthesis and effective matrix ranks", () => {
     const team = presetTeam(PRESET_FROST_4P, cat).reverse();
     const support = team.find((p) => p.weapons.some((w) => w.id === "fiona"))!;
     const other = team.find((p) => p !== support)!;
     support.linkedId = other.id;
+    other.markWeaponId = cat.weapons.find(w => w.id === other.weapons[2].id)!.weaponId;
+    support.markWeaponId = undefined;
     support.synthesis = [{ id: "fiona", stage: 6 }];
     const w = support.weapons.find((item) => item.id === "fiona")!;
     w.stars = 6;
@@ -62,12 +83,14 @@ describe("Gacha multiplier", () => {
     w.matrices = [piece(a.id, 3), piece(b.id, 0), piece(a.id, 1), piece(b.id, 2)];
     other.weapons[0].matrices = [3, 1, 2, 2].map((stars) => piece(a.id, stars));
     const links = buffLinks(team.flatMap((p) => collect(p, cat, db)));
-    const url = compPresetPath(compPreset(team, links, "Test")!);
+    const url = compPresetPath(compPreset(team, links, "Test", cat)!);
     const state = deserializeSquadState(url)!;
     expect(state.mode).toBe(4);
     const restored = presetTeam(state, cat);
     expect(restored.map((p) => p.name)).toEqual(team.map((p) => p.name));
     const index = team.indexOf(support);
+    expect(restored[team.indexOf(other)].markWeaponId).toBe(other.markWeaponId);
+    expect(restored[index].markWeaponId).toBeUndefined();
     expect(restored[index].linkedId).toBe(restored[team.indexOf(other)].id);
     expect(restored[index].synthesis).toEqual(support.synthesis);
     expect(restored[index].relics).toEqual(support.relics);
@@ -76,8 +99,8 @@ describe("Gacha multiplier", () => {
     expect(slot.matrices.filter((m) => m.id === a.id)).toEqual([piece(a.id, 1), piece(a.id, 1)]);
     expect(slot.matrices.filter((m) => m.id === b.id)).toEqual([piece(b.id), piece(b.id)]);
     expect(state.players[team.indexOf(other)].weapons[0].matrix).toMatchObject({ count: 4, stars: 1 });
-    expect(compPreset([...team, player("5", "Ally")], links, "Test")?.mode).toBe(8);
-    expect(compPreset([...team, ...team, player("9", "Ally")], links, "Test")).toBeNull();
+    expect(compPreset([...team, player("5", "Ally")], links, "Test", cat)?.mode).toBe(8);
+    expect(compPreset([...team, ...team, player("9", "Ally")], links, "Test", cat)).toBeNull();
   });
   it("keeps Crow's combat window in a party while removing the solo trait bonus", () => {
     const p = player("me", "Crow");
@@ -246,6 +269,9 @@ describe("Gacha multiplier", () => {
 
   it("never converts unused crit resistance ignore into extra crit rate", () => {
     const stats = { atk: 0, flatAtk: 0, common: 0, critRate: 0, critDamage: 0, critIgnore: 15 };
+    expect(projectBuffStats(stats, { resistance: -10 })).toMatchObject({
+      remaining: -10, critChance: 0.85, critFactor: 1,
+    });
     expect(projectBuffStats(stats, { resistance: 0 })).toMatchObject({
       remaining: 0, critChance: 0.75, critFactor: 1,
     });
@@ -290,7 +316,7 @@ describe("Gacha multiplier", () => {
     expect(full.flatAtk).toBe(20000);
     expect(full.common).toBe(without.common);
     expect(full.multiplier / without.multiplier).toBeCloseTo(72500 / 52500);
-    expect(full.multiplier).toBeCloseTo(full.solo.multiplier * full.team);
+    expect(full.multiplier).toBeCloseTo(full.solo.multiplier * full.team!);
     expect(full.rows.filter((x) => x.rule.stat === "flatAtk" && x.state === "active")).toHaveLength(
       1,
     );
@@ -306,13 +332,29 @@ describe("Gacha multiplier", () => {
     owner.weapons[0].matrices = Array.from({ length: 4 }, () => piece("suit_SSR29", 3));
     const src = collect(owner, cat, db).filter((x) => x.source === "matrix/suit_SSR29");
     const out = calculate(src, "me", "Frost", {}, db);
-    expect(out.damage.final).toBeCloseTo(1.2);
+    expect(out.damage.final).toBeCloseTo(1.115);
     expect(out.rows.flatMap((x) => x.rule.links?.map((l) => l[2]))).toEqual([
       "Buff_Matrix_SSR62_level4_DamageUPEnCi.json",
     ]);
     expect(src.find((x) => x.rule.stat === "final" && !x.rule.team)?.rule.links?.[0][2]).toBe(
       "Buff_Matrix_SSR62_level4_DamageUP.json",
     );
+  });
+  it.each([
+    [0, 16, 17, 8.5],
+    [1, 18, 19, 9.5],
+    [2, 20, 21, 10.5],
+    [3, 22, 23, 11.5],
+  ])("uses the Global Fiona matrix bonuses at %i stars", (stars, attack, personal, team) => {
+    const owner = player("me", "Me");
+    owner.weapons = [weapon("fiona"), weapon("king")];
+    owner.weapons[0].skills = ["GA_FPlayerQueenSkill_Skill3", ""];
+    owner.weapons[0].matrices = Array.from({ length: 4 }, () => piece("suit_SSR29", stars));
+    const effects = () => collect(owner, cat, db).filter((x) => x.source === "matrix/suit_SSR29");
+    expect(effects().find((x) => x.rule.stat === "atk")?.rule.pct).toBeCloseTo(attack);
+    expect(effects().find((x) => x.rule.stat === "final" && !x.rule.team)?.rule.pct).toBe(personal);
+    owner.weapons[1] = weapon("kekelite");
+    expect(calculate(effects(), "ally", "Frost", {}, db).damage.final).toBeCloseTo(1 + team / 100);
   });
   it("preserves matrix ATK independently of Star of Oblivion shield bypass", () => {
     const owner = player("me", "Me");
@@ -850,6 +892,38 @@ describe("Gacha multiplier", () => {
     expect(partial.damage.final).toBeCloseTo(1.24);
     expect(partial.rows.filter((x) => x.state === "stacks")).toHaveLength(2);
   });
+  it("distinguishes losing all damage from comparing against a zero hit", () => {
+    const main = player("me", "Me");
+    main.content = { custom: { 1: { stat: "final", value: -100 }, 2: { stat: "atk", value: 10 } } };
+    const out = calculate(collect(main, cat, db), "me", "Frost", {}, db);
+    expect(out.multiplier).toBe(0);
+    expect(out.team).toBeNull();
+    const slots = slotBreakdown(out, "me", db);
+    const loss = slots.find(slot => slot.first.rule.stat === "final")!;
+    const attack = slots.find(slot => slot.first.rule.stat === "atk")!;
+    expect(impactText(loss.factor)).toBe("-100%");
+    expect(loss.contributions[0].gain).toBe(-100);
+    expect(impactText(attack.factor)).toBe("—");
+    expect(attack.contributions[0].gain).toBeNull();
+  });
+  it("measures the relative loss against the other active bonuses in the same damage group", () => {
+    const sample = collect({ ...player("me", "Me"), weapons: [weapon("ene")] }, cat, db)[0];
+    const source = (key: string, pct: number, bucket = "test"): BuffSource => ({
+      ...sample,
+      rule: { key, group: key, bucket, stat: "final", pct, elements: ["Frost"], en: "", ru: "" },
+    });
+    const sources = [source("added", 20), source("prior", 50), source("independent", 60, "other")];
+    const out = calculate(sources, "me", "Frost", {}, db);
+    const [row, , independent] = out.rows;
+    const gain = effectImpact(out, [row], db).factor;
+    const comparison = stackingComparison(out, row, gain);
+    expect(comparison?.other).toBe(50);
+    expect(comparison?.gain).toBeCloseTo(13.333333, 6);
+    expect(comparison?.change).toBeCloseTo(-33.333333, 6);
+    expect(stackingComparison(out, independent, effectImpact(out, [independent], db).factor)?.change).toBeCloseTo(0);
+    expect(stackingComparison(out, { ...row, state: "off" }, 1)).toBeNull();
+    expect(stackingComparison(out, row, gain! * 1.1)).toBeNull();
+  });
   it("adds Cocoritter's two A3 casts but only counts one A6 bee in passive elemental damage", () => {
     function coco(id: string, rank: number) {
       const owner = player(id, "Coco");
@@ -1106,7 +1180,7 @@ describe("Gacha multiplier", () => {
     ally.weapons[1] = weapon("kekelite");
     expect(evaluate().damage.final).toBe(1);
     ally.weapons[0].skills = ["GA_FPlayerQueenSkill_Skill1", ""];
-    expect(evaluate().damage.final).toBeCloseTo(1.2);
+    expect(evaluate().damage.final).toBeCloseTo(1.115);
     ally.weapons[0].id = "harly";
     expect(evaluate().damage.final).toBe(1);
   });
@@ -1147,6 +1221,7 @@ describe("Gacha multiplier", () => {
     expect(second.effective).toBeCloseTo(69.92623);
     expect(resistanceImpact(85.01, 50, 18).factor).toBeCloseTo(first.factor * second.factor, 10);
     expect(resistanceImpact(0, 50, 30)).toEqual({ factor: 1, effective: 0 });
+    expect(resistanceImpact(-20, 0, 0)).toEqual({ factor: 1, effective: -20 });
     expect(() => resistanceImpact(100, 50, 0)).toThrow();
   });
   it("includes the ally's resistance debuff in both damage and team gain", () => {
@@ -1163,7 +1238,7 @@ describe("Gacha multiplier", () => {
       80,
     );
     expect(result.team).toBeCloseTo(1 / (1 - 0.8 * 0.07));
-    expect(result.multiplier).toBeCloseTo(result.team);
+    expect(result.multiplier).toBeCloseTo(result.team!);
   });
   it("keeps Lan's umbrella ignore out of the build and stacks Huma once per rank", () => {
     const p = player("me", "Me");
@@ -1189,7 +1264,9 @@ describe("Gacha multiplier", () => {
     const sources = collect(p, cat, db);
     const defaults = calculate(sources, "me", "Frost", {}, db);
     expect(defaults.multiplier).toBeCloseTo(1.21);
-    expect(defaults.breakdown.taken.map((x) => x.factor)).toEqual([1.1, 1.1, 1]);
+    expect(defaults.breakdown.taken.filter(x => x.groups.length).map(x => [x.family, x.factor])).toEqual([
+      ["finalDebuff", 1.1], ["elementalDebuff", 1.1],
+    ]);
     expect(
       calculate(sources, "me", "Frost", { [defaults.rows[0].id]: 0 }, db).multiplier,
     ).toBeCloseTo(1.1);
@@ -1210,6 +1287,52 @@ describe("Gacha multiplier", () => {
     expect(run({ [key(5)]: 1, [key(6)]: 0 }).multiplier).toBeCloseTo(2.3);
     expect(calculate(ally("me", "king", 5), "me", "Flame", {}, db).damage.elemental).toBe(1);
     expect(calculate(ally("me", "king", 2), "me", "Flame", {}, db).multiplier).toBe(1);
+  });
+  it("uses one target and no kills in raids, with manual counts overriding the preset", () => {
+    const p = player("me", "Me");
+    p.weapons = [weapon("king", 6), weapon("aige", 3), weapon("wrenna", 6)];
+    const run = (mode: "oow" | "raid", settings = {}) =>
+      calculate(collect(p, cat, db, false, mode), p.id, "Volt", settings, db).rows;
+    const raid = run("raid");
+    const pack = run("oow");
+    for (const [key, single, multiple] of [
+      ["weapon/king/A3", 1, 2], ["weapon/king/A6", 0, 3],
+      ["weapon/aige/A3", 1, 3], ["weapon/wrenna/A6", 0, 1],
+    ] as const) {
+      const matches = (x: BuffSource) => x.rule.key === key && !!x.rule.encounterCondition;
+      expect(raid.find(matches)?.count).toBe(single);
+      expect(pack.find(matches)?.count).toBe(multiple);
+      const id = settingId(raid.find(matches)!);
+      expect(run("raid", { [id]: multiple }).find(matches)?.count).toBe(multiple);
+      expect(run("oow", { [id]: 0 }).find(matches)?.count).toBe(0);
+    }
+    expect(raid.find(x => x.rule.key === "weapon/wrenna/A6" && x.rule.pct === 28)?.state).toBe("active");
+  });
+  it("gates only the extra multi-target hits and the active weapon bonus", () => {
+    const p = player("me", "Me");
+    p.weapons = [weapon("lana", 6), weapon("lyncis", 5), weapon("salidy", 3)];
+    const rows = (mode: "oow" | "raid", element: string) =>
+      calculate(collect(p, cat, db, false, mode), p.id, element, {}, db).rows;
+    const cube = (mode: "oow" | "raid") =>
+      rows(mode, "Frost").find(x => x.rule.key === "weapon/lana/A6" && x.rule.pct === 20);
+    expect(cube("oow")?.state).toBe("active");
+    expect(cube("raid")?.count).toBe(0);
+    const swish = () => rows("raid", "Frost").find(x => x.rule.key === "weapon/lyncis/A5" && x.rule.pct === 6);
+    expect(swish()?.state).toBe("position");
+    p.activeSlot = 1;
+    expect(cube("oow")?.state).toBe("position");
+    expect(swish()?.state).toBe("active");
+    for (const mode of ["oow", "raid"] as const) {
+      const salidy = rows(mode, "Flame").filter(x => x.rule.key === "weapon/salidy/A3");
+      expect(salidy.find(x => x.rule.pct === 3)?.count).toBe(Number(mode === "oow"));
+      expect(salidy.find(x => x.rule.pct === 25)?.state).toBe("active");
+    }
+  });
+  it("uses the Global Pinnacle increase only at Liu Huo A6 and only for flame", () => {
+    const effect = (rank: number) => ally("me", "liu-huo", rank).filter(x => x.rule.key === "weapon/liu-huo/A6");
+    expect(triggered(effect(5), "Flame").damage.elemental).toBe(1);
+    expect(triggered(effect(6), "Flame").damage.elemental).toBeCloseTo(1.14);
+    expect(triggered(effect(6), "Volt").damage.elemental).toBe(1);
   });
   it("keeps off-hand and main-hand windows opt-in and owner only", () => {
     for (const [id, star, el, pct] of [
@@ -1257,6 +1380,18 @@ describe("Gacha multiplier", () => {
         .sort((a, b) => a - b),
     ).toEqual([8, 10]);
   });
+  it.each(["suit_SSR11", "suit_SSR7", "suit_SSR5", "suit_SSR2", "suit_SSR9"])(
+    "enables %s 2pc by default only while holding its carrier", id => {
+      const me = player("me", "Me");
+      me.weapons = [weapon("king"), { ...weapon("shiro"), matrices: [piece(id, 3), piece(id, 3), piece(), piece()] }];
+      const run = (activeSlot: number) => calculate(collect({ ...me, activeSlot }, cat, db), "me", "Flame", {}, db)
+        .rows.find(row => row.source === "matrix/" + id)!;
+      expect(run(0).state).toBe("position");
+      const held = run(1);
+      expect(held.state).toBe("active");
+      expect(held.count).toBe(held.limit);
+    },
+  );
   it("reads rank-dependent stack caps separately from the percent per hit", () => {
     const me = player("me", "Me");
     me.weapons = [
@@ -1590,11 +1725,11 @@ describe("Gacha multiplier", () => {
         db,
       ).damage.final;
     };
-    expect(run("suit_SSR29")).toBeCloseTo(1.25);
+    expect(run("suit_SSR29")).toBeCloseTo(1.165);
     expect(run("Suit_SSR59", "ally")).toBeCloseTo(1.3);
     p.baseAtk = 30000;
-    expect(run("suit_SSR29")).toBeCloseTo(1.23);
-    expect(run("suit_SSR29", "ally")).toBeCloseTo(1.2);
+    expect(run("suit_SSR29")).toBeCloseTo(1.145);
+    expect(run("suit_SSR29", "ally")).toBeCloseTo(1.115);
     p.baseAtk = 50000;
     expect(run("Suit_SSR59")).toBeCloseTo(1.25);
     expect(run("Suit_SSR59", "ally")).toBeCloseTo(1.25);
@@ -1696,6 +1831,45 @@ describe("Gacha multiplier", () => {
       excessShred: 2,
     });
   });
+  it.each([[2, 3], [3, 2]])("uses just the higher Fiona 2pc ATK for %i★ and %i★ on separate weapons", (a, b) => {
+    const owner = player("me", "Me");
+    owner.weapons = [weapon("fiona"), weapon("kekelite")];
+    [a, b].forEach((stars, index) => {
+      owner.weapons[index].matrices = [piece("suit_SSR29", stars), piece("suit_SSR29", stars), piece(), piece()];
+    });
+    const sets = collect(owner, cat, db).filter(s => s.source === "matrix/suit_SSR29");
+    const result = triggered(sets);
+    expect(result.rows.filter(row => row.state === "active").map(row => row.level)).toEqual([3]);
+    expect(result.attack.atk.matrices.sum).toBeCloseTo(22);
+  });
+  it("counts the highest active Fiona 4pc rank once regardless of party order", () => {
+    const sets = [2, 3, 3].map((stars, i) => {
+      const owner = player(String(i), "Support");
+      owner.weapons = [weapon("fiona"), weapon("kekelite")];
+      owner.weapons[0].skills = ["GA_FPlayerQueenSkill_Skill3", ""];
+      owner.weapons[0].matrices = Array.from({ length: 4 }, () => piece("suit_SSR29", stars));
+      return collect(owner, cat, db).filter(s => s.source === "matrix/suit_SSR29" && s.rule.team);
+    });
+    for (const order of [sets, [...sets].reverse()]) {
+      const result = triggered(order.flat());
+      expect(result.damage.final).toBeCloseTo(1.115);
+      expect(result.rows.filter(row => row.state === "active").map(row => row.level)).toEqual([3]);
+    }
+  });
+  it("credits only the first eligible Icefrost pair even when a later set has more stars", () => {
+    const pairs = [0, 1, 2, 3].map(stars => {
+      const owner = player(String(stars), "Support");
+      owner.weapons = [weapon("greyfox"), weapon("kekelite")];
+      owner.weapons[0].matrices = [piece("suit_SSR17", stars), piece("suit_SSR17", stars), piece(), piece()];
+      return collect(owner, cat, db).filter(s => s.source === "matrix/suit_SSR17");
+    });
+    for (const first of pairs) {
+      const result = triggered([first, ...pairs.filter(pair => pair !== first)].flat());
+      expect(result.damage.taken).toBeCloseTo(1.05);
+      expect(result.rows.filter(row => row.state === "active").map(row => row.owner.id)).toEqual([first[0].owner.id]);
+      expect(result.rows.filter(row => row.state === "replaced")).toHaveLength(3);
+    }
+  });
   it("applies Icefrost to the team only with the wearer's resonance and keeps Flashfreeze personal", () => {
     const p = player("ally", "Ally");
     p.weapons = [weapon("greyfox"), weapon("kekelite")];
@@ -1722,6 +1896,10 @@ describe("Gacha multiplier", () => {
     expect(group.factor).toBeCloseTo(1.4);
     for (const mode of ["slot", "requirement", "character"] as const) {
       const groups = slotBreakdown(result, target.id, db, mode, cat);
+      const resonance = groups.find(slot => slot.kind === "resonance" && slot.first.owner.id === target.id)!;
+      expect(resonance.factor).toBeGreaterThan(1);
+      expect(groups.filter(slot => slot.kind === "weapon").flatMap(slot => slot.rows)
+        .some(row => row.slot === "resonance" || row.slot === "role")).toBe(false);
       expect(groups.at(-1)?.kind).toBe("reaction");
       expect(groups.at(-1)?.factor).toBeCloseTo(1.4 / 1.15);
       expect(groups.slice(0, -1).flatMap((slot) => slot.rows).some((row) => row.rule.reaction)).toBe(false);
@@ -1762,6 +1940,18 @@ describe("Gacha multiplier", () => {
     expect(calculate([...ene, ...ally], "me", "Frost", {}, db, 0, true).damage.taken).toBeCloseTo(
       1.1 * 1.35,
     );
+  });
+  it("limits Dawnshade's enemy ATK penalty to its physical skill while in hand", () => {
+    const p = player("me", "Me");
+    p.weapons = [{ ...weapon("nemesisbs", 0), element: "Physical" }, weapon("king", 0)];
+    const get = () => collect(p, cat, db).filter(x => x.rule.stat === "enemyAtk");
+    const settings = { [settingId(get()[0])]: 1 };
+    const effect = () => calculate(get(), p.id, "Physical", settings, db).rows[0];
+    expect(effect().state).toBe("active");
+    p.activeSlot = 1;
+    expect(effect().state).toBe("position");
+    p.weapons[0].element = "Frost";
+    expect(get()).toHaveLength(0);
   });
   it("keeps Dawnshade's Frost and Volt ATK resonance when switching forms", () => {
     const p = player("me", "Me");
@@ -1885,8 +2075,16 @@ describe("Gacha multiplier", () => {
     ).toBeCloseTo(1.15);
     const charged = [...src, ...ally("other", "claudia", 1).filter((x) => x.rule.reaction)];
     expect(calculate(charged, "me", "Frost", {}, db).damage.final).toBeCloseTo(1.19 * 1.04);
-    const withFusion = [...charged, ...ally("other2", "gefion", 1).filter((x) => x.rule.reaction)];
-    expect(calculate(withFusion, "me", "Frost", {}, db).damage.final).toBeCloseTo(1.19);
+    for (const grouped of [false, true]) {
+      const fusion = ally(grouped ? "other2" : "me", "gefion", 1).filter((x) => x.rule.reaction);
+      const sources = [...(grouped ? charged : src), ...fusion];
+      const run = (settings = {}) =>
+        calculate(sources, "me", "Frost", settings, db, 0, true);
+      expect(run().damage.taken).toBeCloseTo(grouped ? 1.25 : 1.1);
+      expect(run().damage.final).toBeCloseTo(1.19);
+      expect(run({ [settingId(burst)]: 0 }).damage.final).toBeCloseTo(1.04);
+      expect(run({ [settingId(fusion[0]!)]: 0 }).damage.final).toBeCloseTo(1.19 * 1.04);
+    }
     p.relics = [piece("artifact_ssr_016", 4)];
     expect(calculate(collect(p, cat, db), "me", "Frost", {}, db, 0, true).damage.final).toBeCloseTo(
       1.19,
@@ -1925,6 +2123,64 @@ describe("Gacha multiplier", () => {
     expect(result.damage.taken).toBeCloseTo(1.2 * 1.08);
     expect(result.team).toBeCloseTo((1.81 * 1.2 * 1.08) / 1.16);
   });
+  it("splits weapon gains by activation and keeps rounded contributions equal to the slot total", () => {
+    const { players, target, element } = presetLineup(PRESET_FROST_4P, cat, db);
+    const sources = players.flatMap(p => collect(p, cat, db, p.id === target, "oow", p.id === target));
+    const run = (settings: Record<string, number>) => {
+      const result = calculate(sources, target, element, settings, db, 80, false, true);
+      return slotBreakdown(result, target, db).find(slot => slot.source === "weapon/kekelite")!;
+    };
+    const slot = run({});
+    const skill = slot.contributions.find(c => c.row.rule.activation === "skill")!;
+    const discharge = slot.contributions.find(c => c.row.rule.activation === "discharge")!;
+    expect(skill.gain).toBeGreaterThan(0);
+    expect(discharge.gain).toBeGreaterThan(0);
+    expect(slot.contributions.reduce((sum, c) => sum + c.gain!, 0)).toBeCloseTo(parseFloat(impactText(slot.factor)), 8);
+    const disabled = run({ [settingId(skill.row)]: 0 });
+    expect(disabled.contributions.some(c => c.row.rule.activation === "skill")).toBe(false);
+    expect(disabled.contributions.some(c => c.row.rule.activation === "discharge")).toBe(true);
+    expect(disabled.factor).toBeLessThan(slot.factor!);
+  });
+  it("attributes matrix, trait and relic effects without losing capped bonuses or double counting", () => {
+    const { players, target, element } = presetLineup(PRESET_PHYSICAL_4P, cat, db);
+    const sources = players.flatMap(p => collect(p, cat, db));
+    const result = calculate(sources, target, element, {}, db, 80, false, true);
+    const slots = slotBreakdown(result, target, db);
+    for (const kind of ["matrix", "trait", "relic"]) {
+      const active = slots.filter(s => s.kind === kind && s.factor! > 1);
+      expect(active.length).toBeGreaterThan(0);
+      for (const s of active) {
+        expect(s.contributions.reduce((sum, c) => sum + c.gain!, 0)).toBeCloseTo(parseFloat(impactText(s.factor)), 8);
+      }
+    }
+    const ignored = slots.flatMap(s => s.contributions).find(c => c.row.rule.stat === "critIgnore");
+    expect(ignored?.gain).toBe(0);
+  });
+  it("credits raid shred in Comp order, trait before weapons, without losing excess sources", () => {
+    const team = presetTeam(PRESET_PHYSICAL_8P, cat);
+    const run = (players: typeof team) =>
+      calculate(players.flatMap(p => collect(p, cat, db)), team[7].id, "Physical", {}, db, 80);
+    const full = run(team);
+    expect(full.shred).toBe(30);
+    expect(full.excessShred).toBe(11);
+    expect([...full.shredShares.values()]).toEqual([10, 8, 7, 5, 0]);
+    const slots = slotBreakdown(full, team[7].id, db);
+    const credited = slots.filter(slot => slot.shredGain > 0);
+    expect(credited.reduce((sum, slot) => sum + slot.shredGain, 0)).toBe(30);
+    expect(credited.every(slot => slot.factor! > 1)).toBe(true);
+    const moved = run([team[3], ...team.slice(0, 3), ...team.slice(4)]);
+    expect(moved.multiplier).toBeCloseTo(full.multiplier, 9);
+    expect([...moved.shredShares.values()]).toEqual([8, 10, 8, 4, 0]);
+    expect([...moved.shredShares.keys()][0]).toBe([...full.shredShares.keys()][4]);
+    team[7].content = { custom: { 1: { stat: "shred", value: -15 } } };
+    for (const players of [team, [team[7], ...team.slice(0, 7)]]) {
+      const penalized = run(players);
+      expect(penalized.shred).toBe(26);
+      expect([...penalized.shredShares.values()].filter(x => x > 0).reduce((sum, n) => sum + n, 0)).toBe(41);
+      expect([...penalized.shredShares.values()].reduce((sum, n) => sum + n, 0)).toBe(26);
+    }
+  });
+
   it("shows Agleia's damage gain after the ignore cap and the remaining RES reduction", () => {
     const team = presetTeam(PRESET_FROST_4P, cat);
     const dd = team.find((p) => p.traitId === "gefion")!;
@@ -1949,11 +2205,11 @@ describe("Gacha multiplier", () => {
     const lanaSlot = (out: typeof full) =>
       slotBreakdown(out, dd.id, db).find(slot => slot.source === lana.source)!;
     expect(lanaSlot(full).ignoreGain).toBe(25);
-    expect(lanaSlot(full).factor / lanaGain.factor).toBeCloseTo(lanaSlot(noLana).factor, 9);
+    expect(lanaSlot(full).factor! / lanaGain.factor!).toBeCloseTo(lanaSlot(noLana).factor!, 9);
     expect(gain.factor).toBeCloseTo(full.multiplier / off.multiplier, 9);
     const weaponFactor = (out: typeof full) =>
       slotBreakdown(out, dd.id, db).find((slot) => slot.first.source === a3.source)!.factor;
-    expect(weaponFactor(full) / gain.factor).toBeCloseTo(weaponFactor(off), 9);
+    expect(weaponFactor(full)! / gain.factor!).toBeCloseTo(weaponFactor(off)!, 9);
     const zero = calculate(src, dd.id, "Frost", {}, db, 0);
     expect(
       effectImpact(

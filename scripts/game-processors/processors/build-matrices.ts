@@ -83,30 +83,10 @@ function evaluateCurveValue(curveTables, curveObj, paramMultiplier = 100, outMet
 
   const stripped = rawTableName.includes('.') ? rawTableName.split('.')[0] : rawTableName;
   const leafName = path.basename(stripped.replace(/\\/g, '/')).toLowerCase();
-  const keyLower = leafName;
-  const withoutOverseas = keyLower.replace(/_overseas?$/i, '').replace(/_os$/i, '');
-  const withOverseas = withoutOverseas + '_overseas';
-  const withOversea = withoutOverseas + '_oversea';
-  const withOs = withoutOverseas + '_os';
-  let isOverseas = false;
-  let table = null;
-
-  if (curveTables[withOverseas]) {
-    table = curveTables[withOverseas];
-    isOverseas = true;
-  } else if (curveTables[withOversea]) {
-    table = curveTables[withOversea];
-    isOverseas = true;
-  } else if (curveTables[withOs]) {
-    table = curveTables[withOs];
-    isOverseas = true;
-  } else if (curveTables[keyLower]) {
-    table = curveTables[keyLower];
-    isOverseas = /_overseas?$/i.test(keyLower) || /_os$/i.test(keyLower);
-  } else if (curveTables[withoutOverseas]) {
-    table = curveTables[withoutOverseas];
-    isOverseas = false;
-  }
+  // The regional suit row already chose a curve. Even an Overseas row
+  // can point at a base table with a different, same-named regional sibling.
+  const table = curveTables[leafName];
+  const isOverseas = /_(?:overseas?|os)$/i.test(leafName);
 
   if (outMeta && typeof outMeta === 'object') {
     outMeta.isOverseas = isOverseas;
@@ -116,7 +96,8 @@ function evaluateCurveValue(curveTables, curveObj, paramMultiplier = 100, outMet
   if (table) {
     const row = table[rowName] || Object.entries(table).find(([k]) => k.toLowerCase() === rowName.toLowerCase())?.[1];
     if (row && Array.isArray(row.Keys) && row.Keys.length > 0) {
-      const rawVal = Number(row.Keys[0].Value ?? 0);
+      const rawVal = row.Keys[0]?.Value;
+      if (!Number.isFinite(rawVal)) return null;
       const mult = typeof paramMultiplier === 'number' && paramMultiplier !== 0 ? paramMultiplier : 1;
       const computed = rawVal * mult;
       return Math.round(computed * 100) / 100;
@@ -217,7 +198,7 @@ function interpolateSegments(segments, values) {
   const cloned = segments.map((seg) => {
     let s = seg.s;
     for (let i = 0; i < values.length; i++) {
-      s = s.replace(new RegExp(`\\{${i}\\}`, 'g'), values[i]);
+      if (values[i] != null) s = s.replace(new RegExp(`\\{${i}\\}`, 'g'), values[i]);
     }
     s = s.replace(/\{[0-9]+\}%?/g, '—').replace(/\{[^{}]*\}/g, '—');
     return { t: seg.t, s };
@@ -908,7 +889,7 @@ function buildMatricesDataset() {
       for (const p of scalableParams) {
         const meta = { isOverseas: false, tableName: '' };
         const val = evaluateCurveValue(curveTables, p.Curve, Number(p.Value ?? 100), meta);
-        resolvedValues.push(val !== null ? val : Number(p.Value ?? 0));
+        resolvedValues.push(val);
         curveMetas.push(meta);
       }
 
@@ -937,7 +918,7 @@ function buildMatricesDataset() {
             for (const sp of starParams) {
               const meta = { isOverseas: false, tableName: '' };
               const sval = evaluateCurveValue(curveTables, sp.Curve, Number(sp.Value ?? 100), meta);
-              starVals.push(sval !== null ? sval : Number(sp.Value ?? 0));
+              starVals.push(sval);
               if (meta.isOverseas) curveMetas.push(meta);
             }
 

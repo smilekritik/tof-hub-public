@@ -5,11 +5,14 @@ import { getPlayerRoleLabel } from '@tof-hub/game-domain';
 import {WeaponLink,type WeaponLinkOptions,type LinkPlayer} from '../../info-sections/common/weapon-link';
 import {WeaponSlotChoices, type WeaponChoicePatch} from '../../info-sections/common/weapon-skill-choices';
 import React from 'react';
+import { useSiteHeaderInset } from '@/components/site-shell/use-site-header-inset';
+import { WeaponMarkPicker } from '../../build/weapon-mark-picker';
+import { compMark, weaponMark } from '../weapon-mark';
 import type {WeaponOptionsCatalog} from '../../info-sections/common/weapon-options';
 import type { SquadPlayer, SlotDnDHandlers, SlotDragDescriptor } from '../types';
 import type { CompCatalogView } from '../data';
 import { WeaponFormChoice } from '../../info-sections/common/weapon-form-choice';
-import { getLocalizedText, resolveCompElementIcon, resolveCompWeaponElementBadge, resolveCompRoleIcon } from '../data';
+import { resolveCompWeaponIcon, getLocalizedText, resolveCompElementIcon, resolveCompWeaponElementBadge, resolveCompRoleIcon } from '../data';
 import { getPlayerActiveRole } from '../state';
 import { CompSlot } from './CompSlot';
 import { compPlayerName, getCompStrings } from '../copy';
@@ -31,6 +34,7 @@ interface CompPlayerRowProps {
   onOpenRankPopover: (e: React.MouseEvent, pIdx: number, sIdx: number) => void;
   link?: WeaponLinkOptions;
   person?: (id:string)=>LinkPlayer;
+  onMark?: (index: number, markId: string) => void;
   onPlayerLink?:(index:number,id:string)=>void;
   onWeaponChoice?: (player:number,slot:number,secondary:boolean,patch:WeaponChoicePatch)=>void;
   onToggleWeaponSplit: (pIdx: number, sIdx: number) => void;
@@ -62,7 +66,7 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
   onOpenStarsPopover,
   onOpenRankPopover,
   link, person,
-  onPlayerLink,
+  onPlayerLink, onMark,
   onWeaponChoice,
   onToggleWeaponSplit,
   onMoveUp,
@@ -82,6 +86,15 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
   const supportsWeaponMode =
     activeRole === 'tank' || activeRole === 'healer' || player.role === 'tank' || player.role === 'healer';
   const roleIcon = resolveCompRoleIcon(activeRole);
+  const [markOpen, setMarkOpen] = React.useState(false);
+  const inset = useSiteHeaderInset(markOpen);
+  const markTitle = getLocalizedText(weaponMark.name, locale);
+  const { all, marked } = compMark(player);
+  const ids = new Set(player.weapons.flatMap(w => [w.id, w.id2]));
+  const choices = server === 'standard' && onMark ? (catalog.weapons ?? [])
+    .filter(w => ids.has(w.id))
+    .map(w => ({ id: w.id, name: w.name, icon: resolveCompWeaponIcon(w) })) : [];
+  const selected = choices.find(w => marked(w.id));
 
   const rowRoleClass =
     activeRole === 'tank'
@@ -124,6 +137,7 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
             )}
             <span>{getPlayerRoleLabel(activeRole, locale)}</span>
           </button>
+          <div className={styles.markName}>
           <input
             type="text"
             className={styles.playerNameInput}
@@ -132,6 +146,19 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
             maxLength={28}
             aria-label={strings.playerNameAria.replace('{n}', String(playerIndex + 1))}
           />
+          {!!choices.length && !all && (
+            <button type="button" className={styles.markButton} aria-haspopup="dialog"
+              aria-label={markTitle} data-hint={markTitle} data-marked={!!selected || undefined}
+              onClick={() => setMarkOpen(true)}>
+              <img src={weaponMark.icon} alt="" />
+            </button>
+          )}
+          </div>
+          {markOpen && onMark && !!choices.length && (
+            <WeaponMarkPicker title={markTitle} items={choices} selected={player.markId}
+              allMarked={all} locale={locale} inset={inset} close={() => setMarkOpen(false)}
+              select={id => { onMark(playerIndex, id); setMarkOpen(false); }} />
+          )}
           {link && person && onPlayerLink && <WeaponLink link={link} owner={person(player.id).name} locale={locale} person={person} onChange={id=>onPlayerLink(playerIndex,id)}/>}
         </div>
       </div>
@@ -184,6 +211,16 @@ export const CompPlayerRow: React.FC<CompPlayerRowProps> = ({
             customTextValue={player.weapons[wIdx]?.customText ?? ''}
             onCustomTextChange={(text) => onCustomTextChange('weapon', playerIndex, wIdx, text)}
           />
+          {choices.length > 0 && [w.id, w.id2].map((id, chip) => {
+            const item = choices.find(choice => choice.id === id);
+            if (!item || !marked(id)) return null;
+            const label = markTitle + ' · ' + getLocalizedText(item.name, locale);
+            return <button key={chip} type="button" className={styles.markButton}
+              data-split={split} data-secondary={!!chip} aria-label={label} data-hint={label}
+              aria-haspopup="dialog" onClick={() => setMarkOpen(true)}>
+              <img src={weaponMark.icon} alt="" />
+            </button>;
+          })}
           {onWeaponChoice && options.map((option, chip) => {
             if (!option) return null;
             const secondary = chip === 1;

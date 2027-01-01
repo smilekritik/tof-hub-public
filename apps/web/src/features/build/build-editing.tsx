@@ -1,12 +1,14 @@
 'use client';
 import { localized, localizedUi } from '@tof-hub/i18n';
 import {localeText} from '@/lib/i18n/text';
+import { WeaponMarkPicker } from './weapon-mark-picker';
+import { availableWeapons } from './weapon-pool';
 import {WeaponConfiguration} from './weapon-configuration';
 import {weaponUpgradeBounds,reconcileWeaponUpgrade} from './weapon-upgrades';
-import {compareFoodBuffMagnitudes} from '../info-sections/food/sort-food';
+import {ConsumableChoices} from './consumable-choices';
 import {useSiteHeaderInset} from '../../components/site-shell/use-site-header-inset';
 import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode,type HTMLAttributes} from 'react';
-import {Button,CatalogSearch,CatalogSort,EntityCard,EntityGrid,FilterChip,GameBadge,GameRichText,Modal,PickerActionCard} from '@tof-hub/ui';
+import {Button,CatalogSearch,EntityCard,EntityGrid,FilterChip,GameBadge,Modal,PickerActionCard} from '@tof-hub/ui';
 import {ArtworkLinkInput} from './artwork-link-input';
 import {ConsumableExpiryField} from './consumable-expiry';
 import {DateTimeField,Field,NumberField} from './build-fields';
@@ -91,6 +93,13 @@ export function PickerFilters({locale,children}:{locale:BuildLocale;children:Rea
   </details>;
 }
 
+export function weaponMarkItems(weapons: LoadoutSlot[], catalog: BuildCatalog): CatalogItem[] {
+  return weapons.filter((w,i,all) => all.findIndex(item => item.id === w.id) === i).flatMap(w => {
+    const item = catalog.weapons.find(x => x.id === w.id);
+    return item ? [{id:item.weaponId, name:item.weapon, icon:item.icon}] : [];
+  });
+}
+
 function editView(target:BuildEditTarget,draft:BuildDraft,catalog:BuildCatalog,locale:BuildLocale,change:BuildChange,viewportTopInset=0):EditView {
   const t=localeText(locale);
   const [kind,key,sub]=target.split(':');
@@ -105,7 +114,7 @@ function editView(target:BuildEditTarget,draft:BuildDraft,catalog:BuildCatalog,l
   }
   const weapon=draft.weapons[index],matrix=weapon?.matrices[slot];
   const pet=catalog.pets.find(p=>p.id===draft.pet.id);
-  if(kind==='weapon')return choice(`${t('Weapon')} ${index+1}`,catalog.weapons.map(w=>({...w,name:w.weapon})),weapon.id,(d,id)=>{selectBuildWeapon(d,index,id,catalog);});
+  if(kind==='weapon')return choice(`${t('Weapon')} ${index+1}`,availableWeapons(catalog.weapons,draft.weapons,index, "gacha").map(w=>({...w,name:w.weapon})),weapon.id,(d,id)=>{selectBuildWeapon(d,index,id,catalog);});
   if(kind==='weapon-config')return {title:t('Weapon configuration'),content:<WeaponConfiguration draft={draft} catalog={catalog} index={index} locale={locale} change={change}/>};
   if(kind==='weapon-stars')return rank(t('Weapon advancement','Пробуждение оружия'),weapon.stars,6,(d,n)=>{d.weapons[index].stars=n;});
   if(kind==='weapon-level')return numeric(t('Weapon level'),weapon.level,(d,n)=>{d.weapons[index].level=n!;reconcileWeaponUpgrade(d.weapons[index],catalog);},{max:catalog.defaultLevels.weapon});
@@ -154,9 +163,9 @@ function editView(target:BuildEditTarget,draft:BuildDraft,catalog:BuildCatalog,l
   if(kind==='trait-points')return numeric(t('Trait points'),draft.traitPoints,(d,n)=>{d.traitPoints=n!;});
   if(kind==='mark'){
     const ownerIndex=draft.weapons.findIndex(w=>w.id===catalog.weaponMark.simulacrumId);
-    if(ownerIndex>=0)return {...rank(t('Nan Yin advancement'),draft.weapons[ownerIndex].stars,6,(d,n)=>{d.weapons[ownerIndex].stars=n;},'A'),content:<p>{t('With Nan Yin A1 in the build, every equipped weapon is marked.')}</p>};
+    if(ownerIndex>=0 && draft.weapons[ownerIndex].stars>=catalog.weaponMark.rules.allMarksMinAdvancement)return {...rank(t('Nan Yin advancement'),draft.weapons[ownerIndex].stars,6,(d,n)=>{d.weapons[ownerIndex].stars=n;},'A'),content:<p>{t('With Nan Yin A1 in the build, every equipped weapon is marked.')}</p>};
   }
-  if(kind==='mark')return choice(localized(catalog.weaponMark.name, locale),[...draft.weapons.filter((w,i,all)=>all.findIndex(item=>item.id===w.id)===i).flatMap(w=>{const item=catalog.weapons.find(x=>x.id===w.id);return item?[{id:item.weaponId,name:item.weapon,icon:item.icon}]:[];})],draft.markWeaponId,(d,id)=>{d.markWeaponId=id;});
+  if(kind==='mark')return choice(localized(catalog.weaponMark.name, locale),weaponMarkItems(draft.weapons,catalog),draft.markWeaponId,(d,id)=>{d.markWeaponId=id;});
   if(kind==='enemy')return numeric(t('Enemy level','Уровень врага'),draft.enemyLevel,(d,n)=>{d.enemyLevel=n!;},{min:1,max:100});
   if(kind==='gear-level'){const g=draft.gear[index],meta=catalog.gear[index];return numeric(t('Enhancement'),g.enhancement,(d,n)=>{d.gear[index].enhancement=n!;},{max:meta.baseStats[g.titan?'titan':g.augmented?'augmented':'normal'].at(-1)!.level});}
   if(kind==='gear-stars')return rank(t('Equipment stars'),draft.gear[index].stars,catalog.reference.limits.maxNumOfRandomStatRolls,(d,n)=>{d.gear[index].stars=n;});
@@ -192,7 +201,6 @@ function editView(target:BuildEditTarget,draft:BuildDraft,catalog:BuildCatalog,l
 export function BuildEditing({locked,draft,catalog,locale,change,children,onArtworkSelect,onPositionArtwork,onArtworkUpload,onDemoEditRequest,artPickerRequest=0}:{/** Bump to open the background picker; it opens with the lock on too (the art keeps a card Verified). */artPickerRequest?:number;onArtworkSelect?:()=>void;onPositionArtwork?:()=>void;onArtworkUpload?:()=>void;onDemoEditRequest?:()=>void;locked:boolean;draft:BuildDraft;catalog:BuildCatalog;locale:BuildLocale;change:BuildChange;children:ReactNode}){
   const [target,setTarget]=useState<BuildEditTarget|null>(null);
   const [query,setQuery]=useState('');
-  const [foodSort,setFoodSort]=useState('buffDesc');
   const [elements,setElements]=useState<string[]>([]);
   const [roles,setRoles]=useState<string[]>([]);
   const [quality,setQuality]=useState('all');
@@ -222,25 +230,23 @@ export function BuildEditing({locked,draft,catalog,locale,change,children,onArtw
   const next=startingWeapon||pair ? nextLoadoutStep(draft,index,pair?Number(sub)+2:0) : null;
   const skip=startingWeapon ? nextEmptyWeapon(draft.weapons,index) : next;
   const currentWeapon=pair?catalog.weapons.find(w=>w.id===draft.weapons[index].id):undefined;
-  const foodPicker=filterKind==='consumable'&&catalog.consumables[Number(target?.split(':')[1])]?.id==='food';
   const petPicker=filterKind==='pet';
-  const elementalPicker=foodPicker||petPicker||['weapon','trait','matrix','matrix-set'].includes(filterKind??'');
+  const elementalPicker=petPicker||['weapon','trait','matrix','matrix-set'].includes(filterKind??'');
   const rarityPicker=['matrix','matrix-set','relic'].includes(filterKind??'');
   const suppressorPicker=target==='profile:suppressorId';
   const cosmeticPicker=target==='profile:avatarId'||target==='profile:avatarFrameId';
-  const choices=view?.choices?.filter(item=>{
+  const choices=filterKind==='consumable'?undefined:view?.choices?.filter(item=>{
     const weapon=catalog.weapons.find(w=>w.id===item.id);
     const pet=catalog.pets.find(candidate=>candidate.id===item.id);
     const inheritedPetElements=pet?.stats?.inheritance.flatMap(entry=>entry.elements)??[];
     const itemElements=weapon?[weapon.elements[0]]:pet?[...new Set([...(pet.elements??[]),...inheritedPetElements])]:item.elements??[];
     const itemRoles=weapon?[weapon.role]:item.roles??[];
     if(elementalPicker&&elements.length&&!itemElements.some(element=>matchesPrimaryElement(element,elements)))return false;
-    if(elementalPicker&&!foodPicker&&roles.length&&!itemRoles.some(role=>roles.includes(role)))return false;
+    if(elementalPicker&&roles.length&&!itemRoles.some(role=>roles.includes(role)))return false;
     if(rarityPicker&&quality!=='all'&&item.quality!==quality)return false;
     if(filterKind==='relic'&&properties.length&&!properties.includes(item.property??''))return false;
     return `${item.name.en} ${item.name.ru} ${weapon?.name.en??''} ${weapon?.name.ru??''}`.toLowerCase().includes(query.toLowerCase().trim());
   });
-  if(foodPicker)choices?.sort((a,b)=>foodSort==='nameAsc'?localized(a.name, locale).localeCompare(localized(b.name, locale)):compareFoodBuffMagnitudes(a.foodBuff??{percentage:0,flat:0},b.foodBuff??{percentage:0,flat:0},foodSort==='buffAsc'?'asc':'desc')||a.id.localeCompare(b.id,undefined,{numeric:true}));
   if(suppressorPicker)choices?.sort((a,b)=>b.id.localeCompare(a.id,undefined,{numeric:true}));
   const select=(id:string,options?:{keepOpen?:boolean})=>{
     if(target==='art')onArtworkSelect?.();
@@ -255,16 +261,17 @@ export function BuildEditing({locked,draft,catalog,locale,change,children,onArtw
   }} onKeyDownCapture={event=>{
     if(!locked&&!target&&(event.key==='Enter'||event.key===' ')&&event.target instanceof Element&&open(event.target)){event.preventDefault();event.stopPropagation();}
   }}>{children}</div>
-  <Modal appearance="tool" viewportTopInset={viewportTopInset} isOpen={visible} onClose={close} size={target==='mark'&&view?.choices?'lg':view?.choices?'picker':target?.startsWith('gear:')||target==='equipment'?'xl':target?.startsWith('gear')?'lg':'sm'} ariaLabel={view?.title}>
+  {visible && target==='mark' && view?.choices ?
+    <WeaponMarkPicker title={view.title} items={view.choices} selected={view.value} locale={locale}
+      inset={viewportTopInset} select={select} close={close} /> :
+  <Modal appearance="tool" viewportTopInset={viewportTopInset} isOpen={visible} onClose={close} size={view?.choices?'picker':target?.startsWith('gear:')||target==='equipment'?'xl':target?.startsWith('gear')?'lg':'sm'} ariaLabel={view?.title}>
     <Modal.Header className={startingWeapon||pair?styles.stepHeader:undefined} actions={skip?<Button variant="outline" onClick={()=>show(skip)}>{t('Skip','Пропустить')}</Button>:view?.choices&&!pair&&!startingWeapon?<Button variant="outline" className="tool-panel-remove" onClick={()=>select('')}>{target==='art'?t('No background'):t('Remove','Убрать')}</Button>:undefined}>
       <Modal.Title>{view&&(pair||startingWeapon)?<LoadoutTitle title={view.title}/>:view?.title}</Modal.Title>
     </Modal.Header>
+    {filterKind==='consumable'&&view?.choices?<ConsumableChoices key={target} locale={locale} food={catalog.consumables[index]?.id==='food'} items={view.choices} selected={view.value} onSelect={select}>{view.content}</ConsumableChoices>:<>
     {view?.choices&&<Modal.Controls key={`controls-${target}`} className="info-ui">
-      {target!=='mark'&&<CatalogSearch value={query} onChange={setQuery} placeholder={t('Search…')} debounceMs={100}/>}
-      {foodPicker?<div className={styles.foodPickerControls}>
-        <LoadoutFilters locale={locale} elements={{selected:elements,onChange:setElements}}/>
-        <CatalogSort label={t('Sort')} value={foodSort} onChange={setFoodSort} options={[{value:'buffDesc',label:t('Buff: strongest first')},{value:'buffAsc',label:t('Buff: weakest first')},{value:'nameAsc',label:t('Name: A–Z')}]} />
-      </div>:startingWeapon||pair?<PickerFilters locale={locale}>{filters}</PickerFilters>:filters}
+      <CatalogSearch value={query} onChange={setQuery} placeholder={t('Search…')} debounceMs={100}/>
+      {startingWeapon||pair?<PickerFilters locale={locale}>{filters}</PickerFilters>:filters}
       {target==='art'&&<ArtworkLinkInput catalog={catalog} locale={locale} onSelect={select} onAutoClose={close}/>}
       {cosmeticPicker&&<ArtworkLinkInput catalog={catalog} locale={locale} items={target==='profile:avatarId'?catalog.avatars:catalog.avatarFrames} label={view?.title??''} onSelect={select} onAutoClose={close}/>}
       <div className={styles.pickerStatus}><span>{choices?.length} {t('items','предм.')}</span>
@@ -278,7 +285,7 @@ export function BuildEditing({locked,draft,catalog,locale,change,children,onArtw
       {view?.content}
       {view?.rank&&<div className={styles.rankChoices} aria-label={view.title}>{view.rank.values.map(n=><FilterChip key={n} variant="ssr" active={view.rank!.value===n} onClick={()=>{view.rank!.set(n);close();}}>{view.rank!.prefix}{n}</FilterChip>)}</div>}
       {view?.choices&&<>
-        <EntityGrid columns={suppressorPicker||target==='mark'?3:5} gap="sm" empty={!choices?.length} emptyTitle={t('No results')} emptyDescription={t('Try another search or element filter.')}>
+        <EntityGrid columns={suppressorPicker?3:5} gap="sm" empty={!choices?.length} emptyTitle={t('No results')} emptyDescription={t('Try another search or element filter.')}>
           {target==='art'&&onArtworkUpload&&<PickerActionCard icon="📷" title={t('Your image')} description={t('PNG, JPEG or WebP up to 20 MB')} onClick={()=>{close();onArtworkUpload();}}/>}
           {choices?.map(item=>{
             const weapon=['weapon','trait'].includes(filterKind??'')?catalog.weapons.find(w=>w.id===item.id):undefined;
@@ -290,12 +297,11 @@ export function BuildEditing({locked,draft,catalog,locale,change,children,onArtw
             return <EntityCard key={item.id} presentation="picker" title={localized(item.name, locale)} subtitle={weapon?(filterKind==='weapon'?localized(weapon.name, locale):localized(weapon.weapon, locale)):undefined} image={item.icon}
               badges={weapon?[<LoadoutBadges key="loadout" elements={weapon.elements} role={weapon.role} locale={locale}/>]:['matrix','matrix-set'].includes(filterKind??'')?(item.elementLoadouts??(item.elements??[]).map(element=>[element])).map(elements=><LoadoutBadges key={elements.join("-")} elements={elements} role="" locale={locale}/>):[]}
               raritySlot={item.quality?<GameBadge variant={item.quality.toLowerCase() as 'ssr'|'sr'} size="sm">{item.quality}</GameBadge>:undefined}
-              footerSlot={filterKind==='consumable'&&item.description?<GameRichText density="compact" text={localized(item.description, locale)}/>:undefined}
               aspectRatio="square" artZoom={Math.max((item as ProfileCosmetic).canvas?.width??1,(item as ProfileCosmetic).canvas?.height??1)} artPosition={`${((item as ProfileCosmetic).canvas?.centerX??.5)*100}% ${((item as ProfileCosmetic).canvas?.centerY??.5)*100}%`} showTransparencyCheckerboard={false} selected={view.value===item.id} dataId={item.id} onClick={()=>select(item.id)}/>;
           })}
         </EntityGrid>
       </>}
-    </div></Modal.Body>
+    </div></Modal.Body></>}
     <Modal.Footer>{target==='art'&&onPositionArtwork&&<Button variant="outline" onClick={()=>{close();onPositionArtwork();}}>{t('Move background')}</Button>}<Button onClick={close}>{t('Done')}</Button></Modal.Footer>
-  </Modal></EditingContext.Provider>;
+  </Modal>}</EditingContext.Provider>;
 }

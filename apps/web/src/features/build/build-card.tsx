@@ -7,7 +7,7 @@ import {WeaponSkillChoices} from '../info-sections/common/weapon-skill-choices';
 import {getDualElementIconPath} from '../info-sections/common/element-icons';
 import {gameAsset} from '@tof-hub/game-assets';
 import {activeRoleResonance,activeWeaponResonances,buildWeaponElements} from './weapon-resonances';
-import {gearCombatScore,gearRollDetails,gearTitanCombatScore} from './model';
+import {equippedTitanLevel,gearCombatScore,gearRollDetails,gearTitanCombatScore} from './model';
 import {GearRollQuality} from './gear-roll-quality';
 import {TitanEffectDetails} from './titan-effect-details';
 import {BonusEffects,BonusValue,enhancementBonusText,attackPercentBonusText} from './stat-bonuses';
@@ -373,7 +373,7 @@ export function BuildCard({draft,catalog,locale,cardRef,customArt,showQuality=tr
   const rareTotals=catalog.reference.titanRare.items.map(r=>{
     const gear=draft.gear.filter(g=>g.equipped&&g.titan&&g.rareId===r.id);
     const scores=gear.map(g=>gearTitanCombatScore(g,catalog));
-    return {...r,level:gear.reduce((n,g)=>n+g.rareLevel,0),cs:scores.some(score=>score===null)?null:scores.reduce<number>((sum,score)=>sum+(score??0),0)};
+    return {...r,level:equippedTitanLevel(gear,r.id),cs:scores.some(score=>score===null)?null:scores.reduce<number>((sum,score)=>sum+(score??0),0)};
   }).sort((a,b)=>b.level-a.level);
   return <StatHighlight><article data-editing={!locked||undefined} className={`card ${showQuality?'':'hide-quality'} ${showSummary?'':'hide-summary'} ${showResistancePercent?'show-resistance-percent':''}`} style={{width:BUILD_CARD_WIDTH,height:buildCardHeight(summary.length)}} ref={cardRef} aria-label={t('Tower of Fantasy build card')}>
     {(customArt||art?.url)&&<img className="hero-art" src={customArt||art?.url} alt="" style={{objectPosition:`${draft.art.x}% ${draft.art.y}%`,transform:`translate(${draft.art.offsetX??0}%, ${draft.art.offsetY??0}%) scale(${draft.art.zoom})`}}/>}<div className="art-shade"/>
