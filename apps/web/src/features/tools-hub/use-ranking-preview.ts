@@ -7,11 +7,15 @@ const RETRY_MS = 15_000;
 const LAST_VALID_MS = 2 * HUB_RANKING_REFRESH_MS;
 export type RankingPreviewState = {boards: HubRankingPreview['boards']; status: 'loading' | 'ready' | 'error'; retry: () => void};
 const complete = (preview: HubRankingPreview) => preview.tracks.every(track => !!preview.boards[track]);
+const initialState = (preview: HubRankingPreview | null): Omit<RankingPreviewState, 'retry'> => ({
+  boards: preview?.boards ?? {},
+  status: preview?.boards.all ? 'ready' : 'loading',
+});
 
 /** One shared preview across the six hub panels. The server seed renders on the first paint;
  * filters select their own rows locally and do not launch full-ranking requests. */
 export function useHubRankingPreview(initial: HubRankingPreview | null): RankingPreviewState {
-  const [state, setState] = useState<Omit<RankingPreviewState, 'retry'>>(() => ({boards: initial?.boards ?? {}, status: initial ? 'ready' : 'loading'}));
+  const [state, setState] = useState(() => initialState(initial));
   const refreshRef = useRef<() => void>(() => {});
   const retry = useCallback(() => refreshRef.current(), []);
   useEffect(() => {
@@ -57,8 +61,8 @@ export function useHubRankingPreview(initial: HubRankingPreview | null): Ranking
     const visible = () => { if (!document.hidden && Date.now() >= nextAt) void refresh(); };
     refreshRef.current = () => void refresh();
     document.addEventListener('visibilitychange', visible);
-    if (initial) {
-      setState({boards: initial.boards, status: 'ready'});
+    if (initial) setState(initialState(initial));
+    if (initial?.boards.all) {
       schedule(complete(initial) ? HUB_RANKING_REFRESH_MS : RETRY_MS);
     } else schedule(0);
     return () => { active = false; controller?.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange', visible); refreshRef.current = () => {}; };

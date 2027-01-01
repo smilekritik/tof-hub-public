@@ -3,6 +3,17 @@ import {afterEach, expect, it, vi} from 'vitest';
 import {loadHubRankingPreview} from './ranking-preview.server';
 vi.mock('server-only', () => ({}));
 afterEach(() => {vi.unstubAllGlobals();vi.unstubAllEnvs();});
+it('reads the routed preview on compute hosts even when the local API is configured', async () => {
+  vi.stubEnv('API_INTERNAL_URL','http://fixture/api/v1/');
+  vi.stubEnv('RANKING_COMPUTE_ROLE','compute');
+  vi.stubEnv('SITE_URL','https://hub.example/');
+  const data = {tracks:['all'],boards:{all:{rows:[],total:0}}};
+  const fetch = vi.fn().mockResolvedValue({ok:true,json:async()=>data});
+  vi.stubGlobal('fetch',fetch);
+  expect(await loadHubRankingPreview()).toEqual(data);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledWith('https://hub.example/api/v1/ranking/hub-preview',expect.objectContaining({cache:'no-store'}));
+});
 it('uses the configured internal endpoint and validates an actual compact response', async () => {
   vi.stubEnv('API_INTERNAL_URL','http://fixture/api/v1/');
   const data = {tracks:['all'],boards:{all:{rows:[],total:0}}};

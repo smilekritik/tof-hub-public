@@ -47,8 +47,8 @@
       "href": "/tools/",
       "topic": {"en": "Ranking updates", "ru": "Обновление рейтинга"},
       "text": {
-        "en": "Fixed a stall that could leave rankings out of date after a connection interruption.",
-        "ru": "Исправлено зависание, из-за которого после обрыва соединения рейтинг мог перестать обновляться."
+        "en": "The top five on the Tools page now load automatically when the first response is missing the leaderboard. Fixed a stall that could leave rankings out of date after a connection interruption.",
+        "ru": "Если при открытии «Инструментов» таблица не пришла, топ-5 загружается автоматически. Исправлено зависание, из-за которого после обрыва соединения рейтинг мог перестать обновляться."
       }
     }
   ]

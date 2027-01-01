@@ -20,6 +20,18 @@ const flush = async () => { await act(async () => {}); };
 afterEach(() => {vi.useRealTimers();vi.unstubAllGlobals();});
 
 describe('ranking preview delivery', () => {
+  it('loads the default board immediately when SSR supplied only track names', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn().mockResolvedValue(success(seed));
+    vi.stubGlobal('fetch',fetch);
+    const initial = {tracks,boards:{}};
+    expect(renderToString(<View initial={initial}/>)).toContain('Loading players');
+    render(<View initial={initial}/>);
+    expect(screen.queryByRole('button',{name:'Retry'})).toBeNull();
+    await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(within(list()).getByText('Player all')).toBeTruthy();
+  });
   it('renders the initial ranking rows into HTML and switches all element filters immediately without a hydration fetch', async () => {
     vi.useFakeTimers(); const fetch=vi.fn(); vi.stubGlobal('fetch',fetch);
     const html=renderToString(<View initial={seed}/>);
