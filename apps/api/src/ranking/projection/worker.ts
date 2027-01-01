@@ -7,6 +7,7 @@ import {loadScoringCatalog} from '../../players/scoring-catalog';
 import {ProjectionEngine} from './projection-engine';
 import {ProjectionBudget} from './projection-budget';
 import {projectionConfig,projectionFingerprint} from './projection-config';
+import {projectionWatchdog} from './projection-watchdog';
 
 const PROCESS_LOCK=734926;
 
@@ -23,11 +24,19 @@ async function main() {
   const config=projectionConfig(),catalog=loadScoringCatalog();
   if(!catalog)throw new Error('Generated scoring catalog is missing');
   const localPool=createPrismaPool(config.localUrl,{max:3,connectionTimeoutMillis:5_000,statement_timeout:60_000});
-  const primaryPool=createPrismaPool(config.primaryUrl,{max:1,connectionTimeoutMillis:3_000,statement_timeout:5_000});
+  // statement_timeout bounds work on Core, not the wait for a lost reply.
+  const primaryPool=createPrismaPool(config.primaryUrl,{max:1,connectionTimeoutMillis:3_000,statement_timeout:5_000,
+    query_timeout:10_000,keepAlive:true,keepAliveInitialDelayMillis:10_000});
   localPool.on('error',()=>console.error('Projection local database connection failed'));
   primaryPool.on('error',()=>console.error('Projection acknowledgement connection failed'));
   const local=new PrismaClient({adapter:new PrismaPg(localPool)}),primary=new PrismaClient({adapter:new PrismaPg(primaryPool)});
-  const engine=new ProjectionEngine(local,primary,config.consumerId,catalog,projectionFingerprint(catalog));
+  const watchdog=mode==='run'?projectionWatchdog(stage=>{
+    console.error('Projection stalled for 180s, exiting for restart',stage);
+    // Do not wait for potentially stuck pool shutdown. Disconnecting releases
+    // the process lock. Docker restarts the same consumer from durable progress.
+    process.exit(1);
+  }):undefined;
+  const engine=new ProjectionEngine(local,primary,config.consumerId,catalog,projectionFingerprint(catalog),watchdog?.progress);
   const budget=new ProjectionBudget(local,config.diskPath,config.minimumFreeBytes,config.maximumSchemaBytes);
   const stop=new AbortController();
   const shutdown=()=>stop.abort();
@@ -48,9 +57,11 @@ async function main() {
       try {
         // Verify ownership before each batch; a disconnected session releases
         // its lock, and this process must never continue alongside its successor.
+        watchdog?.enter('lock');
         await lock.query('SELECT 1');
         if(stop.signal.aborted)break;
         if(config.replicaContract) {
+          watchdog?.enter('replica');
           const [source]=await local.$queryRaw<{ready:boolean;contract:string}[]>`SELECT ready,contract FROM tof_replication.readiness()`;
           if(!source?.ready||source.contract!==config.replicaContract) {
             await engine.heartbeat('paused','ReplicaNotReady');
@@ -59,11 +70,14 @@ async function main() {
             continue;
           }
         }
+        watchdog?.enter('cleanup');
         await engine.cleanupRetired();
         if(Date.now()-lastMaintenance>10_000) {
           await engine.cleanupReceipts();
           try {
+            watchdog?.enter('acknowledgements');
             await engine.flushAcknowledgements();
+            watchdog?.enter('announce');
             await engine.announceActive();
             if(config.cleanupCore)await engine.cleanupOutbox();
           } catch {
@@ -73,19 +87,25 @@ async function main() {
           }
           lastMaintenance=Date.now();
         }
+        watchdog?.enter('retirement');
         if(await engine.retirementBlocksTarget()) {
           await engine.heartbeat('running');
           if(mode==='once')throw new Error('Retired generation cleanup precedes allocation');
           await pause(config.pauseMs,undefined,{signal:stop.signal}).catch(()=>{});continue;
         }
+        watchdog?.enter('budget');
         await budget.check();
+        watchdog?.enter('batch');
         const progress=await engine.tick({events:config.events,scan:config.scan});
         if(progress.activated)await engine.announceActive().catch(()=>{});
+        watchdog?.enter('reconcile');
         await engine.reconcile(1);
+        watchdog?.enter('heartbeat');
         await engine.heartbeat('running');
         if(mode==='once'||progress.activated)console.log(JSON.stringify(progress));
       } catch(error) {
         if(mode==='once')throw error;
+        watchdog?.enter('pause');
         await engine.heartbeat('paused',error instanceof Error?error.name:'ProjectionError').catch(()=>{});
         if(Date.now()-lastError>60_000) {
           console.error('Projection batch paused',error instanceof Error?error.name:'ProjectionError');lastError=Date.now();
@@ -96,6 +116,7 @@ async function main() {
       await pause(config.pauseMs,undefined,{signal:stop.signal}).catch(()=>{});
     } while(!stop.signal.aborted);
   } finally {
+    watchdog?.enter('shutdown');
     if(lock) {
       if(ownsLock&&!lockLost)await engine.heartbeat('stopped').catch(()=>{});
       await lock.query('SELECT pg_advisory_unlock($1)',[PROCESS_LOCK]).catch(()=>{});lock.release();
@@ -103,6 +124,7 @@ async function main() {
     process.removeListener('SIGTERM',shutdown);process.removeListener('SIGINT',shutdown);
     await Promise.allSettled([local.$disconnect(),primary.$disconnect()]);
     await Promise.allSettled([localPool.end(),primaryPool.end()]);
+    watchdog?.close();
   }
 }
 main().catch(error=>{console.error('Projection worker stopped',error instanceof Error?error.name:'ProjectionError');process.exitCode=1;});

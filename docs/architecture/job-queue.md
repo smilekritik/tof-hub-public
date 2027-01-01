@@ -41,6 +41,12 @@ configurations also have a `projecting` state: source commits are saved, but the
 serving generation must catch up before `complete`. A checkpoint count is not a
 promise that the ranking is already published.
 
+When running the optional projection worker, configure a supervisor to restart
+it on failure. The worker limits the client wait for a Core reply to 10 seconds.
+After 180 seconds without a successful running or paused heartbeat, a player
+commit or a receipt acknowledgement, it logs the stalled stage and exits.
+The timer never writes a heartbeat. Pending receipts survive a restart.
+
 ## Polling and private delivery
 
 Poll `/api/v1/queue/jobs/:id` from the requesting client. The browser retries

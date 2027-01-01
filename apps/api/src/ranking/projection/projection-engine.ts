@@ -17,7 +17,8 @@ export class ProjectionEngine {
   private priorityCheckedAt=0;
   private priorityBatches=0;
   constructor(private readonly local:PrismaClient,primary:PrismaClient,private readonly consumerId:string,
-    private readonly catalog:ScoringCatalog,private readonly fingerprint:string) {
+    private readonly catalog:ScoringCatalog,private readonly fingerprint:string,
+    private readonly onProgress?:()=>void) {
     if(!/^[a-z][a-z0-9_-]{0,63}$/.test(consumerId))throw new Error('Invalid projection consumer ID');
     this.source=new ProjectionSourceReader(local);this.writer=new LocalProjectionWriter(local,consumerId);this.outbox=new CoreProjectionOutbox(primary);
   }
@@ -53,6 +54,7 @@ export class ProjectionEngine {
         const source=await this.source.read(playerId,event);
         const computed=await computeProjection(source,this.catalog);
         await this.writer.publish(generation.id,this.fingerprint,computed,event);
+        this.onProgress?.();
         await this.local.$executeRaw`DELETE FROM ranking.failures WHERE generation=${generation.id}::uuid AND player_id=${playerId}::uuid`;
         return true;
       } catch(error) {
@@ -117,6 +119,7 @@ export class ProjectionEngine {
       await this.outbox.acknowledge(receipt);
       await this.local.$executeRaw`UPDATE ranking.applied_events SET acknowledged=true WHERE event_id=${receipt.eventId}::uuid
         AND generation=${receipt.generation}::uuid AND source_epoch=${receipt.epoch}::uuid AND source_revision=${receipt.revision}`;
+      this.onProgress?.();
       done++;
     }
     return done;
@@ -167,6 +170,7 @@ export class ProjectionEngine {
       VALUES (${this.consumerId},${this.fingerprint},${state},${error?.slice(0,128)??null})
       ON CONFLICT(consumer_id) DO UPDATE SET fingerprint=EXCLUDED.fingerprint,state=EXCLUDED.state,
         heartbeat_at=clock_timestamp(),error=EXCLUDED.error`;
+    if(state!=='stopped')this.onProgress?.();
   }
   async discardUnfinished(id:string) {
     if(!/^[a-f0-9-]{36}$/.test(id))throw new Error('Invalid generation ID');
